@@ -1,0 +1,2081 @@
+﻿@model StoresManagementSystem.Models.InventoryStatusViewModel
+@{
+    ViewData["Title"] = "Inventory Status";
+}
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+            --warning-color: #f6c23e;
+            --info-color: #36b9cc;
+        }
+
+        .bg-gradient-purple {
+            background: linear-gradient(135deg, #6f42c1 0%, #5a32a3 100%);
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            position: relative;
+        }
+
+        .card-header {
+            border-radius: 0.75rem 0.75rem 0 0;
+            overflow: hidden;
+        }
+
+        .card-footer {
+            border-radius: 0 0 0.75rem 0.75rem;
+            overflow: hidden;
+        }
+
+        .card-body {
+            overflow: visible;
+            position: relative;
+        }
+
+        .form-control-lg {
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+        }
+
+        .form-label {
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .btn {
+            border-radius: 0.35rem;
+        }
+
+        .search-input-wrapper {
+            position: relative;
+            z-index: 10;
+        }
+
+        .search-input-wrapper .search-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6c757d;
+            font-size: 1.1rem;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .search-input-wrapper .form-control {
+            padding-left: 48px;
+            padding-right: 48px;
+        }
+
+        .search-input-wrapper .clear-btn {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #6c757d;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 4px 8px;
+            display: none;
+            z-index: 2;
+            border-radius: 0.25rem;
+            transition: all 0.2s;
+        }
+
+        .search-input-wrapper .clear-btn:hover {
+            color: var(--danger-color);
+            background-color: rgba(231, 74, 59, 0.1);
+        }
+
+        .search-input-wrapper .clear-btn.visible {
+            display: block;
+        }
+
+        .autocomplete-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 1px solid #d1d3e2;
+            border-top: 2px solid var(--primary-color);
+            border-radius: 0 0 0.5rem 0.5rem;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            z-index: 9999;
+            max-height: 350px;
+            overflow-y: auto;
+            display: none;
+            margin-top: 2px;
+        }
+
+        .autocomplete-dropdown.active {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-bottom: 1px solid #e3e6f0;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item:hover,
+        .autocomplete-item.selected {
+            background-color: #eaecf4;
+        }
+
+        .autocomplete-item .item-icon {
+            color: var(--primary-color);
+            font-size: 0.9rem;
+            margin-top: 4px;
+            flex-shrink: 0;
+        }
+
+        .autocomplete-item .item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .autocomplete-item .item-code {
+            font-weight: 700;
+            color: #5a32a3;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95rem;
+        }
+
+        .autocomplete-item .item-name {
+            color: #3a3b45;
+            font-size: 0.85rem;
+            margin-left: 8px;
+        }
+
+        .autocomplete-item .item-description {
+            color: #6c757d;
+            font-size: 0.78rem;
+            margin-top: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .autocomplete-item .item-quality {
+            color: #6c757d;
+            font-size: 0.8rem;
+            background: #eaecf4;
+            padding: 2px 8px;
+            border-radius: 0.25rem;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .no-results {
+            padding: 20px;
+            text-align: center;
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .no-results i {
+            display: block;
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #d1d3e2;
+        }
+
+        .selected-item-info {
+            display: none;
+            margin-top: 16px;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, #f8f9fc 0%, #eaecf4 100%);
+            border-radius: 0.75rem;
+            border: 1px solid #d1d3e2;
+            gap: 16px;
+        }
+
+        .selected-item-info.active {
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .selected-item-info .item-badge {
+            width: 52px;
+            height: 52px;
+            background: linear-gradient(135deg, #6f42c1, #5a32a3);
+            border-radius: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(111, 66, 193, 0.3);
+        }
+
+        .selected-item-info .item-details {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .selected-item-info .item-details h6 {
+            font-size: 1rem;
+            color: #5a32a3;
+            font-weight: 700;
+            margin-bottom: 4px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .selected-item-info .item-details .item-name-text {
+            font-size: 0.9rem;
+            color: #3a3b45;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .selected-item-info .item-details .item-desc-text {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-bottom: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .selected-item-info .item-details .item-quality-badge {
+            display: inline-block;
+            font-size: 0.75rem;
+            color: var(--info-color);
+            background: #d1ecf1;
+            padding: 2px 8px;
+            border-radius: 0.25rem;
+            margin-top: 4px;
+        }
+
+        .results-card {
+            display: none;
+        }
+
+        .results-card.active {
+            display: block;
+        }
+
+        .responsive-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .responsive-table thead {
+            background: #2e2e5e;
+        }
+
+        .responsive-table thead th {
+            color: #fff;
+            padding: 10px 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+            border: 1px solid #3d3d7a;
+        }
+
+        .responsive-table tbody td {
+            padding: 8px;
+            font-size: 0.82rem;
+            border: 1px solid #e3e6f0;
+            vertical-align: middle;
+        }
+
+        .responsive-table tbody tr:hover {
+            background-color: #f8f9fc;
+        }
+
+        .factory-code {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background-color: #d1ecf1;
+            color: #0c5460;
+            padding: 2px 7px;
+            border-radius: 0.25rem;
+            font-weight: 600;
+            font-size: 0.78rem;
+        }
+
+        .factory-code i { font-size: 0.65rem; }
+
+        .location-rack {
+            font-weight: 600;
+            color: #3a3b45;
+            font-size: 0.8rem;
+        }
+
+        .location-shell {
+            font-weight: 500;
+            color: #6f42c1;
+            font-size: 0.78rem;
+        }
+
+        .location-bin {
+            font-size: 0.78rem;
+            color: #6c757d;
+        }
+
+        .po-number {
+            font-weight: 600;
+            color: var(--secondary-color);
+            font-size: 0.8rem;
+        }
+
+        .invoice-number {
+            font-weight: 600;
+            color: #5a32a3;
+            font-size: 0.8rem;
+        }
+
+        .roll-number {
+            font-family: 'Courier New', monospace;
+            font-weight: 600;
+            color: #e74a3b;
+            font-size: 0.78rem;
+            background: #fde8e6;
+            padding: 2px 6px;
+            border-radius: 0.25rem;
+        }
+
+        .supplier-name {
+            font-weight: 600;
+            color: #36b9cc;
+            font-size: 0.78rem;
+        }
+
+        /* ============================================
+           STATUS BADGES - EACH WITH UNIQUE MARK
+           ============================================ */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 0.5rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            white-space: nowrap;
+            letter-spacing: 0.3px;
+            border: 1px solid transparent;
+        }
+
+        .status-badge .status-mark {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.55rem;
+            flex-shrink: 0;
+            color: #fff;
+        }
+
+        /* Pending - Yellow with hourglass */
+        .status-badge.status-pending,
+        .status-badge.status-0 {
+            background-color: #fff8e1;
+            color: #f57f17;
+            border-color: #ffe082;
+        }
+        .status-badge.status-pending .status-mark,
+        .status-badge.status-0 .status-mark {
+            background: #f9a825;
+            box-shadow: 0 0 0 3px rgba(249, 168, 37, 0.2);
+        }
+
+        /* Received - Green with check */
+        .status-badge.status-received,
+        .status-badge.status-1 {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            border-color: #a5d6a7;
+        }
+        .status-badge.status-received .status-mark,
+        .status-badge.status-1 .status-mark {
+            background: #43a047;
+            box-shadow: 0 0 0 3px rgba(67, 160, 71, 0.2);
+        }
+
+        /* Inspected - Cyan with magnifier */
+        .status-badge.status-inspected,
+        .status-badge.status-2 {
+            background-color: #e0f7fa;
+            color: #00838f;
+            border-color: #80deea;
+        }
+        .status-badge.status-inspected .status-mark,
+        .status-badge.status-2 .status-mark {
+            background: #00acc1;
+            box-shadow: 0 0 0 3px rgba(0, 172, 193, 0.2);
+        }
+
+        /* Approved - Blue with thumbs up */
+        .status-badge.status-approved,
+        .status-badge.status-3 {
+            background-color: #e3f2fd;
+            color: #1565c0;
+            border-color: #90caf9;
+        }
+        .status-badge.status-approved .status-mark,
+        .status-badge.status-3 .status-mark {
+            background: #1e88e5;
+            box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.2);
+        }
+
+        /* Stored - Indigo with warehouse */
+        .status-badge.status-stored {
+            background-color: #e8eaf6;
+            color: #283593;
+            border-color: #9fa8da;
+        }
+        .status-badge.status-stored .status-mark {
+            background: #3949ab;
+            box-shadow: 0 0 0 3px rgba(57, 73, 171, 0.2);
+        }
+
+        /* Rejected - Red with X */
+        .status-badge.status-rejected,
+        .status-badge.status-4 {
+            background-color: #ffebee;
+            color: #c62828;
+            border-color: #ef9a9a;
+        }
+        .status-badge.status-rejected .status-mark,
+        .status-badge.status-4 .status-mark {
+            background: #e53935;
+            box-shadow: 0 0 0 3px rgba(229, 57, 53, 0.2);
+        }
+
+        /* Issued - Orange with arrow */
+        .status-badge.status-issued,
+        .status-badge.status-5 {
+            background-color: #fff3e0;
+            color: #e65100;
+            border-color: #ffcc80;
+        }
+        .status-badge.status-issued .status-mark,
+        .status-badge.status-5 .status-mark {
+            background: #fb8c00;
+            box-shadow: 0 0 0 3px rgba(251, 140, 0, 0.2);
+        }
+
+        /* Returned - Purple with undo */
+        .status-badge.status-returned,
+        .status-badge.status-6 {
+            background-color: #f3e5f5;
+            color: #6a1b9a;
+            border-color: #ce93d8;
+        }
+        .status-badge.status-returned .status-mark,
+        .status-badge.status-6 .status-mark {
+            background: #8e24aa;
+            box-shadow: 0 0 0 3px rgba(142, 36, 170, 0.2);
+        }
+
+        /* Default / N/A */
+        .status-badge.status-default {
+            background-color: #eceff1;
+            color: #546e7a;
+            border-color: #cfd8dc;
+        }
+        .status-badge.status-default .status-mark {
+            background: #78909c;
+            box-shadow: 0 0 0 3px rgba(120, 144, 156, 0.2);
+        }
+
+        .qty-mts {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #3a3b45;
+        }
+
+        .qty-mts small {
+            font-size: 0.68rem;
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        .row-number {
+            font-weight: 700;
+            color: #b7b9cc;
+            font-size: 0.75rem;
+        }
+
+        /* ============================================
+           MOBILE: Card layout
+           ============================================ */
+        @@media (max-width: 991px) {
+            .responsive-table thead { display: none; }
+
+            .responsive-table,
+            .responsive-table tbody,
+            .responsive-table tr,
+            .responsive-table td {
+                display: block;
+                width: 100%;
+            }
+
+            .responsive-table tbody tr {
+                margin-bottom: 12px;
+                border: 1px solid #d1d3e2;
+                border-radius: 0.75rem;
+                overflow: hidden;
+                background: #fff;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+            }
+
+            .responsive-table tbody td {
+                border: none;
+                padding: 0;
+                text-align: left !important;
+            }
+
+            .responsive-table tbody td.cell-row-num {
+                background: linear-gradient(135deg, #6f42c1 0%, #5a32a3 100%);
+                padding: 10px 14px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+            .responsive-table tbody td.cell-row-num .row-number {
+                color: rgba(255, 255, 255, 0.6);
+                font-size: 0.7rem;
+            }
+
+            .responsive-table tbody td.cell-row-num .qty-mts {
+                color: #fff;
+                font-size: 1.1rem;
+            }
+
+            .responsive-table tbody td.cell-row-num .qty-mts small {
+                color: rgba(255, 255, 255, 0.7);
+            }
+
+            .responsive-table tbody td.cell-body {
+                padding: 12px 14px;
+            }
+
+            .card-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+
+            .card-field {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .card-field.field-full {
+                grid-column: 1 / -1;
+            }
+
+            .card-field .field-label {
+                font-size: 0.68rem;
+                font-weight: 600;
+                color: #858796;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                margin-bottom: 3px;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+
+            .card-field .field-label i {
+                font-size: 0.6rem;
+                opacity: 0.7;
+            }
+
+            .card-field .field-value {
+                font-size: 0.85rem;
+                color: #3a3b45;
+                font-weight: 500;
+                word-break: break-word;
+            }
+
+            .responsive-table tbody td.cell-status-footer {
+                padding: 10px 14px;
+                background: #f8f9fc;
+                border-top: 1px solid #e3e6f0;
+                display: flex;
+                justify-content: flex-end;
+            }
+        }
+
+        @@media (max-width: 480px) {
+            .card-grid { grid-template-columns: 1fr; }
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 50px 20px;
+            display: none;
+        }
+
+        .no-data.active { display: block; }
+
+        .no-data i {
+            font-size: 4rem;
+            color: #d1d3e2;
+            margin-bottom: 20px;
+        }
+
+        .no-data h5 { color: #3a3b45; margin-bottom: 8px; }
+        .no-data p { color: #6c757d; font-size: 0.9rem; }
+
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.8);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .loading-overlay.active { display: flex; }
+
+        .spinner-lg {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #e3e6f0;
+            border-top: 4px solid var(--primary-color);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @@keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 1099;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .alert-overlay.show { opacity: 1; pointer-events: auto; }
+
+        .alert-notification {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100;
+            min-width: 320px;
+            max-width: 90vw;
+            border-radius: 0.75rem;
+            border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.25rem;
+            opacity: 0;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            background: white;
+        }
+
+        .alert-notification.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .alert-notification .alert-icon { font-size: 1.8rem; margin-right: 1rem; flex-shrink: 0; }
+        .alert-notification .alert-content { flex-grow: 1; }
+        .alert-notification .alert-title { font-weight: bold; margin-bottom: 0.3rem; font-size: 1.05rem; }
+        .alert-notification .alert-message { font-size: 0.88rem; line-height: 1.4; color: #525f7f; max-height: 100px; overflow-y: auto; word-break: break-word; }
+        .alert-notification .btn-close { margin-left: 0.75rem; flex-shrink: 0; align-self: flex-start; opacity: 0.5; }
+        .alert-notification .btn-close:hover { opacity: 1; }
+
+        .alert-notification.alert-success { border-left-color: var(--secondary-color); }
+        .alert-notification.alert-success .alert-icon { color: var(--secondary-color); }
+        .alert-notification.alert-success .alert-title { color: #155724; }
+        .alert-notification.alert-danger { border-left-color: var(--danger-color); }
+        .alert-notification.alert-danger .alert-icon { color: var(--danger-color); }
+        .alert-notification.alert-danger .alert-title { color: #721c24; }
+        .alert-notification.alert-warning { border-left-color: var(--warning-color); }
+        .alert-notification.alert-warning .alert-icon { color: var(--warning-color); }
+        .alert-notification.alert-warning .alert-title { color: #856404; }
+        .alert-notification.alert-info { border-left-color: var(--info-color); }
+        .alert-notification.alert-info .alert-icon { color: var(--info-color); }
+        .alert-notification.alert-info .alert-title { color: #0c5460; }
+
+        .autocomplete-dropdown::-webkit-scrollbar { width: 6px; }
+        .autocomplete-dropdown::-webkit-scrollbar-track { background: #f8f9fc; }
+        .autocomplete-dropdown::-webkit-scrollbar-thumb { background: #d1d3e2; border-radius: 3px; }
+
+        /* ============================================
+           PRINT / PDF STYLES
+           ============================================ */
+        @@media print {
+            @@page {
+                size: A4 landscape;
+                margin: 10mm 8mm;
+            }
+
+            .d-flex.align-items-center.justify-content-between.mb-4,
+            .breadcrumb, footer, .alert-overlay, .alert-notification, .loading-overlay,
+            .search-input-wrapper .clear-btn, #btnClearAll, #searchBtn, #btnExport,
+            #btnPrint, .no-data, .text-center.mt-4.mb-3, .btn {
+                display: none !important;
+            }
+
+            .container-fluid { padding: 0 !important; max-width: 100% !important; }
+
+            .bg-gradient-purple {
+                background: #2e2e5e !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                padding: 10px 16px !important; margin-bottom: 12px !important; border-radius: 6px !important;
+            }
+            .bg-gradient-purple h1 { font-size: 16px !important; color: #fff !important; }
+
+            .card:first-of-type {
+                border: 1px solid #ddd !important; box-shadow: none !important;
+                margin-bottom: 12px !important; break-inside: avoid;
+            }
+            .card:first-of-type .card-header {
+                background: #f8f9fc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                border-bottom: 2px solid #4e73df !important;
+            }
+            .card:first-of-type .card-header h6 { color: #4e73df !important; font-size: 13px !important; }
+            .card:first-of-type p.text-muted { display: none !important; }
+            .card:first-of-type .row { display: none !important; }
+
+            .selected-item-info {
+                display: flex !important; background: #f8f9fc !important;
+                border: 1px solid #ddd !important; padding: 10px 15px !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+            .selected-item-info .item-badge {
+                background: #4e73df !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                width: 38px !important; height: 38px !important; font-size: 15px !important;
+            }
+            .selected-item-info .item-details h6 { font-size: 13px !important; color: #333 !important; }
+            .selected-item-info .item-name-text { font-size: 12px !important; color: #555 !important; }
+            .selected-item-info .item-desc-text { font-size: 11px !important; color: #777 !important; }
+            .selected-item-info .item-quality-badge {
+                background: #d1ecf1 !important; color: #0c5460 !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 10px !important;
+            }
+
+            .results-card {
+                display: block !important; border: 1px solid #ddd !important;
+                box-shadow: none !important; margin-bottom: 8px !important;
+            }
+            .results-card .card-header {
+                background: #2e2e5e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                padding: 7px 12px !important;
+            }
+            .results-card .card-header h6 { color: #fff !important; font-size: 12px !important; }
+            .results-card .card-header .badge {
+                background: #fff !important; color: #2e2e5e !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                font-size: 10px !important; padding: 3px 8px !important;
+            }
+            .results-card .card-body { padding: 0 !important; overflow: visible !important; }
+
+            .responsive-table { width: 100% !important; border-collapse: collapse !important; }
+            .responsive-table thead { display: table-header-group !important; }
+            .responsive-table thead th {
+                background: #2e2e5e !important; color: #fff !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                padding: 7px 5px !important; font-size: 9px !important;
+                border: 1px solid #1a1a3e !important; text-align: center !important;
+            }
+            .responsive-table tbody { display: table-row-group !important; }
+            .responsive-table tbody tr {
+                display: table-row !important; margin-bottom: 0 !important;
+                border: none !important; box-shadow: none !important;
+                border-radius: 0 !important; overflow: visible !important; break-inside: avoid;
+            }
+            .responsive-table tbody td {
+                display: table-cell !important; border: 1px solid #ccc !important;
+                padding: 5px !important; font-size: 9px !important;
+                vertical-align: middle !important; text-align: left !important;
+            }
+
+            .cell-row-num, .cell-body, .cell-status-footer { display: none !important; }
+            .desktop-cell { display: table-cell !important; }
+
+            .row-number { color: #666 !important; font-size: 8px !important; }
+            .factory-code {
+                background: #e8f4f8 !important; color: #0c5460 !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                padding: 2px 4px !important; font-size: 8px !important;
+            }
+            .factory-code i { display: none !important; }
+            .location-rack, .location-shell { font-size: 9px !important; color: #333 !important; }
+            .location-bin { font-size: 9px !important; color: #555 !important; }
+            .roll-number {
+                background: #fde8e6 !important; color: #c0392b !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                font-size: 8px !important; padding: 1px 4px !important;
+            }
+            .po-number { color: #27ae60 !important; font-size: 9px !important; }
+            .invoice-number { color: #5a32a3 !important; font-size: 9px !important; }
+            .supplier-name { color: #2980b9 !important; font-size: 8px !important; }
+
+            .status-badge {
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                padding: 2px 5px !important; font-size: 8px !important; border-radius: 3px !important;
+            }
+            .status-badge .status-mark { display: none !important; }
+            .status-badge.status-pending, .status-badge.status-0 { background-color: #fff8e1 !important; color: #f57f17 !important; }
+            .status-badge.status-received, .status-badge.status-1 { background-color: #e8f5e9 !important; color: #2e7d32 !important; }
+            .status-badge.status-inspected, .status-badge.status-2 { background-color: #e0f7fa !important; color: #00838f !important; }
+            .status-badge.status-approved, .status-badge.status-3 { background-color: #e3f2fd !important; color: #1565c0 !important; }
+            .status-badge.status-stored { background-color: #e8eaf6 !important; color: #283593 !important; }
+            .status-badge.status-rejected, .status-badge.status-4 { background-color: #ffebee !important; color: #c62828 !important; }
+            .status-badge.status-issued, .status-badge.status-5 { background-color: #fff3e0 !important; color: #e65100 !important; }
+            .status-badge.status-returned, .status-badge.status-6 { background-color: #f3e5f5 !important; color: #6a1b9a !important; }
+            .status-badge.status-default { background-color: #eceff1 !important; color: #546e7a !important; }
+
+            .qty-mts { font-size: 9px !important; font-weight: 700 !important; color: #333 !important; }
+            .qty-mts small { font-size: 7px !important; color: #666 !important; }
+
+            .card-footer {
+                background: #f8f9fc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                border: 1px solid #ddd !important; border-top: 2px solid #4e73df !important;
+                padding: 7px 12px !important; break-inside: avoid;
+            }
+            .card-footer .text-primary, .card-footer .fs-5 {
+                color: #4e73df !important; font-size: 15px !important; font-weight: 700 !important;
+            }
+            .card-footer .text-muted { font-size: 9px !important; }
+            .card-footer .d-flex { display: flex !important; }
+            .card { break-inside: avoid; }
+            .autocomplete-dropdown { display: none !important; }
+        }
+
+        /* ============================================
+           TABS - Detailed View / Item Code-wise Summary
+           ============================================ */
+        .inv-tabs {
+            display: flex;
+            gap: 4px;
+            border-bottom: 2px solid #e3e6f0;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .inv-tab-btn {
+            border: none;
+            background: transparent;
+            color: #6c757d;
+            font-weight: 600;
+            padding: 0.65rem 1.25rem;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            font-size: 0.9rem;
+        }
+
+        .inv-tab-btn:hover { color: #5a32a3; }
+
+        .inv-tab-btn.active {
+            color: #5a32a3;
+            border-bottom-color: #5a32a3;
+        }
+
+        .inv-tab-pane { display: none; }
+        .inv-tab-pane.active { display: block; }
+
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .summary-table thead { background: #2e2e5e; }
+
+        .summary-table thead th {
+            color: #fff;
+            padding: 10px 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            border: 1px solid #3d3d7a;
+            white-space: nowrap;
+        }
+
+        .summary-table tbody td {
+            padding: 9px 12px;
+            font-size: 0.85rem;
+            border: 1px solid #e3e6f0;
+            vertical-align: middle;
+        }
+
+        .summary-table tbody tr:hover { background-color: #f8f9fc; }
+
+        .summary-table tfoot td {
+            padding: 10px 12px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            background: #f8f9fc;
+            border: 1px solid #e3e6f0;
+        }
+
+        .summary-itemcode {
+            font-weight: 700;
+            color: #5a32a3;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+}
+
+<div class="container-fluid px-3 px-md-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-3 px-md-4 bg-gradient-purple rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h5 h3-md mb-0 text-white me-3">
+                <i class="fas fa-warehouse me-2"></i>Inventory Status
+            </h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="inv-tabs">
+        <button type="button" class="inv-tab-btn active" data-tab="detailed">
+            <i class="fas fa-list me-1"></i>Item Code-wise Detail View
+        </button>
+        <button type="button" class="inv-tab-btn" data-tab="summary">
+            <i class="fas fa-layer-group me-1"></i>All Inventory
+        </button>
+        <button type="button" class="inv-tab-btn" data-tab="factory">
+            <i class="fas fa-industry me-1"></i>Factory-wise
+        </button>
+    </div>
+
+    <!-- ============ TAB 1: Detailed View (existing screen) ============ -->
+    <div class="inv-tab-pane active" id="tab-detailed">
+
+    <!-- Search Card -->
+    <div class="card border-0 shadow-lg mb-4">
+        <div class="card-header bg-white py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-search me-2"></i>Search Inventory
+            </h6>
+        </div>
+        <div class="card-body p-3 p-md-4">
+            <p class="text-muted mb-3 small">
+                <i class="fas fa-info-circle me-1"></i>
+                Enter Item Code to view inventory status across all locations
+            </p>
+
+            <div class="row g-2 g-md-3">
+                <div class="col-md-8" style="position: relative;">
+                    <label class="form-label fw-bold small">Item Code <span class="text-danger">*</span></label>
+                    <div class="search-input-wrapper">
+                        <i class="fas fa-barcode search-icon"></i>
+                        <input
+                            type="text"
+                            class="form-control form-control-lg"
+                            id="itemCodeSearch"
+                            placeholder="Type Item Code (e.g., FAB-001...)"
+                            autocomplete="off"
+                        />
+                        <button class="clear-btn" id="clearBtn" type="button">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="autocomplete-dropdown" id="autocompleteDropdown"></div>
+                </div>
+                <div class="col-md-4 d-flex align-items-end gap-2">
+                    <button class="btn btn-primary btn-lg flex-grow-1" id="searchBtn" disabled>
+                        <i class="fas fa-search me-1 me-md-2"></i><span class="d-none d-sm-inline">Search</span>
+                    </button>
+                    <button class="btn btn-outline-secondary btn-lg" id="btnClearAll" type="button" title="Clear All">
+                        <i class="fas fa-redo"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Selected Item Info -->
+            <div class="selected-item-info" id="selectedItemInfo">
+                <div class="item-badge">
+                    <i class="fas fa-cube"></i>
+                </div>
+                <div class="item-details">
+                    <h6 id="selectedItemCode">-</h6>
+                    <div class="item-name-text" id="selectedItemName">-</div>
+                    <div class="item-desc-text" id="selectedItemDesc" style="display:none;">-</div>
+                    <span class="item-quality-badge d-none" id="selectedItemQuality">
+                        <i class="fas fa-tag me-1"></i><span id="selectedItemQualityText"></span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Card -->
+    <div class="card border-0 shadow-lg mb-4 results-card" id="resultsCard">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between flex-wrap gap-2">
+            <div class="d-flex align-items-center">
+                <h6 class="m-0 font-weight-bold text-success me-2">
+                    <i class="fas fa-check-circle me-1"></i>Results
+                </h6>
+                <span class="badge bg-primary" id="resultsCount">0 Records</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="fw-bold fs-5">
+                    <i class="fas fa-calculator me-1 text-primary"></i>
+                    Total: <span class="text-primary" id="totalQty">0.00</span> <span class="text-muted">MTS</span>
+                </div>
+                <button class="btn btn-success btn-sm" id="btnExport" type="button">
+                    <i class="fas fa-file-excel me-1"></i><span class="d-none d-sm-inline">Excel</span>
+                </button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <table class="responsive-table" id="resultsTable">
+                <thead>
+                    <tr>
+                        <th class="text-center" style="width:40px;">#</th>
+                        <th>Item Code</th>
+                        <th>Item Name</th>
+                        <th>Factory</th>
+                        <th>Rack</th>
+                        <th>Shell</th>
+                        <th>Bin</th>
+                        <th>Roll No</th>
+                        <th>PO No</th>
+                        <th>Invoice</th>
+                        <th>Supplier</th>
+                        <th>Status</th>
+                        <th class="text-end">Qty (MTS)</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Pagination controls -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top" id="paginationBar">
+            <div class="small text-muted" id="pageInfo"></div>
+            <nav aria-label="Inventory pagination">
+                <ul class="pagination pagination-sm mb-0" id="pageNumbers"></ul>
+            </nav>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" id="prevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                <button type="button" class="btn btn-outline-secondary" id="nextPage">Next <i class="fas fa-chevron-right"></i></button>
+            </div>
+        </div>
+
+        <div class="card-footer bg-light d-flex flex-row align-items-center justify-content-end flex-wrap gap-2 py-2 px-3">
+            <div class="text-muted small">
+                <i class="fas fa-clock me-1"></i><span id="generatedTime"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- No Data State -->
+    <div class="card border-0 shadow-lg mb-4 no-data" id="noData">
+        <div class="card-body p-5">
+            <i class="fas fa-box-open d-block"></i>
+            <h5>No Inventory Records Found</h5>
+            <p>No inventory data available for the selected item code.</p>
+        </div>
+    </div>
+
+    </div><!-- /#tab-detailed -->
+
+    <!-- ============ TAB 2: Item Code-wise Summary ============ -->
+    <div class="inv-tab-pane" id="tab-summary">
+        <div class="card border-0 shadow-lg mb-4">
+            <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary me-2">
+                        <i class="fas fa-layer-group me-1"></i>Inventory by Item Code
+                    </h6>
+                    <span class="badge bg-primary" id="summaryCount">0 Items</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <div class="fw-bold">
+                        <i class="fas fa-calculator me-1 text-primary"></i>
+                        Total: <span class="text-primary" id="summaryTotalQty">0.00</span> <span class="text-muted small">MTS</span>
+                        <span class="mx-2 text-muted">|</span>
+                        Balance: <span class="text-success" id="summaryBalanceQty">0.00</span> <span class="text-muted small">MTS</span>
+                    </div>
+                    <button class="btn btn-success btn-sm" id="btnExportSummary" type="button">
+                        <i class="fas fa-file-excel me-1"></i><span class="d-none d-sm-inline">Excel</span>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <p class="text-muted mb-3 small">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Totals per item code across all locations, rolls and invoices.
+                    <strong>Balance Qty = Total Qty &minus; Issue Qty + Return Qty.</strong>
+                </p>
+                <div class="search-input-wrapper mb-3">
+                    <i class="fas fa-filter search-icon"></i>
+                    <input type="text" class="form-control form-control-lg" id="summaryFilter"
+                           placeholder="Filter by item code or description..." autocomplete="off" />
+                </div>
+                <div style="overflow-x:auto;">
+                    <table class="summary-table" id="summaryTable">
+                        <thead>
+                            <tr>
+                                <th style="width:50px;">#</th>
+                                <th>Item Code</th>
+                                <th>Item Description</th>
+                                <th class="text-end">Records</th>
+                                <th class="text-end">Total Qty (MTS)</th>
+                                <th class="text-end">Issue Qty</th>
+                                <th class="text-end">Return Qty</th>
+                                <th class="text-end">Balance Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summaryBody"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-end">Grand Total</td>
+                                <td class="text-end" id="summaryFootRecords">0</td>
+                                <td class="text-end" id="summaryFootQty">0.00</td>
+                                <td class="text-end" id="summaryFootIssue">0.00</td>
+                                <td class="text-end" id="summaryFootReturn">0.00</td>
+                                <td class="text-end" id="summaryFootBalance">0.00</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="p-4 text-center text-muted" id="summaryNoData" style="display:none;">
+                    <i class="fas fa-box-open d-block mb-2" style="font-size:2rem;color:#d1d3e2;"></i>
+                    No inventory data available.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ TAB 3: Factory-wise ============ -->
+    <div class="inv-tab-pane" id="tab-factory">
+        <div class="card border-0 shadow-lg mb-4">
+            <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary me-2">
+                        <i class="fas fa-industry me-1"></i>Inventory by Factory
+                    </h6>
+                    <span class="badge bg-primary" id="facCount">0 Records</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <div class="fw-bold fs-5">
+                        <i class="fas fa-calculator me-1 text-primary"></i>
+                        Total: <span class="text-primary" id="facTotalQty">0.00</span> <span class="text-muted">MTS</span>
+                    </div>
+                    <button class="btn btn-success btn-sm" id="btnExportFactory" type="button">
+                        <i class="fas fa-file-excel me-1"></i><span class="d-none d-sm-inline">Excel</span>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <p class="text-muted mb-3 small">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Select a factory (and optionally an item code) to see its rolls.
+                </p>
+                <div class="row g-2 g-md-3 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-bold small">Factory</label>
+                        <select class="form-select form-select-lg" id="facFactory">
+                            <option value="">-- All factories --</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-bold small">Item Code <span class="text-muted">(optional)</span></label>
+                        <input list="facItemList" class="form-control form-control-lg" id="facItem"
+                               placeholder="Item code or name..." autocomplete="off" />
+                        <datalist id="facItemList"></datalist>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="button" class="btn btn-outline-secondary btn-lg w-100" id="facClear">
+                            <i class="fas fa-redo"></i>
+                        </button>
+                    </div>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table class="responsive-table" id="facTable">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width:40px;">#</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>Factory</th>
+                                <th>Rack</th>
+                                <th>Shell</th>
+                                <th>Bin</th>
+                                <th>Roll No</th>
+                                <th>PO No</th>
+                                <th>Invoice</th>
+                                <th>Supplier</th>
+                                <th>Status</th>
+                                <th class="text-end">Qty (MTS)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="facBody"></tbody>
+                    </table>
+                </div>
+                <div class="p-4 text-center text-muted" id="facNoData" style="display:none;">
+                    <i class="fas fa-box-open d-block mb-2" style="font-size:2rem;color:#d1d3e2;"></i>
+                    No inventory for this selection.
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 border-top" id="facPaginationBar">
+                    <div class="small text-muted" id="facPageInfo"></div>
+                    <nav aria-label="Factory pagination">
+                        <ul class="pagination pagination-sm mb-0" id="facPageNumbers"></ul>
+                    </nav>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="facPrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                        <button type="button" class="btn btn-outline-secondary" id="facNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-center mt-4 mb-3 py-3 border-top">
+        <p class="mb-1 text-muted small">&copy; 2025 Stores Management System Pro</p>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner-lg"></div>
+</div>
+
+@section Scripts {
+    <script src="~/vendor/jquery/jquery.min.js"></script>
+
+    <script>
+        let selectedItemCode = '';
+        let selectedItemName = '';
+        let selectedItemDesc = '';
+        let selectedItemQuality = '';
+        let selectedRowIndex = -1;
+        let searchTimeout = null;
+        let inventoryData = [];
+
+        // Full "all items" set - kept separate so a Detailed-tab item search
+        // never shrinks the Item Code-wise Summary tab (it always shows everything).
+        let allInventoryData = [];
+        let summaryData = [];
+
+        // Pagination - 10 records per page
+        let pageSize = 10;
+        let currentPage = 1;
+        let currentData = [];
+
+        const searchInput = document.getElementById('itemCodeSearch');
+        const dropdown = document.getElementById('autocompleteDropdown');
+        const clearBtn = document.getElementById('clearBtn');
+        const searchBtn = document.getElementById('searchBtn');
+        const selectedItemInfo = document.getElementById('selectedItemInfo');
+        const resultsCard = document.getElementById('resultsCard');
+        const noData = document.getElementById('noData');
+        const pageInfo = document.getElementById('pageInfo');
+        const pageNumbers = document.getElementById('pageNumbers');
+        const prevBtn = document.getElementById('prevPage');
+        const nextBtn = document.getElementById('nextPage');
+
+        searchInput.addEventListener('input', function () {
+            const term = this.value.trim();
+            clearBtn.classList.toggle('visible', term.length > 0);
+            searchBtn.disabled = true;
+            selectedItemInfo.classList.remove('active');
+            selectedItemCode = '';
+            selectedItemName = '';
+            selectedItemDesc = '';
+            selectedItemQuality = '';
+
+            if (searchTimeout) clearTimeout(searchTimeout);
+            if (term.length < 2) { hideDropdown(); return; }
+
+            searchTimeout = setTimeout(() => fetchItemCodes(term), 300);
+        });
+
+        searchInput.addEventListener('focus', function () {
+            if (this.value.trim().length >= 2 && dropdown.children.length > 0) showDropdown();
+        });
+
+        searchInput.addEventListener('keydown', function (e) {
+            const items = dropdown.querySelectorAll('.autocomplete-item');
+            if (!items.length) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedRowIndex = Math.min(selectedRowIndex + 1, items.length - 1);
+                updateSelectedRow(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedRowIndex = Math.max(selectedRowIndex - 1, 0);
+                updateSelectedRow(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (selectedRowIndex >= 0 && selectedRowIndex < items.length) selectItem(items[selectedRowIndex]);
+                else if (selectedItemCode) searchInventory();
+            } else if (e.key === 'Escape') {
+                hideDropdown();
+            }
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.search-input-wrapper') && !e.target.closest('.autocomplete-dropdown')) hideDropdown();
+        });
+
+        clearBtn.addEventListener('click', clearSearch);
+        searchBtn.addEventListener('click', searchInventory);
+        document.getElementById('btnClearAll').addEventListener('click', clearAll);
+        document.getElementById('btnExport').addEventListener('click', exportToExcel);
+
+        /* ============================================
+           TAB SWITCHING - Detailed View / Item Code-wise Summary
+           ============================================ */
+        document.querySelectorAll('.inv-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const tab = this.getAttribute('data-tab');
+                document.querySelectorAll('.inv-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+                this.classList.add('active');
+                document.querySelectorAll('.inv-tab-pane').forEach(function (p) { p.classList.remove('active'); });
+                document.getElementById('tab-' + tab).classList.add('active');
+                // Re-run the desktop/mobile cell layout now that the pane is visible.
+                if (tab === 'factory') renderFactoryPage();
+                else handleResponsive();
+            });
+        });
+
+        document.getElementById('summaryFilter').addEventListener('input', renderSummaryRows);
+        document.getElementById('btnExportSummary').addEventListener('click', function () {
+            if (!summaryData.length) {
+                showAlert('No data to export', 'warning', 'Export Warning');
+                return;
+            }
+            window.location.href = '@Url.Action("ExportSummaryToExcel", "InventoryStatus")';
+        });
+
+        /* ============================================
+           FACTORY-WISE TAB - pick a factory (+ optional item code) and
+           see that factory's rolls, using the already-loaded data set.
+           ============================================ */
+        let facPage = 1;
+        let facData = [];
+        const facFactory = document.getElementById('facFactory');
+        const facItem = document.getElementById('facItem');
+        const facBody = document.getElementById('facBody');
+        const facPageInfo = document.getElementById('facPageInfo');
+        const facPageNumbers = document.getElementById('facPageNumbers');
+
+        // A parent roll whose whole qty went onto split rolls (QtyMTS 0, nothing
+        // issued) - nothing left on it, so it's hidden from the roll lists.
+        // Split-off rolls themselves are real stock and ARE listed.
+        function isClosedRow(d) {
+            return (d.qtyMTS || 0) <= 0 && (d.issueQty || 0) <= 0;
+        }
+
+        function initFactoryTab() {
+            const source = allInventoryData.filter(function (d) { return !isClosedRow(d); });
+
+            const factories = {};
+            const items = {};
+            source.forEach(function (d) {
+                if (d.factoryCode && d.factoryCode !== '-') factories[d.factoryCode] = true;
+                if (d.itemCode && d.itemCode !== '-') {
+                    items[d.itemCode] = d.itemName && d.itemName !== '-' ? d.itemName : '';
+                }
+            });
+
+            facFactory.innerHTML = '<option value="">-- All factories --</option>' +
+                Object.keys(factories).sort().map(function (f) {
+                    return '<option value="' + f + '">' + f + '</option>';
+                }).join('');
+
+            document.getElementById('facItemList').innerHTML =
+                Object.keys(items).sort().map(function (c) {
+                    return '<option value="' + c + (items[c] ? ' - ' + items[c] : '') + '"></option>';
+                }).join('');
+        }
+
+        function renderFactory(resetPage) {
+            if (resetPage !== false) facPage = 1;
+
+            const fVal = (facFactory.value || '').trim();
+            let iVal = (facItem.value || '').trim().toLowerCase();
+            if (iVal.indexOf(' - ') !== -1) iVal = iVal.split(' - ')[0].trim();
+
+            facData = allInventoryData.filter(function (d) {
+                if (isClosedRow(d)) return false;
+                if (fVal && d.factoryCode !== fVal) return false;
+                if (iVal) {
+                    const hay = ((d.itemCode || '') + ' ' + (d.itemName || '')).toLowerCase();
+                    if (hay.indexOf(iVal) === -1) return false;
+                }
+                return true;
+            });
+
+            let totalQty = 0;
+            for (let k = 0; k < facData.length; k++) totalQty += facData[k].qtyMTS || 0;
+            document.getElementById('facCount').textContent = facData.length + ' Record' + (facData.length !== 1 ? 's' : '');
+            document.getElementById('facTotalQty').textContent = totalQty.toFixed(2);
+
+            renderFactoryPage();
+        }
+
+        function renderFactoryPage() {
+            const totalItems = facData.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+            if (facPage > totalPages) facPage = totalPages;
+            if (facPage < 1) facPage = 1;
+
+            const startIdx = (facPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, totalItems);
+
+            let html = '';
+            for (let k = startIdx; k < endIdx; k++) html += '<tr>' + resultRowHtml(facData[k], k) + '</tr>';
+            facBody.innerHTML = html;
+
+            document.getElementById('facNoData').style.display = totalItems ? 'none' : 'block';
+            document.getElementById('facTable').style.display = totalItems ? '' : 'none';
+
+            handleResponsive();
+
+            facPageNumbers.innerHTML = '';
+            if (totalItems === 0) { facPageInfo.textContent = ''; }
+            else if (totalPages <= 1) { facPageInfo.textContent = 'Showing all ' + totalItems + ' row(s)'; }
+            else {
+                const si = startIdx + 1, ei = endIdx;
+                facPageInfo.textContent = 'Showing ' + si + '-' + ei + ' of ' + totalItems + ' row(s)';
+                const pages = [];
+                for (let p = 1; p <= totalPages; p++) {
+                    if (p === 1 || p === totalPages || (p >= facPage - 2 && p <= facPage + 2)) pages.push(p);
+                }
+                let last = 0;
+                pages.forEach(function (pn) {
+                    if (last && pn - last > 1) {
+                        const el = document.createElement('li');
+                        el.className = 'page-item disabled';
+                        el.innerHTML = '<span class="page-link">&hellip;</span>';
+                        facPageNumbers.appendChild(el);
+                    }
+                    const li = document.createElement('li');
+                    li.className = 'page-item' + (pn === facPage ? ' active' : '');
+                    const a = document.createElement('a');
+                    a.className = 'page-link'; a.href = '#'; a.textContent = pn;
+                    a.addEventListener('click', function (e) { e.preventDefault(); facPage = pn; renderFactoryPage(); });
+                    li.appendChild(a); facPageNumbers.appendChild(li);
+                    last = pn;
+                });
+            }
+            document.getElementById('facPrevPage').disabled = facPage <= 1;
+            document.getElementById('facNextPage').disabled = facPage >= totalPages;
+        }
+
+        facFactory.addEventListener('change', function () { renderFactory(true); });
+        facItem.addEventListener('input', function () { renderFactory(true); });
+        facItem.addEventListener('change', function () { renderFactory(true); });
+        document.getElementById('facClear').addEventListener('click', function () {
+            facFactory.value = ''; facItem.value = ''; renderFactory(true);
+        });
+        document.getElementById('facPrevPage').addEventListener('click', function () {
+            if (facPage > 1) { facPage--; renderFactoryPage(); }
+        });
+        document.getElementById('facNextPage').addEventListener('click', function () {
+            facPage++; renderFactoryPage();
+        });
+        document.getElementById('btnExportFactory').addEventListener('click', function () {
+            if (!facData.length) { showAlert('No data to export', 'warning', 'Export Warning'); return; }
+            let iVal = (facItem.value || '').trim();
+            if (iVal.indexOf(' - ') !== -1) iVal = iVal.split(' - ')[0].trim();
+            window.location.href = '@Url.Action("ExportToExcel", "InventoryStatus")' +
+                '?itemCode=' + encodeURIComponent(iVal) +
+                '&factoryCode=' + encodeURIComponent(facFactory.value || '');
+        });
+
+        /* ============================================
+           ITEM CODE-WISE SUMMARY - group all inventory by item code,
+           sum the quantity (e.g. 123 = 10m + 20m -> 30.00 MTS)
+           ============================================ */
+        function buildSummary(data) {
+            const map = {};
+            data.forEach(function (d) {
+                const code = (d.itemCode && d.itemCode !== '-') ? d.itemCode : 'N/A';
+                if (!map[code]) {
+                    map[code] = { itemCode: code, description: '', records: 0, totalQty: 0, issueQty: 0, returnQty: 0, balanceQty: 0 };
+                }
+
+                // A split-off child roll ("<parent>-1"..., Status "Split") holds the
+                // qty the split moved off its parent, so it counts in Total Qty -
+                // parent + split rolls always add up to what was received. It's only
+                // left out of the record count (which counts rolls as received).
+                const isSplitChild = d.isSplitChild === true ||
+                    (d.sequenceNumber && d.sequenceNumber.indexOf('-') !== -1) ||
+                    (d.status && d.status.toString().toLowerCase() === 'split');
+
+                if (!isSplitChild) map[code].records += 1;
+                map[code].totalQty += d.qtyMTS || 0;
+                map[code].issueQty += d.issueQty || 0;
+                map[code].returnQty += d.returnQty || 0;
+
+                if (!map[code].description && d.description && d.description !== '-') {
+                    map[code].description = d.description;
+                }
+            });
+            Object.keys(map).forEach(function (k) {
+                map[k].balanceQty = map[k].totalQty - map[k].issueQty + map[k].returnQty;
+            });
+            return Object.keys(map).map(function (k) { return map[k]; })
+                .sort(function (a, b) { return a.itemCode.localeCompare(b.itemCode); });
+        }
+
+        function renderSummary() {
+            summaryData = buildSummary(allInventoryData);
+            renderSummaryRows();
+        }
+
+        function renderSummaryRows() {
+            const filter = (document.getElementById('summaryFilter').value || '').trim().toLowerCase();
+            const rows = filter
+                ? summaryData.filter(function (s) {
+                    return s.itemCode.toLowerCase().indexOf(filter) !== -1 ||
+                           (s.description || '').toLowerCase().indexOf(filter) !== -1;
+                })
+                : summaryData;
+
+            const tbody = document.getElementById('summaryBody');
+            tbody.innerHTML = '';
+
+            let grandQty = 0;
+            let grandRecords = 0;
+            let grandIssue = 0;
+            let grandReturn = 0;
+            let grandBalance = 0;
+
+            rows.forEach(function (s, i) {
+                grandQty += s.totalQty;
+                grandRecords += s.records;
+                grandIssue += s.issueQty;
+                grandReturn += s.returnQty;
+                grandBalance += s.balanceQty;
+                const tr = document.createElement('tr');
+                tr.innerHTML =
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td><span class="summary-itemcode">' + s.itemCode + '</span></td>' +
+                    '<td>' + (s.description || '-') + '</td>' +
+                    '<td class="text-end">' + s.records + '</td>' +
+                    '<td class="text-end"><span class="qty-mts">' + s.totalQty.toFixed(2) + ' <small>MTS</small></span></td>' +
+                    '<td class="text-end">' + s.issueQty.toFixed(2) + '</td>' +
+                    '<td class="text-end">' + s.returnQty.toFixed(2) + '</td>' +
+                    '<td class="text-end fw-bold ' + (s.balanceQty <= 0 ? 'text-danger' : 'text-success') + '">' + s.balanceQty.toFixed(2) + '</td>';
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('summaryCount').textContent = rows.length + ' Item' + (rows.length !== 1 ? 's' : '');
+            document.getElementById('summaryTotalQty').textContent = grandQty.toFixed(2);
+            document.getElementById('summaryBalanceQty').textContent = grandBalance.toFixed(2);
+            document.getElementById('summaryFootRecords').textContent = grandRecords;
+            document.getElementById('summaryFootQty').textContent = grandQty.toFixed(2);
+            document.getElementById('summaryFootIssue').textContent = grandIssue.toFixed(2);
+            document.getElementById('summaryFootReturn').textContent = grandReturn.toFixed(2);
+            document.getElementById('summaryFootBalance').textContent = grandBalance.toFixed(2);
+
+            const hasRows = rows.length > 0;
+            document.getElementById('summaryTable').style.display = hasRows ? '' : 'none';
+            document.getElementById('summaryNoData').style.display = hasRows ? 'none' : 'block';
+        }
+
+        function fetchItemCodes(term) {
+            $.ajax({
+                url: '@Url.Action("GetItemCodes", "InventoryStatus")',
+                type: 'GET',
+                data: { term: term },
+                dataType: 'json',
+                success: renderDropdown,
+                error: function () { showAlert('Error fetching item codes', 'danger', 'Connection Failed'); }
+            });
+        }
+
+        function renderDropdown(items) {
+            dropdown.innerHTML = '';
+            selectedRowIndex = -1;
+
+            if (!items.length) {
+                dropdown.innerHTML = '<div class="no-results"><i class="fas fa-search"></i>No items found</div>';
+                showDropdown();
+                return;
+            }
+
+            items.forEach(function (item, i) {
+                const div = document.createElement('div');
+                div.className = 'autocomplete-item';
+                div.dataset.index = i;
+                div.dataset.code = item.itemCode;
+                div.dataset.name = item.itemName || '';
+                div.dataset.quality = item.quality || '';
+                div.dataset.description = item.description || '';
+                div.innerHTML =
+                    '<i class="fas fa-cube item-icon"></i>' +
+                    '<div class="item-info">' +
+                        '<div>' +
+                            '<span class="item-code">' + item.itemCode + '</span>' +
+                            '<span class="item-name">' + (item.itemName || '-') + '</span>' +
+                            (item.quality ? '<span class="item-quality">' + item.quality + '</span>' : '') +
+                        '</div>' +
+                        (item.description ? '<div class="item-description">' + item.description + '</div>' : '') +
+                    '</div>';
+                div.addEventListener('click', function () { selectItem(div); });
+                dropdown.appendChild(div);
+            });
+            showDropdown();
+        }
+
+        function updateSelectedRow(items) {
+            items.forEach(function (item, i) { item.classList.toggle('selected', i === selectedRowIndex); });
+            if (items[selectedRowIndex]) items[selectedRowIndex].scrollIntoView({ block: 'nearest' });
+        }
+
+        function selectItem(el) {
+            selectedItemCode = el.dataset.code;
+            selectedItemName = el.dataset.name;
+            selectedItemDesc = el.dataset.description;
+            selectedItemQuality = el.dataset.quality;
+
+            searchInput.value = selectedItemCode;
+            searchBtn.disabled = false;
+
+            document.getElementById('selectedItemCode').textContent = selectedItemCode;
+            document.getElementById('selectedItemName').textContent = selectedItemName || '-';
+
+            const descEl = document.getElementById('selectedItemDesc');
+            if (selectedItemDesc) { descEl.textContent = selectedItemDesc; descEl.style.display = 'block'; }
+            else { descEl.style.display = 'none'; }
+
+            const qBadge = document.getElementById('selectedItemQuality');
+            if (selectedItemQuality) {
+                document.getElementById('selectedItemQualityText').textContent = selectedItemQuality;
+                qBadge.classList.remove('d-none');
+            } else {
+                qBadge.classList.add('d-none');
+            }
+
+            selectedItemInfo.classList.add('active');
+            hideDropdown();
+        }
+
+        function searchInventory() {
+            if (!selectedItemCode) {
+                showAlert('Please select an item code first', 'warning', 'Selection Required');
+                return;
+            }
+            showLoading();
+            $.ajax({
+                url: '@Url.Action("GetInventoryStatus", "InventoryStatus")',
+                type: 'GET',
+                data: { itemCode: selectedItemCode },
+                dataType: 'json',
+                success: function (data) {
+                    inventoryData = data;
+                    renderResults(data, false);
+                    hideLoading();
+                },
+                error: function () {
+                    hideLoading();
+                    showAlert('Error fetching inventory data', 'danger', 'Server Error');
+                }
+            });
+        }
+
+        // Loads every item's inventory on page open, like the Accessories Inventory
+        // Status screen does - no item code search required to see data.
+        function loadAllInventory() {
+            showLoading();
+            $.ajax({
+                url: '@Url.Action("GetInventoryStatus", "InventoryStatus")',
+                type: 'GET',
+                data: { itemCode: '' },
+                dataType: 'json',
+                success: function (data) {
+                    inventoryData = data;
+                    allInventoryData = data;
+                    renderResults(data, true);
+                    renderSummary();
+                    initFactoryTab();
+                    renderFactory(true);
+                    hideLoading();
+                },
+                error: function () {
+                    hideLoading();
+                    showAlert('Error fetching inventory data', 'danger', 'Server Error');
+                }
+            });
+        }
+
+        function renderResults(rawData, isInitialLoad) {
+            // Split-off rolls ("<parent>-1", Status "Split") are real stock and are
+            // shown; a parent closed by a split (its qty now on the split rolls) is not.
+            const data = (rawData || []).filter(function (d) { return !isClosedRow(d); });
+
+            currentData = data;
+            currentPage = 1;
+
+            if (!data.length) {
+                resultsCard.classList.remove('active');
+                noData.classList.add('active');
+                document.getElementById('resultsBody').innerHTML = '';
+                renderPagination(0, 1);
+                if (!isInitialLoad) showAlert('No records found for this item', 'warning', 'No Data Found');
+                return;
+            }
+
+            noData.classList.remove('active');
+            resultsCard.classList.add('active');
+
+            // Total Qty reflects the whole loaded/filtered set, not just the current page.
+            let totalQty = 0;
+            for (let k = 0; k < data.length; k++) totalQty += data[k].qtyMTS || 0;
+            document.getElementById('resultsCount').textContent = data.length + ' Record' + (data.length !== 1 ? 's' : '');
+            document.getElementById('totalQty').textContent = totalQty.toFixed(2);
+            document.getElementById('generatedTime').textContent = new Date().toLocaleString();
+
+            renderPage();
+
+            if (isInitialLoad) {
+                showAlert('Loaded ' + data.length + ' record' + (data.length !== 1 ? 's' : '') + ' across all items', 'success', 'Inventory Loaded');
+            } else {
+                showAlert('Found ' + data.length + ' record' + (data.length !== 1 ? 's' : '') + ' for ' + selectedItemCode, 'success', 'Search Complete');
+            }
+        }
+
+        function renderPage() {
+            const tbody = document.getElementById('resultsBody');
+            tbody.innerHTML = '';
+
+            const totalItems = currentData.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, totalItems);
+            const pageItems = currentData.slice(startIdx, endIdx);
+
+            pageItems.forEach(function (item, idx) {
+                const i = startIdx + idx;
+                const row = document.createElement('tr');
+                row.innerHTML = resultRowHtml(item, i);
+                tbody.appendChild(row);
+            });
+
+            handleResponsive();
+            renderPagination(totalItems, totalPages);
+        }
+
+        // Shared <tr> inner-HTML builder used by both the Detail View and the
+        // Factory-wise tab so their rows look identical.
+        function resultRowHtml(item, i) {
+                const ic = item.itemCode !== '-' ? item.itemCode : 'N/A';
+                const iname = item.itemName !== '-' ? item.itemName : 'N/A';
+                const f = item.factoryCode !== '-' ? item.factoryCode : 'N/A';
+                const r = item.rackName !== '-' ? item.rackName : 'N/A';
+                const s = item.shellName !== '-' ? item.shellName : 'N/A';
+                const b = item.binName !== '-' ? item.binName : 'N/A';
+                const rn = item.rollNumber !== '-' ? item.rollNumber : 'N/A';
+                const po = item.poNumber;
+                const inv = item.invoiceNumber;
+                const sup = item.supplier !== '-' ? item.supplier : 'N/A';
+                const st = getStatusBadge(item.status);
+                const qty = (item.qtyMTS || 0).toFixed(2);
+
+                return (
+                    '<td class="text-center desktop-cell"><span class="row-number">' + (i + 1) + '</span></td>' +
+                    '<td class="desktop-cell"><span class="item-code-cell" style="font-weight:600;">' + ic + '</span></td>' +
+                    '<td class="desktop-cell"><span class="item-name-cell">' + iname + '</span></td>' +
+                    '<td class="desktop-cell"><span class="factory-code"><i class="fas fa-industry"></i>' + f + '</span></td>' +
+                    '<td class="desktop-cell"><span class="location-rack">' + r + '</span></td>' +
+                    '<td class="desktop-cell"><span class="location-shell">' + s + '</span></td>' +
+                    '<td class="desktop-cell"><span class="location-bin">' + b + '</span></td>' +
+                    '<td class="desktop-cell"><span class="roll-number">' + rn + '</span></td>' +
+                    '<td class="desktop-cell"><span class="po-number">' + po + '</span></td>' +
+                    '<td class="desktop-cell"><span class="invoice-number">' + inv + '</span></td>' +
+                    '<td class="desktop-cell"><span class="supplier-name">' + sup + '</span></td>' +
+                    '<td class="desktop-cell">' + st + '</td>' +
+                    '<td class="text-end desktop-cell"><span class="qty-mts">' + qty + ' <small>MTS</small></span></td>' +
+                    '<td class="cell-row-num d-none">' +
+                        '<span class="row-number"># ' + (i + 1) + '</span>' +
+                        '<span class="qty-mts">' + qty + ' <small>MTS</small></span>' +
+                    '</td>' +
+                    '<td class="cell-body d-none">' +
+                        '<div class="card-grid">' +
+                            '<div class="card-field field-full">' +
+                                '<span class="field-label"><i class="fas fa-barcode"></i> Item</span>' +
+                                '<span class="field-value" style="font-weight:600;">' + ic + (iname !== 'N/A' ? ' - ' + iname : '') + '</span>' +
+                            '</div>' +
+                            '<div class="card-field">' +
+                                '<span class="field-label"><i class="fas fa-industry"></i> Factory</span>' +
+                                '<span class="field-value">' + f + '</span>' +
+                            '</div>' +
+                            '<div class="card-field">' +
+                                '<span class="field-label"><i class="fas fa-layer-group"></i> Location</span>' +
+                                '<span class="field-value">' + r + ' / ' + s + ' / ' + b + '</span>' +
+                            '</div>' +
+                            '<div class="card-field">' +
+                                '<span class="field-label"><i class="fas fa-circle-dot"></i> Roll No</span>' +
+                                '<span class="field-value" style="color:#e74a3b;font-weight:600;font-family:Courier New,monospace;">' + rn + '</span>' +
+                            '</div>' +
+                            '<div class="card-field">' +
+                                '<span class="field-label"><i class="fas fa-file-alt"></i> PO No</span>' +
+                                '<span class="field-value" style="color:#1cc88a;font-weight:600;">' + po + '</span>' +
+                            '</div>' +
+                            '<div class="card-field field-full">' +
+                                '<span class="field-label"><i class="fas fa-file-invoice"></i> Invoice</span>' +
+                                '<span class="field-value" style="color:#5a32a3;font-weight:600;">' + inv + '</span>' +
+                            '</div>' +
+                            '<div class="card-field field-full">' +
+                                '<span class="field-label"><i class="fas fa-truck"></i> Supplier</span>' +
+                                '<span class="field-value" style="color:#36b9cc;font-weight:600;">' + sup + '</span>' +
+                            '</div>' +
+                        '</div>' +
+                    '</td>' +
+                    '<td class="cell-status-footer d-none">' + st + '</td>'
+                );
+        }
+
+        function renderPagination(totalItems, totalPages) {
+            pageNumbers.innerHTML = '';
+
+            if (totalItems === 0) {
+                pageInfo.textContent = '';
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                return;
+            }
+
+            if (totalPages <= 1) {
+                pageInfo.textContent = 'Showing all ' + totalItems + ' row(s)';
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                return;
+            }
+
+            const startItem = (currentPage - 1) * pageSize + 1;
+            const endItem = Math.min(currentPage * pageSize, totalItems);
+            pageInfo.textContent = 'Showing ' + startItem + '-' + endItem + ' of ' + totalItems + ' row(s)';
+
+            prevBtn.disabled = currentPage <= 1;
+            nextBtn.disabled = currentPage >= totalPages;
+
+            // Windowed page numbers: first, last, and a few around current
+            const pagesToShow = [];
+            const windowSize = 2;
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || (p >= currentPage - windowSize && p <= currentPage + windowSize)) {
+                    pagesToShow.push(p);
+                }
+            }
+
+            let lastRendered = 0;
+            for (let idx = 0; idx < pagesToShow.length; idx++) {
+                const pn = pagesToShow[idx];
+                if (lastRendered && pn - lastRendered > 1) {
+                    const ellipsisLi = document.createElement('li');
+                    ellipsisLi.className = 'page-item disabled';
+                    ellipsisLi.innerHTML = '<span class="page-link">&hellip;</span>';
+                    pageNumbers.appendChild(ellipsisLi);
+                }
+                (function (pageNum) {
+                    const li = document.createElement('li');
+                    li.className = 'page-item' + (pageNum === currentPage ? ' active' : '');
+                    const a = document.createElement('a');
+                    a.className = 'page-link';
+                    a.href = '#';
+                    a.textContent = pageNum;
+                    a.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        currentPage = pageNum;
+                        renderPage();
+                    });
+                    li.appendChild(a);
+                    pageNumbers.appendChild(li);
+                })(pn);
+                lastRendered = pn;
+            }
+        }
+
+        prevBtn.addEventListener('click', function () {
+            if (currentPage > 1) { currentPage--; renderPage(); }
+        });
+        nextBtn.addEventListener('click', function () {
+            currentPage++; renderPage();
+        });
+
+        /* ============================================
+           STATUS BADGE - UNIQUE MARK FOR EACH STATUS
+           ============================================ */
+        function getStatusBadge(status) {
+            if (!status || status === '-' || status === 'N/A')
+                return '<span class="status-badge status-default"><span class="status-mark"><i class="fas fa-minus"></i></span> N/A</span>';
+
+            const s = status.toString().toLowerCase().trim();
+            let c = 'status-default', mark = 'fas fa-minus', label = status;
+
+            if (s.includes('pending') || s === '0') {
+                c = 'status-pending'; mark = 'fas fa-hourglass-half';
+            }
+            else if (s.includes('received') || s === '1') {
+                c = 'status-received'; mark = 'fas fa-check';
+            }
+            else if (s.includes('inspected') || s === '2') {
+                c = 'status-inspected'; mark = 'fas fa-search';
+            }
+            else if (s.includes('approved') || s === '3' || s.includes('pass')) {
+                c = 'status-approved'; mark = 'fas fa-thumbs-up';
+            }
+            else if (s.includes('stored')) {
+                c = 'status-stored'; mark = 'fas fa-warehouse';
+            }
+            else if (s.includes('rejected') || s === '4' || s.includes('fail')) {
+                c = 'status-rejected'; mark = 'fas fa-times';
+            }
+            else if (s.includes('issued') || s === '5') {
+                c = 'status-issued'; mark = 'fas fa-arrow-right';
+            }
+            else if (s.includes('returned') || s === '6') {
+                c = 'status-returned'; mark = 'fas fa-undo';
+            }
+
+            return '<span class="status-badge ' + c + '"><span class="status-mark"><i class="' + mark + '"></i></span> ' + label + '</span>';
+        }
+
+        function clearSearch() {
+            searchInput.value = '';
+            clearBtn.classList.remove('visible');
+            searchBtn.disabled = true;
+            selectedItemCode = '';
+            selectedItemName = '';
+            selectedItemDesc = '';
+            selectedItemQuality = '';
+            selectedItemInfo.classList.remove('active');
+            hideDropdown();
+            searchInput.focus();
+        }
+
+        function clearAll() {
+            clearSearch();
+            // Falls back to the full "all items" list rather than a blank screen,
+            // since that's the default view now - not an empty state.
+            loadAllInventory();
+        }
+
+        /* ============================================
+           EXCEL EXPORT - real .xlsx, generated server-side
+           ============================================ */
+        function exportToExcel() {
+            if (!inventoryData.length) {
+                showAlert('No data to export', 'warning', 'Export Warning');
+                return;
+            }
+
+            window.location.href = '@Url.Action("ExportToExcel", "InventoryStatus")' + '?itemCode=' + encodeURIComponent(selectedItemCode);
+        }
+
+        function showDropdown() { dropdown.classList.add('active'); }
+        function hideDropdown() { dropdown.classList.remove('active'); selectedRowIndex = -1; }
+        function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+        function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+
+        function handleResponsive() {
+            const isMobile = window.innerWidth <= 991;
+            document.querySelectorAll('.desktop-cell').forEach(function (el) {
+                el.style.display = isMobile ? 'none' : '';
+            });
+            document.querySelectorAll('.cell-row-num, .cell-body, .cell-status-footer').forEach(function (el) {
+                el.classList.toggle('d-none', !isMobile);
+                if (isMobile) el.style.display = '';
+            });
+        }
+
+        window.addEventListener('resize', handleResponsive);
+        handleResponsive();
+        loadAllInventory();
+
+        function showAlert(message, type, title) {
+            title = title || '';
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+            switch (type) {
+                case 'success': iconClass = 'fas fa-check-circle'; title = title || 'Success!'; break;
+                case 'danger': iconClass = 'fas fa-times-circle'; title = title || 'Error!'; break;
+                case 'warning': iconClass = 'fas fa-exclamation-triangle'; title = title || 'Warning!'; break;
+                default: iconClass = 'fas fa-info-circle'; title = title || 'Info';
+            }
+
+            if ($('.alert-overlay').length === 0) $('body').append('<div class="alert-overlay"></div>');
+
+            $('body').append(
+                '<div id="' + alertId + '" class="alert-notification alert-' + type + '">' +
+                    '<div class="alert-icon"><i class="' + iconClass + '"></i></div>' +
+                    '<div class="alert-content">' +
+                        '<div class="alert-title">' + title + '</div>' +
+                        '<div class="alert-message">' + message + '</div>' +
+                    '</div>' +
+                    '<button type="button" class="btn-close" onclick="removeAlert(\'' + alertId + '\')" aria-label="Close"></button>' +
+                '</div>'
+            );
+
+            $('.alert-overlay').addClass('show');
+            setTimeout(function () { $('#' + alertId).addClass('show'); }, 10);
+            if (type === 'success') setTimeout(function () { removeAlert(alertId); }, 3000);
+        }
+
+        function removeAlert(alertId) {
+            const el = $('#' + alertId);
+            if (el.length) {
+                el.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+                setTimeout(function () {
+                    el.remove();
+                    if (!$('.alert-notification').length) $('.alert-overlay').remove();
+                }, 300);
+            }
+        }
+
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape' && $('.alert-notification.show').length) {
+                $('.alert-notification.show').each(function () { removeAlert(this.id); });
+            }
+        });
+    </script>
+}

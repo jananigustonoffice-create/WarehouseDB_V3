@@ -1,0 +1,161 @@
+@{
+    ViewData["Title"] = "Location Scan - Accessories";
+}
+
+<div class="container-fluid px-4">
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-location-crosshairs me-2"></i>Location Scan - Accessories</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home"><i class="fas fa-home"></i></a>
+        </div>
+    </div>
+
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <div class="card border-0 shadow-lg mb-4">
+        <div class="card-body">
+            <label class="field-label">Location Ref No</label>
+            <div class="input-group" style="max-width:420px;">
+                <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                <input type="text" class="form-control" id="scan-input" placeholder="Scan or type, e.g. L00001" autocomplete="off" autofocus />
+                <button type="button" class="btn btn-primary" id="scan-btn"><i class="fas fa-search me-1"></i>Scan</button>
+            </div>
+            <div class="form-text">Scan the location's barcode, or type its Ref No and press Enter.</div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-lg mb-4 d-none" id="location-card">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-6 col-md-2"><div class="field-label">Factory</div><div class="fw-semibold" id="loc-factory">&mdash;</div></div>
+                <div class="col-6 col-md-3"><div class="field-label">Warehouse</div><div class="fw-semibold" id="loc-warehouse">&mdash;</div></div>
+                <div class="col-4 col-md-2"><div class="field-label">Rack</div><div class="fw-semibold" id="loc-rack">&mdash;</div></div>
+                <div class="col-4 col-md-2"><div class="field-label">Shell</div><div class="fw-semibold" id="loc-shell">&mdash;</div></div>
+                <div class="col-4 col-md-2"><div class="field-label">Bin</div><div class="fw-semibold" id="loc-bin">&mdash;</div></div>
+                <div class="col-12 col-md-1 text-md-end"><div class="field-label">Barcodes</div><div class="fw-semibold" id="loc-count">0</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-lg">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold"><i class="fas fa-boxes-stacked me-2"></i>Inventory at this location</span>
+            <span class="text-muted small" id="total-summary"></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Ref No</th>
+                        <th>Item Code</th>
+                        <th>Item Name</th>
+                        <th>PO Number</th>
+                        <th>Batch</th>
+                        <th>Container</th>
+                        <th>Invoice</th>
+                        <th>Supplier</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Balance</th>
+                    </tr>
+                </thead>
+                <tbody id="items-body">
+                    <tr><td colspan="10" class="text-center text-muted py-4">Scan a Location Ref No to see what's stored there.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .bg-gradient-primary { background: linear-gradient(135deg, #4e73df 0%, #224abe 100%); }
+        .field-label { font-size:.72rem; font-weight:700; color:#4e5155; text-transform:uppercase; letter-spacing:.3px; margin-bottom:2px; }
+        .alert-notification { min-width: 320px; margin-bottom: .5rem; }
+    </style>
+}
+
+@section Scripts {
+    <script>
+    (function () {
+        const scanInput = document.getElementById('scan-input');
+        const scanBtn = document.getElementById('scan-btn');
+        const locationCard = document.getElementById('location-card');
+        const itemsBody = document.getElementById('items-body');
+        const totalSummary = document.getElementById('total-summary');
+
+        function esc(s) {
+            if (s == null) return '';
+            return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+        }
+
+        function showAlert(message, type) {
+            const el = document.createElement('div');
+            el.className = 'alert alert-' + (type || 'info') + ' alert-dismissible fade show shadow';
+            el.innerHTML = esc(message) + '<button type="button" class="btn-close" data-bs-dismiss="alert"><\/button>';
+            document.getElementById('alertContainer').appendChild(el);
+            setTimeout(() => el.remove(), 6000);
+        }
+
+        function showEmpty(message) {
+            itemsBody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">' + esc(message) + '<\/td><\/tr>';
+        }
+
+        function scan() {
+            const ref = scanInput.value.trim();
+            if (!ref) return;
+
+            fetch('/AccessoriesLocationScan/ScanLocation?locationRefNo=' + encodeURIComponent(ref))
+                .then(r => r.json())
+                .then(res => {
+                    if (!res.success) {
+                        locationCard.classList.add('d-none');
+                        showEmpty('No inventory to show.');
+                        totalSummary.textContent = '';
+                        showAlert(res.message || 'Location not found.', 'danger');
+                        return;
+                    }
+
+                    const loc = res.location;
+                    document.getElementById('loc-factory').textContent = loc.factoryName || loc.factoryCode || '-';
+                    document.getElementById('loc-warehouse').textContent = loc.wareHouseName || loc.wareHouseCode || '-';
+                    document.getElementById('loc-rack').textContent = loc.rackName || '-';
+                    document.getElementById('loc-shell').textContent = loc.shellName || '-';
+                    document.getElementById('loc-bin').textContent = loc.binName || '-';
+                    document.getElementById('loc-count').textContent = res.count;
+                    locationCard.classList.remove('d-none');
+
+                    if (!res.items.length) {
+                        showEmpty('Nothing is currently stored at ' + ref + '.');
+                        totalSummary.textContent = '';
+                        return;
+                    }
+
+                    itemsBody.innerHTML = res.items.map(it =>
+                        '<tr>' +
+                            '<td class="fw-semibold">' + esc(it.sequenceNumber) + '<\/td>' +
+                            '<td>' + esc(it.itemCode) + '<\/td>' +
+                            '<td>' + esc(it.itemName) + '<\/td>' +
+                            '<td>' + esc(it.poNumber) + '<\/td>' +
+                            '<td>' + esc(it.batchNo) + '<\/td>' +
+                            '<td>' + esc(it.containerNo) + '<\/td>' +
+                            '<td>' + esc(it.invoiceNumber) + '<\/td>' +
+                            '<td>' + esc(it.supplierName) + '<\/td>' +
+                            '<td class="text-end">' + it.qty + ' ' + esc(it.uom || '') + '<\/td>' +
+                            '<td class="text-end fw-semibold">' + it.balanceQty + '<\/td>' +
+                        '<\/tr>'
+                    ).join('');
+
+                    totalSummary.textContent = res.count + ' barcode(s), total balance ' + res.totalQty.toFixed(2);
+                })
+                .catch(err => {
+                    console.error(err);
+                    showAlert('Lookup failed. Check the browser console for details.', 'danger');
+                });
+        }
+
+        scanBtn.addEventListener('click', scan);
+        scanInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); scan(); } });
+        scanInput.focus();
+    })();
+    </script>
+}

@@ -1,0 +1,1538 @@
+@{
+    ViewData["Title"] = "Split";
+    var splitType = ViewBag.SplitType as string ?? "fabric";
+}
+
+<div class="container-fluid px-4">
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Split</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home"><i class="fas fa-home"></i></a>
+
+        </div>
+    </div>
+
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+    @Html.AntiForgeryToken()
+
+    <ul class="nav nav-tabs nav-fill mb-0" id="splitMainTab" role="tablist">
+        @if (splitType == "fabric")
+        {
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-bold" id="split-fabric-tab" data-bs-toggle="tab" data-bs-target="#splitFabricTabContent" type="button" role="tab">
+                    <i class="fas fa-scroll me-2"></i>Fabric
+                </button>
+            </li>           
+        }
+        else
+        {
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-bold" id="split-accessories-tab" data-bs-toggle="tab" data-bs-target="#splitAccessoriesTabContent" type="button" role="tab">
+                    <i class="fas fa-boxes-stacked me-2"></i>Accessories
+                </button>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content border border-top-0 rounded-bottom shadow-lg bg-white p-4">
+        @if (splitType == "fabric")
+        {
+        <!-- ===================== FABRIC TAB ===================== -->
+        <div class="tab-pane fade show active" id="splitFabricTabContent" role="tabpanel" aria-labelledby="split-fabric-tab">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>
+                Scan fabric roll barcodes to split fabric quantities. The system will automatically populate the QtyMTS value from the InvoiceItemDetails table.
+            </div>
+
+            <div class="mb-3">
+                <label for="splitBarcode" class="form-label fw-bold">Fabric Roll Barcode</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="splitBarcode" placeholder="Scan fabric roll barcode">
+                    <button class="btn btn-outline-secondary" type="button" onclick="focusSplitBarcode()">
+                        <i class="fas fa-barcode"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="splitFabricTable" width="100%" cellspacing="0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Barcode</th>
+                            <th>Item Code</th>
+                            <th>Item Name</th>
+                            <th>Quality</th>
+                            <th>Color</th>
+                            <th>QtyMTS</th>
+                            <th>NoCount</th>
+                            <th>Split Qty</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr id="splitFabricEmptyRow"><td colspan="9" class="text-center text-muted py-3">No fabric rolls added yet</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4" id="splitResultsSection" style="display: none;">
+                <div class="card border-success">
+                    <div class="card-header bg-light-success">
+                        <h6 class="mb-0"><i class="fas fa-check-circle me-2"></i>Split Results</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" id="splitResultsTable" width="100%" cellspacing="0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Parent Barcode</th>
+                                        <th>Child Barcode</th>
+                                        <th>Split Qty</th>
+                                        <th>Parent Remaining Qty</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <button type="button" class="btn btn-link p-0" onclick="toggleSplitFabricHistory()">
+                    <i class="fas fa-history me-1"></i> <span id="splitFabricHistoryToggleText">Split History</span>
+                </button>
+                <div id="splitFabricHistorySection" style="display: none;" class="mt-2">
+                    <div class="row g-2 align-items-end mb-2">
+                        <div class="col-auto">
+                            <label class="form-label fw-bold mb-1">From</label>
+                            <input type="date" class="form-control form-control-sm" id="splitFabricHistoryFrom">
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label fw-bold mb-1">To</label>
+                            <input type="date" class="form-control form-control-sm" id="splitFabricHistoryTo">
+                        </div>
+                        <div class="col-auto">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="loadSplitFabricHistory()"><i class="fas fa-filter me-1"></i>Filter</button>
+                        </div>
+                        <div class="col-auto">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearSplitFabricHistoryFilter()">Clear</button>
+                        </div>
+                        <div class="col-auto ms-auto">
+                            <button type="button" class="btn btn-sm btn-success" onclick="printSelectedFabricHistory()" title="Reprint the selected barcode(s), e.g. if a printed label got damaged">
+                                <i class="fas fa-print me-1"></i>Print Selected
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0" id="splitFabricHistoryTable" width="100%" cellspacing="0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 2rem;"><input type="checkbox" class="form-check-input" id="splitFabricHistorySelectAll" onclick="toggleAllSplitFabricHistory(this)"></th>
+                                    <th>Date</th>
+                                    <th>Parent Barcode</th>
+                                    <th>Child Barcode</th>
+                                    <th>Item Code</th>
+                                    <th>Qty (MTS)</th>
+                                    <th>Split By</th>
+                                    <th>Printed</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div id="splitFabricHistoryPager" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small"></div>
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex justify-content-end">
+                <button type="button" class="btn btn-warning" onclick="processSplitFabric()">
+                    <span id="splitButtonText">Process Split</span>
+                    <span id="splitButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                </button>
+                <button type="button" class="btn btn-success ms-2" id="printBarcodesBtn" style="display: none;" onclick="printSplitFabricBarcodes()">
+                    <i class="fas fa-print me-1"></i> Print Barcodes
+                </button>
+            </div>
+        </div>
+        }
+        else
+        {
+        <!-- ===================== ACCESSORIES TAB ===================== -->
+        <div class="tab-pane fade show active" id="splitAccessoriesTabContent" role="tabpanel" aria-labelledby="split-accessories-tab">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>
+                Scan the accessory Ref No, enter the Split Qty, then click <strong>+</strong> to add it below.
+            </div>
+
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-2">
+                    <label for="splitAccRefNo" class="form-label fw-bold">Ref No</label>
+                    <input type="text" class="form-control" id="splitAccRefNo" placeholder="Scan Ref No">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold">Item Code</label>
+                    <input type="text" class="form-control" id="splitAccItemCode" readonly>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold">Item Name</label>
+                    <input type="text" class="form-control" id="splitAccItemName" readonly>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label fw-bold">Color</label>
+                    <input type="text" class="form-control" id="splitAccColor" readonly>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label fw-bold">Size</label>
+                    <input type="text" class="form-control" id="splitAccSize" readonly>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label fw-bold">Avail Qty</label>
+                    <input type="text" class="form-control" id="splitAccAvailQty" readonly>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold">Split Qty</label>
+                    <div class="input-group">
+                        <input type="number" class="form-control" id="splitAccSplitQty" min="0" step="0.01" placeholder="0.00">
+                        <button class="btn btn-success" type="button" onclick="addSplitAccessoryEntry()" title="Add">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="splitAccessoryTable" width="100%" cellspacing="0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ref No</th>
+                            <th>Item Code</th>
+                            <th>Item Name</th>
+                            <th>Color</th>
+                            <th>Size</th>
+                            <th>Avail Qty</th>
+                            <th>Split Qty</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr id="splitAccEmptyRow"><td colspan="8" class="text-center text-muted py-3">No accessories added yet</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4" id="splitAccResultsSection" style="display: none;">
+                <div class="card border-success">
+                    <div class="card-header bg-light-success">
+                        <h6 class="mb-0"><i class="fas fa-check-circle me-2"></i>Split Results</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" id="splitAccResultsTable" width="100%" cellspacing="0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Parent Ref No</th>
+                                        <th>Child Ref No</th>
+                                        <th>Split Qty</th>
+                                        <th>Parent Remaining Qty</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <button type="button" class="btn btn-link p-0" onclick="toggleSplitAccessoryHistory()">
+                    <i class="fas fa-history me-1"></i> <span id="splitAccHistoryToggleText">Split History</span>
+                </button>
+                <div id="splitAccHistorySection" style="display: none;" class="mt-2">
+                    <div class="row g-2 align-items-end mb-2">
+                        <div class="col-auto">
+                            <label class="form-label fw-bold mb-1">Parent Ref No</label>
+                            <input type="text" class="form-control form-control-sm" id="splitAccHistoryParent" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadSplitAccessoryHistory(); }">
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label fw-bold mb-1">From</label>
+                            <input type="date" class="form-control form-control-sm" id="splitAccHistoryFrom">
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label fw-bold mb-1">To</label>
+                            <input type="date" class="form-control form-control-sm" id="splitAccHistoryTo">
+                        </div>
+                        <div class="col-auto">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="loadSplitAccessoryHistory()"><i class="fas fa-filter me-1"></i>Filter</button>
+                        </div>
+                        <div class="col-auto">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearSplitAccessoryHistoryFilter()">Clear</button>
+                        </div>
+                        <div class="col-auto ms-auto">
+                            <button type="button" class="btn btn-sm btn-success" onclick="printSelectedAccessoryHistory()" title="Reprint the selected barcode(s), e.g. if a printed label got damaged">
+                                <i class="fas fa-print me-1"></i>Print Selected
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0" id="splitAccHistoryTable" width="100%" cellspacing="0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 2rem;"><input type="checkbox" class="form-check-input" id="splitAccHistorySelectAll" onclick="toggleAllSplitAccessoryHistory(this)"></th>
+                                    <th>Date</th>
+                                    <th>Parent Ref No</th>
+                                    <th>Child Ref No</th>
+                                    <th>Item Code</th>
+                                    <th>Split Qty</th>
+                                    <th>Remaining Qty</th>
+                                    <th>By</th>
+                                    <th>Printed</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div id="splitAccHistoryPager" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small"></div>
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex justify-content-end">
+                <button type="button" class="btn btn-warning" onclick="processSplitAccessories()">
+                    <span id="splitAccButtonText">Confirm</span>
+                    <span id="splitAccButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                </button>
+                <button type="button" class="btn btn-success ms-2" id="printAccBarcodesBtn" style="display: none;" onclick="printSplitAccessoryBarcodes()">
+                    <i class="fas fa-print me-1"></i> Print
+                </button>
+            </div>
+        </div>
+        }
+    </div>
+</div>
+
+<!-- Split Fabric Barcode Modal -->
+<div class="modal fade" id="splitFabricBarcodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-barcode me-2"></i>Split Fabric Barcodes</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3 text-end">
+                    <button type="button" class="btn btn-primary" onclick="printSplitFabricBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print All Barcodes
+                    </button>
+                </div>
+                <div id="splitFabricBarcodeContainer" class="d-flex flex-wrap justify-content-center gap-4"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Split Accessories Barcode Modal -->
+<div class="modal fade" id="splitAccessoryBarcodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-barcode me-2"></i>Split Accessories Barcodes</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3 text-end">
+                    <button type="button" class="btn btn-primary" onclick="printSplitAccessoryBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print All Barcodes
+                    </button>
+                </div>
+                <div id="splitAccessoryBarcodeContainer" class="accessory-barcode-scope d-flex flex-wrap justify-content-center gap-4"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --primary-color: #4e73df; --secondary-color: #1cc88a; --danger-color: #e74a3b; --info-color: #36b9cc; --warning-color: #f6c23e; --success-color: #1cc88a; }
+        .bg-gradient-primary { background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%); }
+        .bg-light-success { background-color: rgba(28, 200, 138, 0.1) !important; }
+        .table-hover tbody tr:hover { background-color: rgba(78, 115, 223, 0.05); }
+        .form-control:focus, .form-select:focus { border-color: var(--primary-color); box-shadow: 0 0 0 0.25rem rgba(78, 115, 223, 0.25); }
+        .nav-tabs .nav-link.active { background-color: #fff; border-bottom-color: #fff; color: var(--primary-color); font-weight: bold; }
+        .nav-tabs .nav-link { color: #6c757d; border: 1px solid #dee2e6; border-bottom: none; border-radius: 0.5rem 0.5rem 0 0; padding: 0.75rem 1rem; }
+        .nav-tabs .nav-link:hover:not(.active) { color: var(--primary-color); background-color: rgba(78, 115, 223, 0.05); }
+        .alert-notification { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.8); z-index: 1100; min-width: 400px; max-width: 80%; border-radius: 0.75rem; border-left: 4px solid; box-shadow: 0 0.5rem 2rem rgba(0,0,0,0.2); padding: 1.5rem; opacity: 0; transition: all 0.3s ease; display: flex; align-items: center; }
+        .alert-notification.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .alert-notification .alert-icon { font-size: 2rem; margin-right: 1.25rem; flex-shrink: 0; } .alert-notification .alert-content { flex-grow: 1; } .alert-notification .alert-title { font-weight: bold; margin-bottom: 0.5rem; font-size: 1.25rem; } .alert-notification .alert-message { font-size: 1rem; line-height: 1.5; } .alert-notification .btn-close { margin-left: 1rem; flex-shrink: 0; align-self: flex-start; }
+        .alert-notification.alert-success { border-left-color: var(--secondary-color); background-color: white; color: #155724; } .alert-notification.alert-danger { border-left-color: var(--danger-color); background-color: white; color: #721c24; } .alert-notification.alert-warning { border-left-color: var(--warning-color); background-color: white; color: #856404; } .alert-notification.alert-info { border-left-color: var(--info-color); background-color: white; color: #0c5460; }
+        .alert-notification.alert-success .alert-icon { color: var(--secondary-color); } .alert-notification.alert-danger .alert-icon { color: var(--danger-color); } .alert-notification.alert-warning .alert-icon { color: var(--warning-color); } .alert-notification.alert-info .alert-icon { color: var(--info-color); }
+        .alert-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1099; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; } .alert-overlay.show { opacity: 1; pointer-events: auto; }
+        /* Fabric barcode - values here are a byte-for-byte port of the Fabric
+           barcode in Views/Invoice/Index.cshtml (60mm x 40mm, same fonts,
+           spacing and structure), so both screens produce an identical label.
+           Prefixed fabric- to avoid colliding with the accessory-barcode-scope
+           section's identically-named classes below. */
+        .barcode-item { width: 60mm; height: 40mm; border: 1px solid #ccc; border-radius: 2px; padding: 1mm; margin-bottom: 5mm; background-color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; font-family: Arial, sans-serif; font-size: 8pt; line-height: 1.1; box-sizing: border-box; overflow: hidden; position: relative; }
+        .fabric-top-section { display: flex; align-items: center; justify-content: center; padding: 0.5mm 0; border-bottom: 0.5px solid #333; height: 6.5mm; flex-shrink: 0; overflow: hidden; box-sizing: border-box; }
+        .fabric-item-header { display: flex; align-items: center; justify-content: center; gap: 1mm; width: 100%; font-weight: 700; flex-wrap: nowrap; }
+        .fabric-item-code { background: #f0f0f0; padding: 0.15mm 0.9mm; border-radius: 1mm; font-weight: 800; font-size: 6.5pt; color: #000; white-space: nowrap; flex-shrink: 0; }
+        .fabric-item-name { font-weight: 700; font-size: 6pt; color: #1a1a1a; flex: 1 1 auto; min-width: 0; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sequence-number { font-weight: 800; color: #000; font-size: 7.5pt; flex-shrink: 0; }
+        .barcode-content { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 6.5mm; flex-shrink: 0; margin: 0.1mm 0; } .barcode-container { width: 54mm; height: 6mm; display: flex; justify-content: center; align-items: center; flex-shrink: 0; overflow: hidden; box-sizing: border-box; } .barcode-container svg { width: 100%; height: 100%; }
+        .fabric-footer-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.1mm 0 0.15mm 0; border-top: 0.5px solid #333; border-bottom: 0.5px solid #333; height: 2.5mm; flex-shrink: 0; font-size: 7pt; font-weight: 600; }
+        .fabric-factory-code { font-weight: 800; color: #000; font-size: 7.5pt; }
+        .fabric-invoice-date { font-weight: 600; color: #333; font-size: 6.5pt; }
+        .item-details { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0; font-size: 6pt; text-align: left; flex: 1; min-height: 0; overflow: hidden; padding-top: 0.15mm; } .detail-row { display: flex; align-items: baseline; padding: 0.15mm 0.3mm; line-height: 1.35; overflow: hidden; white-space: nowrap; } .detail-row:nth-child(odd) { padding-right: 0.6mm; } .detail-row-full { grid-column: 1 / -1; display: flex; align-items: baseline; padding: 0.15mm 0.3mm; line-height: 1.35; white-space: normal; } .detail-label { font-weight: normal; min-width: 4.5mm; color: #000; flex-shrink: 0; font-size: 5.5pt; } .detail-value { flex: 1; color: #000; overflow: hidden; text-overflow: ellipsis; font-size: 6pt; font-weight: 700; } .detail-value-full { flex: 1; color: #000; font-size: 6pt; font-weight: 700; line-height: 1.25; white-space: normal; word-break: break-word; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.6em; }
+
+        /* ===== Accessories split barcode: same layout as the Accessories invoice
+           screen's barcode (Views/Accessories/Index.cshtml), scoped to this
+           container only so it doesn't affect the Fabric split barcode above. ===== */
+        .accessory-barcode-scope .barcode-item {
+            width: 60mm; height: 48mm; overflow: hidden; border: 1px solid #ccc; border-radius: 2px;
+            padding: 1.5mm 1.5mm 1mm 1.5mm; margin-bottom: 5mm; background-color: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left; break-inside: avoid;
+            page-break-inside: avoid; display: flex; flex-direction: column;
+            font-family: Arial, sans-serif; font-size: 8.5pt; line-height: 1.15;
+            box-sizing: border-box; position: relative;
+        }
+        .accessory-barcode-scope .barcode-top-section { display: flex; align-items: center; justify-content: center; padding-bottom: 0.5mm; border-bottom: 0.5px solid #333; min-height: 6.5mm; flex-shrink: 0; }
+        .accessory-barcode-scope .item-header { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; font-weight: 700; font-size: 10pt; flex-wrap: nowrap; }
+        .accessory-barcode-scope .item-code { background: #f0f0f0; padding: 0.3mm 1.5mm; border-radius: 1mm; font-weight: 800; font-size: 10.5pt; color: #000; white-space: nowrap; flex-shrink: 0; }
+        .accessory-barcode-scope .item-name { font-weight: 700; font-size: 9.5pt; color: #1a1a1a; max-width: 38mm; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; max-height: 2.4em; word-wrap: break-word; white-space: normal; }
+        .accessory-barcode-scope .barcode-section { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 10mm; flex-shrink: 0; padding: 0.3mm 0; }
+        .accessory-barcode-scope .barcode-svg-container { width: 54mm; height: 8.5mm; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .accessory-barcode-scope .barcode-svg-container svg { width: 100%; height: 100%; }
+        .accessory-barcode-scope .barcode-footer-section { display: flex; align-items: center; justify-content: center; padding: 0.3mm 0 0.5mm 0; border-top: 0.5px solid #333; border-bottom: 0.5px solid #333; height: 4.5mm; flex-shrink: 0; }
+        .accessory-barcode-scope .invoice-info-row { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 8.5pt; font-weight: 600; }
+        .accessory-barcode-scope .factory-code { font-weight: 800; color: #000; font-size: 9pt; }
+        .accessory-barcode-scope .sequence-number { font-weight: 800; color: #000; font-size: 9pt; }
+        .accessory-barcode-scope .invoice-date { font-weight: 600; color: #333; font-size: 8pt; }
+        .accessory-barcode-scope .item-details-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; font-size: 7.5pt; flex: 1; min-height: 0; overflow: hidden; padding-top: 0.5mm; }
+        .accessory-barcode-scope .detail-cell-full { grid-column: 1 / -1; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; white-space: normal; align-items: flex-start; }
+        .accessory-barcode-scope .detail-cell-third { grid-column: span 2; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; overflow: hidden; white-space: nowrap; }
+        .accessory-barcode-scope .detail-cell-supplier { grid-column: 1 / -1; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; white-space: normal; align-items: flex-start; }
+        .accessory-barcode-scope .detail-cell-label { font-weight: 600; color: #333; min-width: 6mm; flex-shrink: 0; font-size: 7pt; }
+        .accessory-barcode-scope .detail-cell-value { flex: 1; color: #000; overflow: hidden; text-overflow: ellipsis; font-size: 7.5pt; font-weight: 600; }
+        .accessory-barcode-scope .detail-cell-value-compact { flex: 1; color: #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 5.5pt; font-weight: 600; }
+        .accessory-barcode-scope .detail-cell-value-full { flex: 1; color: #000; font-size: 7.5pt; font-weight: 600; line-height: 1.2; white-space: normal; word-break: break-word; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.4em; }
+        .accessory-barcode-scope .detail-cell-supplier .detail-cell-value,
+        .accessory-barcode-scope .detail-cell-supplier .detail-cell-value-full { font-weight: 700; font-size: 8pt; color: #000; }
+
+        /* Print-only containers: appended directly to body element (not inside the
+           position:fixed modal) right before printing, so mobile browsers
+           (which often fail to print position:fixed / visibility-hidden-ancestor
+           content even though the on-screen preview looks correct) print reliably
+           on laptop, desktop, tablet and phone alike. */
+        @@media screen {
+            #printOnlyFabricBarcode, #printOnlyAccessoryBarcode { display: none; }
+        }
+        @@media print {
+            body > *:not(#printOnlyFabricBarcode):not(#printOnlyAccessoryBarcode) { display: none !important; }
+
+            /* Fabric: one 60mm x 40mm label per physical page (thermal label
+               printer) - byte-for-byte port of Views/Invoice/Index.cshtml's
+               print rules, so both screens print an identical label. */
+            #printOnlyFabricBarcode { display: flex !important; flex-direction: column !important; width: 60mm !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; }
+            .barcode-item {
+                width: 60mm !important; height: 40mm !important; margin: 0 !important;
+                padding: 1mm 1.2mm 0.8mm 1.2mm !important; border: none !important;
+                box-shadow: none !important; background-color: white !important;
+                display: flex !important; flex-direction: column !important;
+                font-family: Arial, Helvetica, sans-serif !important; font-size: 7pt !important;
+                line-height: 1.0 !important; flex-shrink: 0 !important; overflow: hidden !important;
+                box-sizing: border-box !important; break-inside: avoid !important;
+                page-break-inside: avoid !important; page-break-after: always !important;
+            }
+            .barcode-item:last-child { page-break-after: auto !important; }
+            .fabric-top-section {
+                display: flex !important; align-items: center !important; justify-content: center !important;
+                padding: 0.4mm 0 !important; border-bottom: 0.4mm solid #000 !important;
+                height: 6mm !important; flex-shrink: 0 !important; overflow: hidden !important; box-sizing: border-box !important;
+            }
+            .fabric-item-header { display: flex !important; align-items: center !important; justify-content: center !important; gap: 1mm !important; width: 100% !important; font-weight: 700 !important; flex-wrap: nowrap !important; }
+            .fabric-item-code { background: #f0f0f0 !important; padding: 0.1mm 0.9mm !important; border-radius: 1mm !important; font-weight: 800 !important; font-size: 6.5pt !important; color: #000 !important; white-space: nowrap !important; flex-shrink: 0 !important; }
+            .fabric-item-name {
+                font-weight: 700 !important; font-size: 6pt !important; color: #1a1a1a !important; flex: 1 1 auto !important; min-width: 0 !important;
+                line-height: 1.15 !important; white-space: nowrap !important;
+                overflow: hidden !important; text-overflow: ellipsis !important;
+            }
+            .sequence-number { font-weight: 800 !important; color: #000 !important; font-size: 7.5pt !important; flex-shrink: 0 !important; }
+            .barcode-content { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; height: 6.5mm !important; flex-shrink: 0 !important; margin: 0.1mm 0 !important; }
+            .barcode-container { width: 54mm !important; height: 5.8mm !important; display: flex !important; justify-content: center !important; align-items: center !important; overflow: hidden !important; flex-shrink: 0 !important; }
+            .barcode-container svg { width: 100% !important; height: 100% !important; }
+            .fabric-footer-row {
+                display: flex !important; align-items: center !important; justify-content: space-between !important;
+                padding: 0.08mm 0 0.1mm 0 !important; border-top: 0.4mm solid #000 !important; border-bottom: 0.4mm solid #000 !important;
+                height: 2.7mm !important; flex-shrink: 0 !important; font-size: 6.5pt !important; font-weight: 600 !important;
+            }
+            .fabric-factory-code { font-weight: 800 !important; color: #000 !important; font-size: 7pt !important; }
+            .fabric-invoice-date { font-weight: 600 !important; color: #333 !important; font-size: 6pt !important; }
+            .item-details { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 0 !important; font-size: 6pt !important; flex: 1 !important; min-height: 0 !important; overflow: hidden !important; padding-top: 0.1mm !important; }
+            .detail-row { display: flex !important; align-items: baseline !important; padding: 0.12mm 0.2mm !important; line-height: 1.3 !important; overflow: hidden !important; white-space: nowrap !important; } .detail-row:nth-child(odd) { padding-right: 0.45mm !important; }
+            .detail-row-full { grid-column: 1 / -1 !important; display: flex !important; align-items: baseline !important; line-height: 1.3 !important; white-space: normal !important; padding: 0.12mm 0.2mm !important; }
+            .detail-label { font-weight: normal !important; color: #000 !important; min-width: 4mm !important; flex-shrink: 0 !important; font-size: 5pt !important; }
+            .detail-value { flex: 1 !important; color: #000 !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 6pt !important; font-weight: 700 !important; }
+            .detail-value-full {
+                flex: 1 !important; color: #000 !important; font-size: 6pt !important; font-weight: 700 !important; line-height: 1.2 !important;
+                white-space: normal !important; word-break: break-word !important; overflow-wrap: break-word !important;
+                display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important;
+                overflow: hidden !important; text-overflow: ellipsis !important; max-height: 2.5em !important;
+            }
+
+            /* Accessories: one 60mm x 48mm label per physical page (thermal label printer).
+               Mirrors the Accessories invoice screen's print rules exactly
+               (Views/Accessories/Index.cshtml) - that screen's split-out @@page size and
+               per-element !important overrides are what make it print correctly on the
+               ZDesigner label printer; this block was previously missing most of them,
+               which let a generic paper size / font sizing leak in and produce the
+               oversized, overlapping print-preview layout. */
+            #printOnlyAccessoryBarcode {
+                display: flex !important; flex-direction: column !important;
+                width: 60mm !important; margin: 0 !important; padding: 0 !important; gap: 0 !important;
+            }
+            .accessory-barcode-scope .barcode-item {
+                width: 60mm !important; height: 48mm !important; margin: 0 !important;
+                padding: 1.5mm 1.5mm 1mm 1.5mm !important; border: none !important; box-shadow: none !important;
+                background-color: white !important; display: flex !important; flex-direction: column !important;
+                font-family: Arial, Helvetica, sans-serif !important; font-size: 8pt !important; line-height: 1.1 !important;
+                flex-shrink: 0 !important; overflow: hidden !important; box-sizing: border-box !important;
+                break-inside: avoid !important; page-break-inside: avoid !important; page-break-after: always !important;
+            }
+            .accessory-barcode-scope .barcode-item:last-child { page-break-after: auto !important; }
+            .accessory-barcode-scope .barcode-top-section { display: flex !important; align-items: center !important; justify-content: center !important; padding-bottom: 0.5mm !important; border-bottom: 0.4mm solid #000 !important; min-height: 6mm !important; flex-shrink: 0 !important; }
+            .accessory-barcode-scope .item-header { display: flex !important; align-items: center !important; justify-content: center !important; gap: 2mm !important; width: 100% !important; font-weight: 700 !important; font-size: 9.5pt !important; flex-wrap: nowrap !important; }
+            .accessory-barcode-scope .item-code { background: #f0f0f0 !important; padding: 0.2mm 1.5mm !important; border-radius: 1mm !important; font-weight: 800 !important; font-size: 10pt !important; color: #000 !important; white-space: nowrap !important; flex-shrink: 0 !important; }
+            .accessory-barcode-scope .item-name { font-weight: 700 !important; font-size: 9pt !important; color: #1a1a1a !important; max-width: 38mm !important; overflow: hidden !important; text-overflow: ellipsis !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; line-height: 1.2 !important; max-height: 2.4em !important; word-wrap: break-word !important; white-space: normal !important; }
+            .accessory-barcode-scope .barcode-section { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; height: 9.5mm !important; flex-shrink: 0 !important; padding: 0.2mm 0 !important; }
+            .accessory-barcode-scope .barcode-svg-container { width: 54mm !important; height: 8mm !important; display: flex !important; justify-content: center !important; align-items: center !important; overflow: hidden !important; }
+            .accessory-barcode-scope .barcode-svg-container svg { width: 100% !important; height: 100% !important; }
+            .accessory-barcode-scope .barcode-footer-section { display: flex !important; align-items: center !important; justify-content: center !important; padding: 0.2mm 0 0.5mm 0 !important; border-top: 0.4mm solid #000 !important; border-bottom: 0.4mm solid #000 !important; height: 4mm !important; flex-shrink: 0 !important; }
+            .accessory-barcode-scope .invoice-info-row { display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; font-size: 8pt !important; font-weight: 600 !important; }
+            .accessory-barcode-scope .factory-code { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+            .accessory-barcode-scope .sequence-number { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+            .accessory-barcode-scope .invoice-date { font-weight: 600 !important; color: #333 !important; font-size: 7.5pt !important; }
+            .accessory-barcode-scope .item-details-grid { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; gap: 0 !important; font-size: 7pt !important; flex: 1 !important; min-height: 0 !important; overflow: hidden !important; padding-top: 0.5mm !important; }
+            .accessory-barcode-scope .detail-cell-full { grid-column: 1 / -1 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; white-space: normal !important; align-items: flex-start !important; }
+            .accessory-barcode-scope .detail-cell-third { grid-column: span 2 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; overflow: hidden !important; white-space: nowrap !important; }
+            .accessory-barcode-scope .detail-cell-supplier { grid-column: 1 / -1 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; white-space: normal !important; align-items: flex-start !important; }
+            .accessory-barcode-scope .detail-cell-label { font-weight: 600 !important; color: #333 !important; min-width: 6mm !important; flex-shrink: 0 !important; font-size: 6.5pt !important; }
+            .accessory-barcode-scope .detail-cell-value { flex: 1 !important; color: #000 !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 7pt !important; font-weight: 600 !important; }
+            .accessory-barcode-scope .detail-cell-value-compact { flex: 1 !important; color: #000 !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; font-size: 5pt !important; font-weight: 600 !important; }
+            .accessory-barcode-scope .detail-cell-value-full { flex: 1 !important; color: #000 !important; font-size: 7pt !important; font-weight: 600 !important; line-height: 1.2 !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: break-word !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; overflow: hidden !important; text-overflow: ellipsis !important; max-height: 2.4em !important; }
+            .accessory-barcode-scope .detail-cell-supplier .detail-cell-value,
+            .accessory-barcode-scope .detail-cell-supplier .detail-cell-value-full { font-weight: 700 !important; font-size: 7.5pt !important; color: #000 !important; }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/vendor/jquery/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="~/js/paused-work.js" asp-append-version="true"></script>
+    <script>
+        let splitFabricData = [];
+        let splitAccessoryData = [];
+        let splitAccLookup = null;
+        // Ids of the child rows from the most recently processed split, so the
+        // "Print Barcodes" button can mark them Printed the moment it's clicked -
+        // no separate History action needed.
+        let lastFabricChildIds = [];
+        let lastAccessoryChildIds = [];
+
+        $(document).ready(function() {
+            $('#splitBarcode').on('keypress', function(e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    const barcode = $(this).val().trim();
+                    if (barcode) {
+                        addSplitFabricEntry(barcode);
+                        $(this).val('');
+                    }
+                }
+            });
+
+            $('#splitAccRefNo').on('keypress', function(e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    const refNo = $(this).val().trim();
+                    if (refNo) {
+                        lookupSplitAccRefNo(refNo);
+                    }
+                }
+            });
+
+            // Scanners/users often move to the next field with Tab instead of Enter,
+            // so also look up on blur (covers Tab-out or clicking away) - only when
+            // the value hasn't already been looked up, to avoid a duplicate call
+            // right after the keypress handler above already ran it.
+            $('#splitAccRefNo').on('blur', function() {
+                const refNo = $(this).val().trim();
+                if (refNo && (!splitAccLookup || splitAccLookup.rNumber !== refNo)) {
+                    lookupSplitAccRefNo(refNo);
+                }
+            });
+
+            // Pause / Resume - e.g. user goes for lunch with rolls still on screen.
+            // Only the rows added so far are kept; balances are re-checked by the
+            // server when the split is processed.
+            const isFabricSplit = '@splitType' === 'fabric';
+            PausedWork.init({
+                screen: isFabricSplit ? 'split-fabric' : 'split-accessories',
+                getState: function() {
+                    const items = isFabricSplit ? splitFabricData : splitAccessoryData;
+                    return items.length ? { items: items } : null;
+                },
+                titleOf: function(s) {
+                    const first = isFabricSplit ? s.items[0].barcode : s.items[0].rNumber;
+                    return s.items.length + (isFabricSplit ? ' roll(s)' : ' item(s)') + ' - ' + first + (s.items.length > 1 ? ' ...' : '');
+                },
+                applyState: function(s) {
+                    if (isFabricSplit) { splitFabricData = s.items; updateSplitFabricTable(); }
+                    else { splitAccessoryData = s.items; updateSplitAccessoryTable(); }
+                },
+                clear: function() {
+                    if (isFabricSplit) { splitFabricData = []; updateSplitFabricTable(); }
+                    else { splitAccessoryData = []; updateSplitAccessoryTable(); }
+                }
+            });
+
+            $('#splitBarcode').focus();
+        });
+
+        function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+            switch (type) {
+                case 'success': iconClass = 'fas fa-check-circle'; title = title || 'Success!'; break;
+                case 'danger': iconClass = 'fas fa-times-circle'; title = title || 'Error!'; break;
+                case 'warning': iconClass = 'fas fa-exclamation-triangle'; title = title || 'Warning!'; break;
+                default: iconClass = 'fas fa-info-circle'; title = title || 'Info';
+            }
+            if ($('.alert-overlay').length === 0) {
+                $('body').append('<div class="alert-overlay"></div>');
+            }
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon"><i class="${iconClass}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>`;
+            $('body').append(alertHtml);
+            $('.alert-overlay').addClass('show');
+            setTimeout(() => { $(`#${alertId}`).addClass('show'); }, 10);
+            if (type === 'success') {
+                setTimeout(() => { removeAlert(alertId); }, 5000);
+            }
+        }
+
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+                setTimeout(() => {
+                    alertElement.remove();
+                    if ($('.alert-notification').length === 0) {
+                        $('.alert-overlay').remove();
+                    }
+                }, 300);
+            }
+        }
+
+        // ===================== Split Fabric =====================
+
+        function focusSplitBarcode() {
+            $('#splitBarcode').focus();
+        }
+
+        function addSplitFabricEntry(barcode) {
+            if (splitFabricData.some(item => item.barcode === barcode)) {
+                showAlert('This barcode has already been added', 'warning', 'Duplicate Barcode');
+                return;
+            }
+            $.ajax({
+                url: `/Issuing/GetRollDetails?barcode=${barcode}`,
+                type: 'GET',
+                success: function(response) {
+                    if (response.success) {
+                        const data = response.data;
+                        // Split from what's left on the roll, not its raw QtyMTS.
+                        if (data.availableQty != null) data.qtyMTS = data.availableQty;
+                        if (data.qtyMTS <= 0) {
+                            showAlert(`Barcode ${data.barcode} has no balance left to split (closed by an earlier split or fully issued).`, 'warning', 'Nothing to Split');
+                            return;
+                        }
+                        splitFabricData.push({
+                            barcode: data.barcode,
+                            itemCode: data.itemCode,
+                            itemName: data.itemName,
+                            quality: data.quality,
+                            colour: data.colour,
+                            qtyMTS: data.qtyMTS,
+                            noCount: data.noCount || 0,
+                            splitQty: 0,
+                            lotNo: data.lotNo || ''
+                        });
+                        updateSplitFabricTable();
+                    } else {
+                        showAlert(response.message, 'danger', 'Error');
+                    }
+                },
+                error: function(xhr) {
+                    showAlert(`Failed to get roll details: ${xhr.responseText}`, 'danger', 'Error');
+                }
+            });
+        }
+
+        function updateSplitFabricTable() {
+            const tbody = $('#splitFabricTable tbody');
+            tbody.empty();
+            if (splitFabricData.length === 0) {
+                tbody.append('<tr id="splitFabricEmptyRow"><td colspan="9" class="text-center text-muted py-3">No fabric rolls added yet</td></tr>');
+                return;
+            }
+            splitFabricData.forEach((item, index) => {
+                tbody.append(`
+                    <tr>
+                        <td>${item.barcode}</td>
+                        <td>${item.itemCode}</td>
+                        <td>${item.itemName}</td>
+                        <td>${item.quality}</td>
+                        <td>${item.colour}</td>
+                        <td>${item.qtyMTS}</td>
+                        <td>${item.noCount}</td>
+                        <td><input type="number" class="form-control form-control-sm split-qty-input" data-index="${index}" value="${item.splitQty}" min="0" max="${item.qtyMTS}" step="0.01"></td>
+                        <td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="removeSplitFabricEntry(${index})"><i class="fas fa-trash"></i></button></td>
+                    </tr>
+                `);
+            });
+            $('.split-qty-input').on('input', function() {
+                const index = $(this).data('index');
+                splitFabricData[index].splitQty = parseFloat($(this).val()) || 0;
+            });
+        }
+
+        function removeSplitFabricEntry(index) {
+            splitFabricData.splice(index, 1);
+            updateSplitFabricTable();
+        }
+
+        function processSplitFabric() {
+            if (splitFabricData.length === 0) {
+                showAlert('Add at least one fabric roll to split', 'warning', 'Nothing to Process');
+                return;
+            }
+            const fullSplit = splitFabricData.find(item => item.splitQty > 0 && item.splitQty === Number(item.qtyMTS));
+            if (fullSplit) {
+                showAlert(`You cannot split barcode ${fullSplit.barcode} - the split qty is the full available qty. Please use the parent barcode.`, 'danger', 'Cannot Split');
+                return;
+            }
+            let isValid = true;
+            splitFabricData.forEach(item => {
+                if (item.splitQty <= 0 || item.splitQty >= item.qtyMTS) isValid = false;
+            });
+            if (!isValid) {
+                showAlert('Please enter valid split quantities (greater than 0 and less than QtyMTS)', 'warning', 'Invalid Split Quantities');
+                return;
+            }
+
+            const processBtn = $('#splitButtonText');
+            const spinner = $('#splitButtonSpinner');
+            processBtn.hide();
+            spinner.show();
+
+            $.ajax({
+                url: '/Issuing/ProcessSplitFabric',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ entries: splitFabricData }),
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function(response) {
+                    spinner.hide();
+                    processBtn.show();
+                    if (response.success) {
+                        showAlert('Split fabric processed successfully', 'success', 'Success');
+                        if (response.processedItems && response.processedItems.length > 0) {
+                            displaySplitResults(response.processedItems);
+                        }
+                        if (response.barcodeData && response.barcodeData.length > 0) {
+                            generateSplitFabricBarcodes(response.barcodeData);
+                            $('#printBarcodesBtn').show();
+                            lastFabricChildIds = response.barcodeData.map(b => b.id).filter(id => id != null);
+                        }
+                        loadSplitFabricHistory();
+                        setTimeout(() => {
+                            splitFabricData = [];
+                            updateSplitFabricTable();
+                            $('#splitBarcode').val('').focus();
+                        }, 2000);
+
+                    } else {
+                        showAlert(response.message, 'danger', 'Error');
+                    }
+                },
+                error: function(xhr) {
+                    spinner.hide();
+                    processBtn.show();
+                    const msg = (xhr.responseJSON && xhr.responseJSON.message) || xhr.responseText || 'Failed to process split fabric';
+                    showAlert(msg, 'danger', 'Error');
+                }
+
+
+            });
+        }
+
+        function displaySplitResults(processedItems) {
+            const tbody = $('#splitResultsTable tbody');
+            tbody.empty();
+            processedItems.forEach(item => {
+                tbody.append(`
+                    <tr>
+                        <td>${item.parentBarcode}</td>
+                        <td>${item.childBarcode}</td>
+                        <td>${item.splitQty}</td>
+                        <td>${item.remainingQty}</td>
+                    </tr>
+                `);
+            });
+            $('#splitResultsSection').show();
+        }
+
+        function generateSplitFabricBarcodes(barcodeData) {
+            $('#splitFabricBarcodeContainer').empty();
+            barcodeData.forEach((item, index) => {
+                const formattedDate = new Date(item.invoiceDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                const barcodeElement = document.createElement('div');
+                barcodeElement.className = 'barcode-item';
+                barcodeElement.innerHTML = `
+                    <div class="fabric-top-section">
+                        <div class="fabric-item-header">
+                            <span class="fabric-item-code">${item.itemCode || '-'}</span>
+                            <span class="fabric-item-name" title="${item.itemName || item.sequenceNumber}">${item.itemName || item.sequenceNumber}</span>
+                        </div>
+                    </div>
+                    <div class="barcode-content">
+                        <div class="barcode-container"><svg id="split-barcode-${index}"></svg></div>
+                    </div>
+                    <div class="fabric-footer-row">
+                        <span class="fabric-factory-code">${item.factoryCode || '-'}</span>
+                        <span class="sequence-number">${item.sequenceNumber}</span>
+                        <span class="fabric-invoice-date">${formattedDate}</span>
+                    </div>
+                    <div class="item-details">
+                        <div class="detail-row-full"><div class="detail-label">Invoice:</div><div class="detail-value-full">${item.invoiceNumber || '-'}</div></div>
+                        <div class="detail-row-full"><div class="detail-label">Buyer:</div><div class="detail-value-full">${item.buyerName || '-'}</div></div>
+                        <div class="detail-row"><div class="detail-label">PO:</div><div class="detail-value">${item.poNumber || '-'}</div></div>
+                        <div class="detail-row"><div class="detail-label">IMP:</div><div class="detail-value">${item.impNo || '-'}</div></div>
+                        <div class="detail-row"><div class="detail-label">Quality:</div><div class="detail-value">${item.quality || '-'}</div></div>
+                        <div class="detail-row"><div class="detail-label">Color:</div><div class="detail-value">${item.colour || '-'}</div></div>
+                        <div class="detail-row"><div class="detail-label">Roll:</div><div class="detail-value">${item.rollNumber}</div></div>
+                        <div class="detail-row"><div class="detail-label">Lot:</div><div class="detail-value">${item.lotNo || '-'}</div></div>
+                        <div class="detail-row"><div class="detail-label">Qty:</div><div class="detail-value">${item.qtyMTS} MTS</div></div>
+                        ${item.cutWidth && item.cutWidth > 0 ? `<div class="detail-row"><div class="detail-label">Wid:</div><div class="detail-value">${item.cutWidth}"</div></div>` : (item.netWeightKG && item.netWeightKG > 0 ? `<div class="detail-row"><div class="detail-label">Wt:</div><div class="detail-value">${item.netWeightKG}KG</div></div>` : `<div class="detail-row"><div class="detail-label">GSM:</div><div class="detail-value">${item.gsm || '-'}</div></div>`)}
+                        <div class="detail-row-full"><div class="detail-label">Supplier:</div><div class="detail-value-full">${item.supplierName}</div></div>
+                    </div>
+                `;
+                $('#splitFabricBarcodeContainer').append(barcodeElement);
+                JsBarcode(`#split-barcode-${index}`, item.sequenceNumber, { format: "CODE128", width: 1.5, height: 50, displayValue: false, margin: 0 });
+            });
+            $('#splitFabricBarcodeModal').modal('show');
+        }
+
+        // Sets the physical @@page size for the print job about to run. Fabric and
+        // Accessories labels are different physical sizes, so this can't be a single
+        // static CSS rule - injected/removed per print job instead. Without an explicit
+        // size the printer driver falls back to its own default page, which no longer
+        // matches the label markup and produces the oversized/overlapping print output.
+        function setSplitPrintPageSize(cssSize) {
+            let style = document.getElementById('splitPrintPageStyle');
+            if (!style) {
+                style = document.createElement('style');
+                style.id = 'splitPrintPageStyle';
+                document.head.appendChild(style);
+            }
+            style.textContent = `@@page { size: ${cssSize}; margin: 0; }`;
+        }
+
+        function printSplitFabricBarcodes() {
+            const printContainer = document.createElement('div');
+            printContainer.id = 'printOnlyFabricBarcode';
+            document.querySelectorAll('#splitFabricBarcodeContainer .barcode-item').forEach(item => {
+                printContainer.appendChild(item.cloneNode(true));
+            });
+            document.body.appendChild(printContainer);
+            setSplitPrintPageSize('60mm 40mm');
+            markFabricChildrenPrinted(lastFabricChildIds);
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => { printContainer.remove(); }, 500);
+            }, 100);
+        }
+
+        // Marks the just-split child rows as printed the moment Print is clicked -
+        // no need to go to History and click a separate action there.
+        function markFabricChildrenPrinted(ids) {
+            if (!ids || ids.length === 0) return;
+            $.ajax({
+                url: '/Issuing/MarkFabricSplitPrinted',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(ids),
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function() {
+                    if ($('#splitFabricHistorySection').is(':visible')) loadSplitFabricHistory();
+                }
+            });
+        }
+
+        // ===================== Split Fabric History =====================
+
+        let fabricSplitHistoryData = [];
+        let accessorySplitHistoryData = [];
+
+        // Split History tables show 10 rows a page. Ticked rows are remembered by
+        // id across pages, so "Print Selected" prints every ticked row, not just
+        // the ones on the page being viewed.
+        const HISTORY_PAGE_SIZE = 10;
+        const fabricHistoryPaging = { page: 1, selected: new Set() };
+        const accHistoryPaging = { page: 1, selected: new Set() };
+
+        function pageOf(data, paging) {
+            const pages = Math.max(1, Math.ceil(data.length / HISTORY_PAGE_SIZE));
+            paging.page = Math.min(Math.max(1, paging.page), pages);
+            const start = (paging.page - 1) * HISTORY_PAGE_SIZE;
+            return data.slice(start, start + HISTORY_PAGE_SIZE);
+        }
+
+        function renderHistoryPager(selector, total, paging, render) {
+            const pager = $(selector).empty();
+            if (total === 0) return;
+            const pages = Math.ceil(total / HISTORY_PAGE_SIZE);
+            const from = (paging.page - 1) * HISTORY_PAGE_SIZE + 1;
+            const to = Math.min(paging.page * HISTORY_PAGE_SIZE, total);
+            const ticked = paging.selected.size ? ` · <strong>${paging.selected.size}</strong> selected` : '';
+            pager.append(`<span class="text-muted">Showing ${from}-${to} of ${total}${ticked}</span>`);
+            if (pages <= 1) return;
+
+            // First, last, and 2 either side of the current page; gaps shown as "...".
+            const nums = [];
+            for (let i = 1; i <= pages; i++) {
+                if (i === 1 || i === pages || Math.abs(i - paging.page) <= 2) nums.push(i);
+            }
+            let html = `<li class="page-item ${paging.page === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-p="${paging.page - 1}">Prev</a></li>`;
+            let last = 0;
+            nums.forEach(n => {
+                if (n - last > 1) html += '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+                html += `<li class="page-item ${n === paging.page ? 'active' : ''}"><a class="page-link" href="#" data-p="${n}">${n}</a></li>`;
+                last = n;
+            });
+            html += `<li class="page-item ${paging.page === pages ? 'disabled' : ''}"><a class="page-link" href="#" data-p="${paging.page + 1}">Next</a></li>`;
+            const ul = $(`<ul class="pagination pagination-sm mb-0">${html}</ul>`);
+            ul.on('click', 'a.page-link', function (e) {
+                e.preventDefault();
+                const p = parseInt($(this).data('p'), 10);
+                if (!p || p < 1 || p > pages || p === paging.page) return;
+                paging.page = p;
+                render();
+            });
+            pager.append(ul);
+        }
+
+        // Remember ticks as they're made.
+        $(document).on('change', '.split-fabric-history-check', function () {
+            const id = parseInt($(this).val(), 10);
+            this.checked ? fabricHistoryPaging.selected.add(id) : fabricHistoryPaging.selected.delete(id);
+            renderFabricHistoryPage();
+        });
+        $(document).on('change', '.split-acc-history-check', function () {
+            const id = parseInt($(this).val(), 10);
+            this.checked ? accHistoryPaging.selected.add(id) : accHistoryPaging.selected.delete(id);
+            renderAccHistoryPage();
+        });
+
+        function toggleSplitFabricHistory() {
+            const section = $('#splitFabricHistorySection');
+            if (section.is(':visible')) {
+                section.hide();
+                $('#splitFabricHistoryToggleText').text('Split History');
+            } else {
+                loadSplitFabricHistory();
+                section.show();
+                $('#splitFabricHistoryToggleText').text('Hide History');
+            }
+        }
+
+        function clearSplitFabricHistoryFilter() {
+            $('#splitFabricHistoryFrom, #splitFabricHistoryTo').val('');
+            loadSplitFabricHistory();
+        }
+
+        function loadSplitFabricHistory() {
+            const from = $('#splitFabricHistoryFrom').val();
+            const to = $('#splitFabricHistoryTo').val();
+            const params = {};
+            if (from) params.from = from;
+            if (to) params.to = to;
+
+            $.ajax({
+                url: '/Issuing/GetFabricSplitHistory',
+                type: 'GET',
+                data: params,
+                success: function(response) {
+                    fabricHistoryPaging.page = 1;
+                    fabricHistoryPaging.selected.clear();
+                    if (!response.success || !response.data || response.data.length === 0) {
+                        fabricSplitHistoryData = [];
+                        $('#splitFabricHistoryTable tbody').html('<tr><td colspan="8" class="text-center text-muted py-3">No split history yet</td></tr>');
+                        $('#splitFabricHistoryPager').empty();
+                        return;
+                    }
+                    fabricSplitHistoryData = response.data;
+                    renderFabricHistoryPage();
+                },
+                error: function() {
+                    $('#splitFabricHistoryTable tbody').html('<tr><td colspan="8" class="text-center text-muted py-3">Failed to load split history</td></tr>');
+                    $('#splitFabricHistoryPager').empty();
+                }
+            });
+        }
+
+        function renderFabricHistoryPage() {
+            const p = fabricHistoryPaging;
+            const rows = pageOf(fabricSplitHistoryData, p);
+            $('#splitFabricHistoryTable tbody').html(rows.map(h => {
+                const printedBadge = h.printed
+                    ? `<span class="badge bg-success" title="${escapeHtml(h.printedBy || '')} on ${h.printedOn ? new Date(h.printedOn).toLocaleString() : ''}">Printed</span>`
+                    : '<span class="badge bg-secondary">Not Printed</span>';
+                return `
+                    <tr>
+                        <td><input type="checkbox" class="form-check-input split-fabric-history-check" value="${h.id}" ${p.selected.has(h.id) ? 'checked' : ''}></td>
+                        <td>${new Date(h.splitDate).toLocaleString()}</td>
+                        <td>${h.parentBarcode || ''}</td>
+                        <td>${h.childBarcode || ''}</td>
+                        <td>${h.itemCode || ''}</td>
+                        <td>${h.qtyMTS != null ? h.qtyMTS : ''}</td>
+                        <td>${h.splitBy || ''}</td>
+                        <td>${printedBadge}</td>
+                    </tr>`;
+            }).join(''));
+            $('#splitFabricHistorySelectAll').prop('checked', rows.length > 0 && rows.every(h => p.selected.has(h.id)));
+            renderHistoryPager('#splitFabricHistoryPager', fabricSplitHistoryData.length, p, renderFabricHistoryPage);
+        }
+
+        function toggleAllSplitFabricHistory(checkbox) {
+            // Ticks / unticks the rows on the current page.
+            $('.split-fabric-history-check').prop('checked', checkbox.checked).each(function () {
+                const id = parseInt($(this).val(), 10);
+                checkbox.checked ? fabricHistoryPaging.selected.add(id) : fabricHistoryPaging.selected.delete(id);
+            });
+            renderHistoryPager('#splitFabricHistoryPager', fabricSplitHistoryData.length, fabricHistoryPaging, renderFabricHistoryPage);
+        }
+
+        // Reprints every selected row's barcode in one go (e.g. a damaged label
+        // needs a fresh copy). Opens the same preview/print modal used right after a
+        // split - clicking "Print All Barcodes" there marks these rows Printed via
+        // the existing printSplitFabricBarcodes() flow (lastFabricChildIds).
+        function printSelectedFabricHistory() {
+            const ids = Array.from(fabricHistoryPaging.selected);
+            if (ids.length === 0) {
+                showAlert('Select at least one row to print', 'warning', 'Nothing Selected');
+                return;
+            }
+
+            const selected = fabricSplitHistoryData.filter(h => ids.includes(h.id));
+            lastFabricChildIds = ids;
+
+            // Reprint the PARENT roll barcode (with its current remaining qty) as
+            // well as the child - same as what's printed at split time. One parent
+            // label per distinct parent even if several of its splits are selected.
+            const shared = h => ({
+                invoiceNumber: h.invoiceNumber,
+                impNo: h.impNo,
+                itemCode: h.itemCode,
+                supplierName: h.supplierName,
+                buyerName: h.buyerName,
+                factoryCode: h.factoryCode,
+                itemName: h.itemName,
+                invoiceDate: h.invoiceDate,
+                poNumber: h.poNumber,
+                quality: h.quality,
+                colour: h.colour,
+                rollNumber: h.rollNumber,
+                lotNo: h.lotNo,
+                cutWidth: h.cutWidth,
+                gsm: h.gsm,
+                netWeightKG: h.netWeightKG
+            });
+
+            const entries = [];
+            const seenParents = {};
+            selected.forEach(h => {
+                // A parent with nothing left (fully split / issued) gets no label.
+                if (h.parentBarcode && !seenParents[h.parentBarcode] && parseFloat(h.parentQtyMTS) > 0) {
+                    seenParents[h.parentBarcode] = true;
+                    entries.push(Object.assign(shared(h), {
+                        sequenceNumber: h.parentBarcode,
+                        qtyMTS: (h.parentQtyMTS != null ? h.parentQtyMTS : '')
+                    }));
+                }
+                entries.push(Object.assign(shared(h), {
+                    sequenceNumber: h.childBarcode,
+                    qtyMTS: h.qtyMTS
+                }));
+            });
+
+            generateSplitFabricBarcodes(entries);
+        }
+
+        // ===================== Split Accessories =====================
+
+        function lookupSplitAccRefNo(refNo) {
+            $.ajax({
+                url: `/Issuing/GetAccessoryRefDetails?rNumber=${encodeURIComponent(refNo)}`,
+                type: 'GET',
+                success: function(response) {
+                    if (response.success) {
+                        const d = response.data;
+                        splitAccLookup = d;
+                        $('#splitAccRefNo').val(d.rNumber);
+                        $('#splitAccItemCode').val(d.itemCode);
+                        $('#splitAccItemName').val(d.itemName);
+                        $('#splitAccColor').val(d.colorName);
+                        $('#splitAccSize').val(d.sizeCode);
+                        $('#splitAccAvailQty').val(d.availQty);
+                        $('#splitAccSplitQty').val('').focus();
+                    } else {
+                        splitAccLookup = null;
+                        $('#splitAccItemCode, #splitAccItemName, #splitAccColor, #splitAccSize, #splitAccAvailQty').val('');
+                        showAlert(response.message, 'danger', 'Error');
+                    }
+                },
+                error: function() {
+                    splitAccLookup = null;
+                    showAlert('Failed to look up Ref No', 'danger', 'Error');
+                }
+            });
+        }
+
+        function addSplitAccessoryEntry() {
+            const refNo = $('#splitAccRefNo').val().trim();
+            const splitQty = parseFloat($('#splitAccSplitQty').val()) || 0;
+
+            if (!splitAccLookup || splitAccLookup.rNumber !== refNo) {
+                showAlert('Scan a valid Ref No first', 'warning', 'Ref No Required');
+                return;
+            }
+            if (splitAccessoryData.some(item => item.rNumber === refNo)) {
+                showAlert('This Ref No has already been added', 'warning', 'Duplicate Ref No');
+                return;
+            }
+            if (splitQty > 0 && splitQty === Number(splitAccLookup.availQty)) {
+                showAlert('You cannot split this - the Split Qty is the full Avail Qty. Please use the parent barcode.', 'danger', 'Cannot Split');
+                return;
+            }
+            if (splitQty <= 0 || splitQty > splitAccLookup.availQty) {
+                showAlert('Enter a Split Qty greater than 0 and less than the Avail Qty', 'warning', 'Invalid Split Qty');
+                return;
+            }
+
+            splitAccessoryData.push({
+                rNumber: splitAccLookup.rNumber,
+                itemCode: splitAccLookup.itemCode,
+                itemName: splitAccLookup.itemName,
+                colorName: splitAccLookup.colorName,
+                sizeCode: splitAccLookup.sizeCode,
+                availQty: splitAccLookup.availQty,
+                splitQty: splitQty
+            });
+
+            updateSplitAccessoryTable();
+
+            splitAccLookup = null;
+            $('#splitAccRefNo, #splitAccItemCode, #splitAccItemName, #splitAccColor, #splitAccSize, #splitAccAvailQty, #splitAccSplitQty').val('');
+            $('#splitAccRefNo').focus();
+        }
+
+        function updateSplitAccessoryTable() {
+            const tbody = $('#splitAccessoryTable tbody');
+            tbody.empty();
+            if (splitAccessoryData.length === 0) {
+                tbody.append('<tr id="splitAccEmptyRow"><td colspan="8" class="text-center text-muted py-3">No accessories added yet</td></tr>');
+                return;
+            }
+            splitAccessoryData.forEach((item, index) => {
+                tbody.append(`
+                    <tr>
+                        <td>${item.rNumber}</td>
+                        <td>${item.itemCode || ''}</td>
+                        <td>${item.itemName || ''}</td>
+                        <td>${item.colorName || ''}</td>
+                        <td>${item.sizeCode || ''}</td>
+                        <td>${item.availQty}</td>
+                        <td>${item.splitQty}</td>
+                        <td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="removeSplitAccessoryEntry(${index})"><i class="fas fa-trash"></i></button></td>
+                    </tr>
+                `);
+            });
+        }
+
+        function removeSplitAccessoryEntry(index) {
+            splitAccessoryData.splice(index, 1);
+            updateSplitAccessoryTable();
+        }
+
+        function processSplitAccessories() {
+            if (splitAccessoryData.length === 0) {
+                showAlert('Add at least one accessory to split', 'warning', 'Nothing to Process');
+                return;
+            }
+
+            const processBtn = $('#splitAccButtonText');
+            const spinner = $('#splitAccButtonSpinner');
+            processBtn.hide();
+            spinner.show();
+
+            const processData = { entries: splitAccessoryData.map(item => ({ RNumber: item.rNumber, SplitQty: item.splitQty })) };
+
+            $.ajax({
+                url: '/Issuing/ProcessSplitAccessories',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(processData),
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function(response) {
+                    spinner.hide();
+                    processBtn.show();
+                    if (response.success) {
+                        showAlert('Split accessories processed successfully', 'success', 'Success');
+                        if (response.processedItems && response.processedItems.length > 0) {
+                            displaySplitAccessoryResults(response.processedItems);
+                        }
+                        if (response.barcodeData && response.barcodeData.length > 0) {
+                            generateSplitAccessoryBarcodes(response.barcodeData);
+                            $('#printAccBarcodesBtn').show();
+                            lastAccessoryChildIds = response.barcodeData.map(b => b.id).filter(id => id != null);
+                        }
+                        loadSplitAccessoryHistory();
+                        setTimeout(() => {
+                            splitAccessoryData = [];
+                            updateSplitAccessoryTable();
+                        }, 2000);
+                    } else {
+                        showAlert(response.message, 'danger', 'Error');
+                    }
+                },
+                error: function(xhr) {
+                    spinner.hide();
+                    processBtn.show();
+                    const msg = (xhr.responseJSON && xhr.responseJSON.message) || xhr.responseText || 'Failed to process split accessories';
+                    showAlert(msg, 'danger', 'Error');
+                }
+            });
+        }
+
+        function displaySplitAccessoryResults(processedItems) {
+            const tbody = $('#splitAccResultsTable tbody');
+            tbody.empty();
+            processedItems.forEach(item => {
+                tbody.append(`
+                    <tr>
+                        <td>${item.parentRNumber}</td>
+                        <td>${item.childRNumber}</td>
+                        <td>${item.splitQty}</td>
+                        <td>${item.remainingQty}</td>
+                    </tr>
+                `);
+            });
+            $('#splitAccResultsSection').show();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"]/g, function (m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                if (m === '"') return '&quot;';
+                return m;
+            });
+        }
+
+        // Same barcode label layout as the Accessories invoice screen
+        // (renderAccessoriesBarcodes in Views/Accessories/Index.cshtml), so a
+        // barcode printed at split time looks identical to one printed there.
+        function generateSplitAccessoryBarcodes(barcodeData) {
+            $('#splitAccessoryBarcodeContainer').empty();
+            barcodeData.forEach((item, index) => {
+                const svgId = 'split-acc-barcode-' + index;
+                const itemNameDisplay = escapeHtml(item.itemName || '-');
+                const invoiceDisplay = escapeHtml(item.invoiceNumber || '-');
+                const impNoDisplay = escapeHtml(item.impNo || '-');
+                const buyerDisplay = escapeHtml(item.buyerName || '-');
+                const poDisplay = escapeHtml(item.poNumber || '-');
+                const colorDisplay = escapeHtml(item.colorName || '-');
+                const sizeDisplay = escapeHtml(item.sizeName || '-');
+                const batchDisplay = escapeHtml(item.batchNo || '-');
+                const containerDisplay = escapeHtml(item.containerNo || '-');
+                const qtyDisplay = `${parseFloat(item.qty).toFixed(2)} ${escapeHtml(item.uom || '')}`;
+                const supplierDisplay = escapeHtml(item.supplierName || '-');
+
+                const barcodeElement = document.createElement('div');
+                barcodeElement.className = 'barcode-item';
+                barcodeElement.innerHTML = `
+                    <div class="barcode-top-section">
+                        <div class="item-header">
+                            <span class="item-code">${escapeHtml(item.itemCode)}</span>
+                            <span class="item-name">${itemNameDisplay}</span>
+                        </div>
+                    </div>
+
+                    <div class="barcode-section">
+                        <div class="barcode-svg-container"><svg id="${svgId}"></svg></div>
+                    </div>
+
+                    <div class="barcode-footer-section">
+                        <div class="invoice-info-row">
+                            <span class="factory-code">${escapeHtml(item.factoryCode || '-')}</span>
+                            <span class="sequence-number">${escapeHtml(item.sequenceNumber)}</span>
+                            <span class="invoice-date">${escapeHtml(item.invoiceDate || '-')}</span>
+                        </div>
+                    </div>
+
+                    <div class="item-details-grid">
+                        <div class="detail-cell-full">
+                            <span class="detail-cell-label">Invoice:</span>
+                            <span class="detail-cell-value-full">${invoiceDisplay}</span>
+                        </div>
+                        <div class="detail-cell-full">
+                            <span class="detail-cell-label">IMP No:</span>
+                            <span class="detail-cell-value-full">${impNoDisplay}</span>
+                        </div>
+                        <div class="detail-cell-full">
+                            <span class="detail-cell-label">Buyer:</span>
+                            <span class="detail-cell-value-full">${buyerDisplay}</span>
+                        </div>
+                        <div class="detail-cell-full">
+                            <span class="detail-cell-label">PO:</span>
+                            <span class="detail-cell-value-full">${poDisplay}</span>
+                        </div>
+
+                        <div class="detail-cell-third">
+                            <span class="detail-cell-label">Colour:</span>
+                            <span class="detail-cell-value">${colorDisplay}</span>
+                        </div>
+                        <div class="detail-cell-third">
+                            <span class="detail-cell-label">Size:</span>
+                            <span class="detail-cell-value">${sizeDisplay}</span>
+                        </div>
+                        <div class="detail-cell-third">
+                            <span class="detail-cell-label">Batch:</span>
+                            <span class="detail-cell-value-compact">${batchDisplay}</span>
+                        </div>
+                        <div class="detail-cell-third">
+                            <span class="detail-cell-label">Cont:</span>
+                            <span class="detail-cell-value">${containerDisplay}</span>
+                        </div>
+                        <div class="detail-cell-third">
+                            <span class="detail-cell-label">Qty:</span>
+                            <span class="detail-cell-value-compact">${qtyDisplay}</span>
+                        </div>
+
+                        <div class="detail-cell-supplier">
+                            <span class="detail-cell-label">Supplier:</span>
+                            <span class="detail-cell-value-full">${supplierDisplay}</span>
+                        </div>
+                    </div>
+                `;
+                $('#splitAccessoryBarcodeContainer').append(barcodeElement);
+
+                try {
+                    JsBarcode('#' + svgId, item.sequenceNumber, {
+                        format: "CODE128", width: 1.5, height: 25, displayValue: false,
+                        margin: 0, fontSize: 8, background: "transparent", lineColor: "#000000", flat: true
+                    });
+                } catch (e) {
+                    console.error('Barcode generation error:', e);
+                }
+            });
+            $('#splitAccessoryBarcodeModal').modal('show');
+        }
+
+        function printSplitAccessoryBarcodes() {
+            const printContainer = document.createElement('div');
+            printContainer.id = 'printOnlyAccessoryBarcode';
+            printContainer.className = 'accessory-barcode-scope';
+            document.querySelectorAll('#splitAccessoryBarcodeContainer .barcode-item').forEach(item => {
+                printContainer.appendChild(item.cloneNode(true));
+            });
+            document.body.appendChild(printContainer);
+            setSplitPrintPageSize('60mm 48mm');
+            markAccessoryChildrenPrinted(lastAccessoryChildIds);
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => { printContainer.remove(); }, 500);
+            }, 100);
+        }
+
+        // Marks the just-split child rows as printed the moment Print is clicked -
+        // no need to go to History and click a separate action there.
+        function markAccessoryChildrenPrinted(ids) {
+            if (!ids || ids.length === 0) return;
+            $.ajax({
+                url: '/Issuing/MarkAccessorySplitPrinted',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(ids),
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function() {
+                    if ($('#splitAccHistorySection').is(':visible')) loadSplitAccessoryHistory();
+                }
+            });
+        }
+
+        function toggleSplitAccessoryHistory() {
+            const section = $('#splitAccHistorySection');
+            if (section.is(':visible')) {
+                section.hide();
+                $('#splitAccHistoryToggleText').text('Split History');
+            } else {
+                loadSplitAccessoryHistory();
+                section.show();
+                $('#splitAccHistoryToggleText').text('Hide History');
+            }
+        }
+
+        function clearSplitAccessoryHistoryFilter() {
+            $('#splitAccHistoryFrom, #splitAccHistoryTo, #splitAccHistoryParent').val('');
+            loadSplitAccessoryHistory();
+        }
+
+        function loadSplitAccessoryHistory() {
+            const from = $('#splitAccHistoryFrom').val();
+            const to = $('#splitAccHistoryTo').val();
+            const parentRNumber = $('#splitAccHistoryParent').val().trim();
+            const params = {};
+            if (parentRNumber) params.parentRNumber = parentRNumber;
+            if (from) params.from = from;
+            if (to) params.to = to;
+
+            $.ajax({
+                url: '/Issuing/GetAccessorySplitHistory',
+                type: 'GET',
+                data: params,
+                success: function(response) {
+                    accHistoryPaging.page = 1;
+                    accHistoryPaging.selected.clear();
+                    if (!response.success || !response.data || response.data.length === 0) {
+                        accessorySplitHistoryData = [];
+                        $('#splitAccHistoryTable tbody').html('<tr><td colspan="9" class="text-center text-muted py-3">No split history yet</td></tr>');
+                        $('#splitAccHistoryPager').empty();
+                        return;
+                    }
+                    accessorySplitHistoryData = response.data;
+                    renderAccHistoryPage();
+                },
+                error: function() {
+                    $('#splitAccHistoryTable tbody').html('<tr><td colspan="9" class="text-center text-muted py-3">Failed to load split history</td></tr>');
+                    $('#splitAccHistoryPager').empty();
+                }
+            });
+        }
+
+        function renderAccHistoryPage() {
+            const p = accHistoryPaging;
+            const rows = pageOf(accessorySplitHistoryData, p);
+            $('#splitAccHistoryTable tbody').html(rows.map(h => {
+                const printedBadge = h.printed
+                    ? `<span class="badge bg-success" title="${escapeHtml(h.printedBy || '')} on ${h.printedOn ? new Date(h.printedOn).toLocaleString() : ''}">Printed</span>`
+                    : '<span class="badge bg-secondary">Not Printed</span>';
+                return `
+                    <tr>
+                        <td><input type="checkbox" class="form-check-input split-acc-history-check" value="${h.id}" ${p.selected.has(h.id) ? 'checked' : ''}></td>
+                        <td>${new Date(h.splitDate).toLocaleString()}</td>
+                        <td>${h.parentRNumber}</td>
+                        <td>${h.childRNumber}</td>
+                        <td>${h.itemCode || ''}</td>
+                        <td>${h.splitQty}</td>
+                        <td>${h.remainingQty}</td>
+                        <td>${h.splitBy || ''}</td>
+                        <td>${printedBadge}</td>
+                    </tr>`;
+            }).join(''));
+            $('#splitAccHistorySelectAll').prop('checked', rows.length > 0 && rows.every(h => p.selected.has(h.id)));
+            renderHistoryPager('#splitAccHistoryPager', accessorySplitHistoryData.length, p, renderAccHistoryPage);
+        }
+
+        function toggleAllSplitAccessoryHistory(checkbox) {
+            // Ticks / unticks the rows on the current page.
+            $('.split-acc-history-check').prop('checked', checkbox.checked).each(function () {
+                const id = parseInt($(this).val(), 10);
+                checkbox.checked ? accHistoryPaging.selected.add(id) : accHistoryPaging.selected.delete(id);
+            });
+            renderHistoryPager('#splitAccHistoryPager', accessorySplitHistoryData.length, accHistoryPaging, renderAccHistoryPage);
+        }
+
+        // Reprints every selected row's barcode in one go (e.g. a damaged label
+        // needs a fresh copy). Opens the same preview/print modal used right after a
+        // split - clicking "Print" there marks these rows Printed via the existing
+        // printSplitAccessoryBarcodes() flow (lastAccessoryChildIds).
+        function printSelectedAccessoryHistory() {
+            const ids = Array.from(accHistoryPaging.selected);
+            if (ids.length === 0) {
+                showAlert('Select at least one row to print', 'warning', 'Nothing Selected');
+                return;
+            }
+
+            const selected = accessorySplitHistoryData.filter(h => ids.includes(h.id));
+            lastAccessoryChildIds = ids;
+
+            // Reprint the PARENT barcode (current remaining qty) alongside the child,
+            // same as at split time - unless the parent has nothing left. One parent
+            // label per distinct parent Ref No.
+            const shared = h => ({
+                itemCode: h.itemCode,
+                itemName: h.itemName,
+                colorName: h.colorName,
+                sizeName: h.sizeCode,
+                poNumber: h.poNumber,
+                batchNo: h.batchNo,
+                containerNo: h.containerNo,
+                uom: h.uom,
+                invoiceNumber: h.invoiceNumber,
+                impNo: h.impNo,
+                invoiceDate: h.invoiceDate,
+                factoryCode: h.factoryCode,
+                supplierName: h.supplierName,
+                buyerName: h.buyerName
+            });
+
+            const entries = [];
+            const seenParents = {};
+            selected.forEach(h => {
+                if (h.parentRNumber && !seenParents[h.parentRNumber] && parseFloat(h.parentQty) > 0) {
+                    seenParents[h.parentRNumber] = true;
+                    entries.push(Object.assign(shared(h), {
+                        sequenceNumber: h.parentRNumber,
+                        qty: (h.parentQty != null ? h.parentQty : h.remainingQty)
+                    }));
+                }
+                entries.push(Object.assign(shared(h), {
+                    sequenceNumber: h.childRNumber,
+                    qty: h.splitQty
+                }));
+            });
+
+            generateSplitAccessoryBarcodes(entries);
+        }
+    </script>
+}

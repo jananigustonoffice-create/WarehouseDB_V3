@@ -1,0 +1,367 @@
+@{
+    ViewData["Title"] = "Accessories Reconciliation";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Accessories Reconciliation</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-50 start-50 translate-middle" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <ul class="nav nav-tabs card-header-tabs" id="reconTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="add-recon-tab" data-bs-toggle="tab" data-bs-target="#add-recon" type="button" role="tab" aria-controls="add-recon" aria-selected="true">
+                        <i class="fas fa-balance-scale me-2"></i>Add Reconciliation
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="view-recon-tab" data-bs-toggle="tab" data-bs-target="#view-recon" type="button" role="tab" aria-controls="view-recon" aria-selected="false">
+                        <i class="fas fa-table me-2"></i>View Reconciliation
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-4">
+            <div class="tab-content" id="reconTabContent">
+                <!-- ===================== Add Reconciliation Tab ===================== -->
+                <div class="tab-pane fade show active" id="add-recon" role="tabpanel" aria-labelledby="add-recon-tab">
+                    <div class="row">
+                        <div class="col-lg-10 mx-auto">
+                            <div class="card border-0 shadow-sm mb-4">
+                                <div class="card-header bg-info text-white">
+                                    <h5 class="mb-0"><i class="fas fa-balance-scale me-2"></i>BOM vs Issued Qty</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="row g-3 align-items-end">
+                                        <div class="col-md-6">
+                                            <label for="reconStyle" class="form-label fw-bold">Style</label>
+                                            <select class="form-select" id="reconStyle">
+                                                <option value="">-- Select Style --</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <button type="button" class="btn btn-primary w-100" id="loadReconButton">
+                                                <i class="fas fa-search me-1"></i> Load
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="form-text mt-2">
+                                        Issued Qty is pulled from Accessories Issuing records for this specific Style.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card border-0 shadow-sm" id="reconResults" style="display:none;">
+                                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0"><i class="fas fa-table me-2"></i>Comparison</h5>
+                                    <button type="button" class="btn btn-success btn-sm" id="saveReconButton">
+                                        <i class="fas fa-save me-1"></i> Save Reconciliation
+                                    </button>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-striped align-middle">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Item Code</th>
+                                                    <th>Item Name</th>
+                                                    <th>UOM</th>
+                                                    <th class="text-end">Required Qty</th>
+                                                    <th class="text-end">Issued Qty</th>
+                                                    <th class="text-end">Variance</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="reconTableBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===================== View Reconciliation Tab ===================== -->
+                <div class="tab-pane fade" id="view-recon" role="tabpanel" aria-labelledby="view-recon-tab">
+                    <div class="row">
+                        <div class="col-lg-10 mx-auto">
+                            <div class="card border-0 shadow-sm mb-4">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filter</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="row g-3 align-items-end">
+                                        <div class="col-md-6">
+                                            <label for="viewReconStyle" class="form-label fw-bold">Style</label>
+                                            <select class="form-select" id="viewReconStyle">
+                                                <option value="">-- All Styles --</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <button type="button" class="btn btn-primary w-100" id="viewReconSearchButton">
+                                                <i class="fas fa-search me-1"></i> Search
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card border-0 shadow-sm" id="viewReconHistoryCard">
+                                <div class="card-header bg-white py-3">
+                                    <h5 class="mb-0"><i class="fas fa-history me-2"></i>Saved Reconciliations</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered table-striped align-middle">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Style</th>
+                                                    <th>Date</th>
+                                                    <th>Created By</th>
+                                                    <th>Items</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="viewReconHistoryBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== Reconciliation Details Modal ===== -->
+<div class="modal fade" id="reconDetailsModal" tabindex="-1" aria-labelledby="reconDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="reconDetailsModalLabel">Reconciliation Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3" id="reconDetailsMeta"></p>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>UOM</th>
+                                <th class="text-end">Required Qty</th>
+                                <th class="text-end">Issued Qty</th>
+                                <th class="text-end">Variance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reconDetailsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        :root {
+            --primary-color: #4e73df;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+
+        .nav-tabs .nav-link {
+            border-radius: 0.5rem 0.5rem 0 0;
+            border: none;
+            color: #6c757d;
+            font-weight: 500;
+            padding: 0.75rem 1.25rem;
+        }
+
+            .nav-tabs .nav-link.active {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.1);
+                border-bottom: 3px solid var(--primary-color);
+            }
+
+            .nav-tabs .nav-link:hover:not(.active) {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.05);
+            }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            function showAlert(message, type) {
+                var container = document.getElementById('alertContainer');
+                var div = document.createElement('div');
+                div.className = 'alert alert-' + type + ' alert-dismissible fade show shadow';
+                div.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+                container.innerHTML = '';
+                container.appendChild(div);
+                setTimeout(function () { div.remove(); }, 5000);
+            }
+
+            // ===== Style dropdowns (Add Reconciliation + View Reconciliation) =====
+            function fillStyleSelect(select, styles, keepCurrent, placeholder) {
+                var current = select.value;
+                select.innerHTML = '<option value="">' + placeholder + '</option>';
+                (styles || []).forEach(function (style) {
+                    var opt = document.createElement('option');
+                    opt.value = style;
+                    opt.textContent = style;
+                    select.appendChild(opt);
+                });
+                if (keepCurrent && current) select.value = current;
+            }
+
+            function loadStyles() {
+                fetch('@Url.Action("GetBOMStyles", "AccessoriesReconciliation")')
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        fillStyleSelect(document.getElementById('reconStyle'), data.data, true, '-- Select Style --');
+                        fillStyleSelect(document.getElementById('viewReconStyle'), data.data, true, '-- All Styles --');
+                    });
+            }
+            loadStyles();
+
+            // ===== Load comparison =====
+            var loadReconButton = document.getElementById('loadReconButton');
+            var reconResults = document.getElementById('reconResults');
+
+            loadReconButton.addEventListener('click', function () {
+                var style = document.getElementById('reconStyle').value;
+                if (!style) { showAlert('Please select a style.', 'warning'); return; }
+
+                fetch('@Url.Action("GetReconciliationPreview", "AccessoriesReconciliation")?style=' + encodeURIComponent(style))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (!data.success) {
+                            showAlert(data.message, 'warning');
+                            reconResults.style.display = 'none';
+                            return;
+                        }
+                        var body = document.getElementById('reconTableBody');
+                        body.innerHTML = '';
+                        data.data.forEach(function (row) {
+                            var varianceClass = row.VarianceQty < 0 ? 'text-danger' : (row.VarianceQty > 0 ? 'text-success' : '');
+                            var tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td>' + row.ItemCode + '</td>' +
+                                '<td>' + (row.ItemName || '') + '</td>' +
+                                '<td>' + (row.UOM || '') + '</td>' +
+                                '<td class="text-end">' + row.RequiredQty.toFixed(2) + '</td>' +
+                                '<td class="text-end">' + row.IssuedQty.toFixed(2) + '</td>' +
+                                '<td class="text-end ' + varianceClass + '">' + row.VarianceQty.toFixed(2) + '</td>';
+                            body.appendChild(tr);
+                        });
+                        reconResults.style.display = 'block';
+                    })
+                    .catch(function () { showAlert('An error occurred while loading the comparison.', 'danger'); });
+            });
+
+            // ===== Save reconciliation =====
+            document.getElementById('saveReconButton').addEventListener('click', function () {
+                var style = document.getElementById('reconStyle').value;
+                if (!style) return;
+
+                fetch('@Url.Action("SaveReconciliation", "AccessoriesReconciliation")', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ style: style })
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        showAlert(data.message, data.success ? 'success' : 'danger');
+                        if (data.success) loadViewReconHistory();
+                    })
+                    .catch(function () { showAlert('An error occurred while saving the reconciliation.', 'danger'); });
+            });
+
+            // ===== View Reconciliation tab =====
+            function loadViewReconHistory() {
+                var style = document.getElementById('viewReconStyle').value;
+                var qs = style ? ('?style=' + encodeURIComponent(style)) : '';
+                fetch('@Url.Action("GetReconciliationHistory", "AccessoriesReconciliation")' + qs)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        var body = document.getElementById('viewReconHistoryBody');
+                        body.innerHTML = '';
+                        (data.data || []).forEach(function (row) {
+                            var tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td>' + row.Style + '</td>' +
+                                '<td>' + row.CreatedDate + '</td>' +
+                                '<td>' + (row.CreatedBy || '') + '</td>' +
+                                '<td>' + row.ItemCount + '</td>' +
+                                '<td><button type="button" class="btn btn-outline-primary btn-sm view-recon-details" data-id="' + row.Id + '"><i class="fas fa-eye me-1"></i>View</button></td>';
+                            body.appendChild(tr);
+                        });
+                        if (!(data.data || []).length) {
+                            body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No saved reconciliations found.</td></tr>';
+                        }
+                    })
+                    .catch(function () { showAlert('An error occurred while loading saved reconciliations.', 'danger'); });
+            }
+
+            document.getElementById('viewReconSearchButton').addEventListener('click', loadViewReconHistory);
+            document.getElementById('view-recon-tab').addEventListener('shown.bs.tab', loadViewReconHistory);
+
+            document.getElementById('viewReconHistoryBody').addEventListener('click', function (e) {
+                var btn = e.target.closest('.view-recon-details');
+                if (!btn) return;
+
+                fetch('@Url.Action("GetReconciliationDetails", "AccessoriesReconciliation")?id=' + encodeURIComponent(btn.dataset.id))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (!data.success) { showAlert(data.message || 'Could not load details.', 'warning'); return; }
+
+                        document.getElementById('reconDetailsMeta').textContent =
+                            'Style: ' + data.header.Style + '  |  Date: ' + data.header.CreatedDate + '  |  Created By: ' + (data.header.CreatedBy || '');
+
+                        var body = document.getElementById('reconDetailsTableBody');
+                        body.innerHTML = '';
+                        (data.data || []).forEach(function (row) {
+                            var varianceClass = row.VarianceQty < 0 ? 'text-danger' : (row.VarianceQty > 0 ? 'text-success' : '');
+                            var tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td>' + row.ItemCode + '</td>' +
+                                '<td>' + (row.ItemName || '') + '</td>' +
+                                '<td>' + (row.UOM || '') + '</td>' +
+                                '<td class="text-end">' + row.RequiredQty.toFixed(2) + '</td>' +
+                                '<td class="text-end">' + row.IssuedQty.toFixed(2) + '</td>' +
+                                '<td class="text-end ' + varianceClass + '">' + row.VarianceQty.toFixed(2) + '</td>';
+                            body.appendChild(tr);
+                        });
+
+                        var modal = new bootstrap.Modal(document.getElementById('reconDetailsModal'));
+                        modal.show();
+                    })
+                    .catch(function () { showAlert('An error occurred while loading details.', 'danger'); });
+            });
+        })();
+    </script>
+}

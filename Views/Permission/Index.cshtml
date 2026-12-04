@@ -1,0 +1,536 @@
+﻿@{
+    ViewData["Title"] = "Screen Privileges";
+    var departments = ViewBag.Departments as List<StoresManagementSystem.Models.Department>
+                      ?? new List<StoresManagementSystem.Models.Department>();
+    var canEdit = (bool)(ViewBag.CanEdit ?? false);
+}
+
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">
+                <i class="fas fa-user-shield me-2"></i>Screen Privileges
+            </h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+        @if (canEdit)
+        {
+            <button type="button" class="btn btn-light btn-icon-split" id="saveBtn" onclick="savePermissions()" disabled>
+                <span class="icon text-white-50"><i class="fas fa-save"></i></span>
+                <span class="text" id="saveBtnText">Save changes</span>
+            </button>
+        }
+    </div>
+
+    <!-- Selector -->
+    <div class="card border-0 shadow-lg mb-4">
+        <div class="card-body">
+            <div class="row align-items-end g-3">
+                <div class="col-md-5">
+                    <label for="deptSelect" class="form-label fw-bold">Department</label>
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text bg-light"><i class="fas fa-sitemap text-primary"></i></span>
+                        <select class="form-select" id="deptSelect" onchange="loadMatrix()">
+                            <option value="">-- Select a department --</option>
+                            @foreach (var d in departments)
+                            {
+                                <option value="@d.DeptId">@d.DeptName</option>
+                            }
+                        </select>
+                    </div>
+                    <small class="text-muted d-block mt-1">Pick a department to load the roles that belong to it.</small>
+                </div>
+                <div class="col-md-4">
+                    <label for="screenSearch" class="form-label fw-bold">Find a screen</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="fas fa-search text-primary"></i></span>
+                        <input type="text" class="form-control" id="screenSearch"
+                               placeholder="Factory, Invoice, GRN..." onkeyup="filterScreens()" disabled>
+                    </div>
+                </div>
+                <div class="col-md-3 text-md-end">
+                    <span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3 rounded-pill" id="roleCountBadge">
+                        No roles loaded
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Matrix -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-table me-2"></i>Privilege Matrix
+            </h6>
+            <div class="legend small text-muted">
+                <span class="me-3"><span class="key">V</span> View</span>
+                <span class="me-3"><span class="key">A</span> Add</span>
+                <span class="me-3"><span class="key">E</span> Edit</span>
+                <span><span class="key">D</span> Delete</span>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" id="matrixWrapper">
+                <div class="empty-state text-center text-muted py-5" id="emptyState">
+                    <i class="fas fa-user-shield fa-4x mb-3 opacity-50"></i>
+                    <h5>Select a department to begin</h5>
+                    <p class="mb-0">Its roles appear as columns and every screen appears as a row.</p>
+                </div>
+                <table class="table table-hover align-middle mb-0 matrix-table" id="matrixTable" style="display:none;">
+                    <thead class="table-light">
+                        <tr id="roleHeaderRow"></tr>
+                        <tr id="actionHeaderRow"></tr>
+                    </thead>
+                    <tbody id="matrixBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <span class="text-muted" id="footerInfo">Showing 0 screens</span>
+                </div>
+                <div class="col-md-6 text-end">
+                    <span class="text-warning fw-semibold" id="dirtyFlag" style="display:none;">
+                        <i class="fas fa-circle-exclamation me-1"></i>Unsaved changes
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+        }
+
+        .bg-gradient-primary { background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%); }
+        .card { border-radius: 0.75rem; overflow: hidden; }
+        .badge { font-weight: 500; letter-spacing: 0.5px; }
+        .input-group-text { border-right: none; }
+        .input-group .form-control, .input-group .form-select { border-left: none; }
+
+        .legend .key {
+            display: inline-block;
+            width: 1.4rem; height: 1.4rem;
+            line-height: 1.4rem; text-align: center;
+            border-radius: 0.35rem;
+            background: rgba(78,115,223,.1);
+            color: var(--primary-color);
+            font-weight: 700; margin-right: .25rem;
+        }
+
+        .matrix-table th, .matrix-table td { white-space: nowrap; }
+
+        .matrix-table thead th.role-head {
+            text-align: center;
+            border-left: 2px solid #e3e6f0;
+            background: #f8f9fc;
+        }
+
+        .matrix-table thead th.action-head {
+            text-align: center;
+            font-size: .72rem;
+            font-weight: 700;
+            color: #6c757d;
+            padding: .35rem .25rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .matrix-table thead th.action-head:hover { color: var(--primary-color); }
+        .matrix-table thead th.action-head.grp-start { border-left: 2px solid #e3e6f0; }
+
+        .matrix-table td.cell { text-align: center; padding: .4rem .25rem; }
+        .matrix-table td.cell.grp-start { border-left: 2px solid #e3e6f0; }
+
+        .matrix-table .module-row td {
+            background: #eef2ff;
+            font-weight: 700;
+            color: #224abe;
+            text-transform: uppercase;
+            font-size: .75rem;
+            letter-spacing: .06em;
+        }
+
+        .screen-cell { position: sticky; left: 0; background: #fff; z-index: 2; min-width: 230px; }
+        .matrix-table tbody tr:hover .screen-cell { background: #f6f8ff; }
+        .matrix-table thead th.screen-cell { background: #f8f9fc; z-index: 3; }
+
+        .form-check-input.perm { width: 1.05rem; height: 1.05rem; cursor: pointer; margin: 0; }
+        .form-check-input.perm:disabled { cursor: not-allowed; }
+        .form-check-input.perm:checked { background-color: var(--secondary-color); border-color: var(--secondary-color); }
+
+        .row-tools { cursor: pointer; color: #b7b9cc; }
+        .row-tools:hover { color: var(--primary-color); }
+
+        .alert-notification {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%,-50%) scale(.8);
+            z-index: 1100; min-width: 380px; max-width: 80%;
+            border-radius: .75rem; border-left: 4px solid;
+            box-shadow: 0 .5rem 2rem rgba(0,0,0,.2);
+            padding: 1.5rem; opacity: 0; transition: all .3s ease;
+            display: flex; align-items: center; background: #fff;
+        }
+        .alert-notification.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+        .alert-notification .alert-icon { font-size: 2rem; margin-right: 1.25rem; }
+        .alert-notification .alert-title { font-weight: 700; margin-bottom: .35rem; }
+        .alert-notification.alert-success { border-left-color: var(--secondary-color); color: #155724; }
+        .alert-notification.alert-success .alert-icon { color: var(--secondary-color); }
+        .alert-notification.alert-danger { border-left-color: var(--danger-color); color: #721c24; }
+        .alert-notification.alert-danger .alert-icon { color: var(--danger-color); }
+        .alert-notification.alert-warning { border-left-color: #f6c23e; color: #856404; }
+        .alert-notification.alert-warning .alert-icon { color: #f6c23e; }
+        .alert-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,.5);
+            z-index: 1099; opacity: 0; transition: opacity .3s ease; pointer-events: none;
+        }
+        .alert-overlay.show { opacity: 1; pointer-events: auto; }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/jquery/jquery.min.js"></script>
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const CAN_EDIT = @(canEdit ? "true" : "false");
+        const ACTIONS = ['View', 'Add', 'Edit', 'Delete'];
+
+        let matrix = null;          // { roles, screens, permissions }
+        let state = {};             // state[roleId][screenId] = {CanView, CanAdd, CanEdit, CanDelete}
+        let dirty = false;
+
+        // ---------- LOAD ----------
+        function loadMatrix() {
+            const deptId = document.getElementById('deptSelect').value;
+
+            if (!deptId) {
+                resetMatrix();
+                return;
+            }
+
+            fetch('/Permission/GetMatrix?deptId=' + deptId)
+                .then(r => r.json())
+                .then(data => {
+                    matrix = data;
+                    buildState(data);
+                    renderMatrix(data);
+                    setDirty(false);
+                    document.getElementById('screenSearch').disabled = false;
+                })
+                .catch(() => showAlert('Could not load the privilege matrix. Try again.', 'danger', 'Load failed'));
+        }
+
+        function buildState(data) {
+            state = {};
+            data.roles.forEach(r => {
+                state[r.roleId] = {};
+                data.screens.forEach(s => {
+                    state[r.roleId][s.screenId] = { CanView: false, CanAdd: false, CanEdit: false, CanDelete: false };
+                });
+            });
+            data.permissions.forEach(p => {
+                if (state[p.roleId] && state[p.roleId][p.screenId]) {
+                    state[p.roleId][p.screenId] = {
+                        CanView: p.canView, CanAdd: p.canAdd, CanEdit: p.canEdit, CanDelete: p.canDelete
+                    };
+                }
+            });
+        }
+
+        // ---------- RENDER ----------
+        function renderMatrix(data) {
+            const table = document.getElementById('matrixTable');
+            const empty = document.getElementById('emptyState');
+            const roleHead = document.getElementById('roleHeaderRow');
+            const actHead = document.getElementById('actionHeaderRow');
+            const body = document.getElementById('matrixBody');
+
+            roleHead.innerHTML = '';
+            actHead.innerHTML = '';
+            body.innerHTML = '';
+
+            if (!data.roles.length) {
+                table.style.display = 'none';
+                empty.style.display = '';
+                empty.innerHTML = '<i class="fas fa-user-slash fa-4x mb-3 opacity-50"></i>' +
+                                  '<h5>No roles in this department</h5>' +
+                                  '<p class="mb-0">Assign roles to the department first, then set privileges here.</p>';
+                document.getElementById('roleCountBadge').textContent = 'No roles loaded';
+                document.getElementById('footerInfo').textContent = 'Showing 0 screens';
+                return;
+            }
+
+            empty.style.display = 'none';
+            table.style.display = '';
+
+            // Header row 1: role names
+            roleHead.innerHTML = '<th rowspan="2" class="screen-cell ps-4">Screen</th>' +
+                data.roles.map(r =>
+                    `<th colspan="4" class="role-head">
+                        <div>${r.roleName}</div>
+                        <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">${r.roleCode}</span>
+                     </th>`).join('');
+
+            // Header row 2: V A E D  (click = toggle whole column)
+            actHead.innerHTML = data.roles.map(r =>
+                ACTIONS.map((a, i) =>
+                    `<th class="action-head ${i === 0 ? 'grp-start' : ''}"
+                         title="Toggle ${a} for every screen"
+                         onclick="toggleColumn(${r.roleId}, '${a}')">${a[0]}</th>`).join('')
+            ).join('');
+
+            // Body: screens grouped by module
+            const colspan = 1 + data.roles.length * 4;
+            let lastModule = null;
+
+            data.screens.forEach(s => {
+                if (s.moduleName !== lastModule) {
+                    lastModule = s.moduleName;
+                    body.insertAdjacentHTML('beforeend',
+                        `<tr class="module-row"><td colspan="${colspan}" class="ps-4">${s.moduleName}</td></tr>`);
+                }
+
+                const cells = data.roles.map(r =>
+                    ACTIONS.map((a, i) => {
+                        const checked = state[r.roleId][s.screenId]['Can' + a] ? 'checked' : '';
+                        return `<td class="cell ${i === 0 ? 'grp-start' : ''}">
+                                    <input type="checkbox" class="form-check-input perm"
+                                           data-role="${r.roleId}" data-screen="${s.screenId}" data-action="${a}"
+                                           ${checked} ${CAN_EDIT ? '' : 'disabled'}
+                                           onchange="onToggle(this)">
+                                </td>`;
+                    }).join('')
+                ).join('');
+
+                body.insertAdjacentHTML('beforeend',
+                    `<tr class="screen-row" data-screen="${s.screenId}" data-name="${s.screenName.toLowerCase()}">
+                        <td class="screen-cell ps-4">
+                            <i class="fas fa-check-double row-tools me-2" title="Give every role full rights on this screen"
+                               onclick="toggleRow(${s.screenId})"></i>
+                            <span class="fw-medium">${s.screenName}</span>
+                            <small class="text-muted d-block">${s.screenCode}</small>
+                        </td>
+                        ${cells}
+                     </tr>`);
+            });
+
+            document.getElementById('roleCountBadge').textContent =
+                `${data.roles.length} role(s) · ${data.screens.length} screen(s)`;
+            document.getElementById('footerInfo').textContent = `Showing ${data.screens.length} screens`;
+        }
+
+        function resetMatrix() {
+            matrix = null; state = {};
+            document.getElementById('matrixTable').style.display = 'none';
+            const empty = document.getElementById('emptyState');
+            empty.style.display = '';
+            empty.innerHTML = '<i class="fas fa-user-shield fa-4x mb-3 opacity-50"></i>' +
+                              '<h5>Select a department to begin</h5>' +
+                              '<p class="mb-0">Its roles appear as columns and every screen appears as a row.</p>';
+            document.getElementById('screenSearch').disabled = true;
+            document.getElementById('roleCountBadge').textContent = 'No roles loaded';
+            document.getElementById('footerInfo').textContent = 'Showing 0 screens';
+            setDirty(false);
+        }
+
+        // ---------- TOGGLING ----------
+        // Rule: Add / Edit / Delete require View. View off clears the rest.
+        function onToggle(input) {
+            const roleId = +input.dataset.role;
+            const screenId = +input.dataset.screen;
+            const action = input.dataset.action;
+
+            state[roleId][screenId]['Can' + action] = input.checked;
+
+            if (action !== 'View' && input.checked) {
+                state[roleId][screenId].CanView = true;
+            }
+            if (action === 'View' && !input.checked) {
+                state[roleId][screenId].CanAdd = false;
+                state[roleId][screenId].CanEdit = false;
+                state[roleId][screenId].CanDelete = false;
+            }
+
+            syncCell(roleId, screenId);
+            setDirty(true);
+        }
+
+        function syncCell(roleId, screenId) {
+            ACTIONS.forEach(a => {
+                const box = document.querySelector(
+                    `.perm[data-role="${roleId}"][data-screen="${screenId}"][data-action="${a}"]`);
+                if (box) box.checked = state[roleId][screenId]['Can' + a];
+            });
+        }
+
+        function toggleColumn(roleId, action) {
+            if (!CAN_EDIT || !matrix) return;
+
+            const allOn = matrix.screens.every(s => state[roleId][s.screenId]['Can' + action]);
+            matrix.screens.forEach(s => {
+                state[roleId][s.screenId]['Can' + action] = !allOn;
+                if (!allOn && action !== 'View') state[roleId][s.screenId].CanView = true;
+                if (allOn && action === 'View') {
+                    state[roleId][s.screenId].CanAdd = false;
+                    state[roleId][s.screenId].CanEdit = false;
+                    state[roleId][s.screenId].CanDelete = false;
+                }
+                syncCell(roleId, s.screenId);
+            });
+            setDirty(true);
+        }
+
+        function toggleRow(screenId) {
+            if (!CAN_EDIT || !matrix) return;
+
+            const allOn = matrix.roles.every(r =>
+                ACTIONS.every(a => state[r.roleId][screenId]['Can' + a]));
+
+            matrix.roles.forEach(r => {
+                ACTIONS.forEach(a => state[r.roleId][screenId]['Can' + a] = !allOn);
+                syncCell(r.roleId, screenId);
+            });
+            setDirty(true);
+        }
+
+        // ---------- SEARCH ----------
+        function filterScreens() {
+            const q = document.getElementById('screenSearch').value.trim().toLowerCase();
+            let visible = 0;
+
+            document.querySelectorAll('#matrixBody tr.screen-row').forEach(row => {
+                const show = q === '' || row.dataset.name.includes(q);
+                row.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+
+            // hide a module header when all of its screens are filtered out
+            document.querySelectorAll('#matrixBody tr.module-row').forEach(mod => {
+                let any = false;
+                let next = mod.nextElementSibling;
+                while (next && !next.classList.contains('module-row')) {
+                    if (next.style.display !== 'none') any = true;
+                    next = next.nextElementSibling;
+                }
+                mod.style.display = any ? '' : 'none';
+            });
+
+            document.getElementById('footerInfo').textContent = `Showing ${visible} screens`;
+        }
+
+        // ---------- SAVE ----------
+        function setDirty(v) {
+            dirty = v;
+            document.getElementById('dirtyFlag').style.display = v ? '' : 'none';
+            const btn = document.getElementById('saveBtn');
+            if (btn) btn.disabled = !v;
+        }
+
+        function savePermissions() {
+            if (!matrix || !dirty) return;
+
+            const cells = [];
+            matrix.roles.forEach(r => {
+                matrix.screens.forEach(s => {
+                    const p = state[r.roleId][s.screenId];
+                    cells.push({
+                        roleId: r.roleId,
+                        screenId: s.screenId,
+                        canView: p.CanView,
+                        canAdd: p.CanAdd,
+                        canEdit: p.CanEdit,
+                        canDelete: p.CanDelete
+                    });
+                });
+            });
+
+            const btn = document.getElementById('saveBtn');
+            const label = document.getElementById('saveBtnText');
+            const original = label.textContent;
+            btn.disabled = true;
+            label.textContent = 'Saving...';
+
+            fetch('/Permission/Save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify(cells)
+            })
+            .then(r => r.json())
+            .then(res => {
+                label.textContent = original;
+                if (res.success) {
+                    showAlert(res.message, 'success', 'Privileges saved');
+                    setDirty(false);
+                } else {
+                    showAlert(res.message, 'danger', 'Save failed');
+                    btn.disabled = false;
+                }
+            })
+            .catch(() => {
+                label.textContent = original;
+                btn.disabled = false;
+                showAlert('The server rejected the request. Check your connection and try again.', 'danger', 'Save failed');
+            });
+        }
+
+        window.addEventListener('beforeunload', function (e) {
+            if (dirty) { e.preventDefault(); e.returnValue = ''; }
+        });
+
+        // ---------- ALERTS ----------
+        function showAlert(message, type, title) {
+            const id = 'alert-' + Date.now();
+            const icons = { success: 'fa-check-circle', danger: 'fa-times-circle', warning: 'fa-exclamation-triangle' };
+            const icon = icons[type] || 'fa-info-circle';
+
+            if (!document.querySelector('.alert-overlay')) {
+                document.body.insertAdjacentHTML('beforeend', '<div class="alert-overlay"></div>');
+            }
+
+            document.body.insertAdjacentHTML('beforeend',
+                `<div id="${id}" class="alert-notification alert-${type}">
+                    <div class="alert-icon"><i class="fas ${icon}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close ms-3" onclick="removeAlert('${id}')"></button>
+                 </div>`);
+
+            document.querySelector('.alert-overlay').classList.add('show');
+            setTimeout(() => document.getElementById(id).classList.add('show'), 10);
+            if (type === 'success') setTimeout(() => removeAlert(id), 4000);
+        }
+
+        function removeAlert(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('show');
+            const ov = document.querySelector('.alert-overlay');
+            if (ov) ov.classList.remove('show');
+            setTimeout(() => {
+                el.remove();
+                if (!document.querySelector('.alert-notification')) {
+                    const o = document.querySelector('.alert-overlay');
+                    if (o) o.remove();
+                }
+            }, 300);
+        }
+    </script>
+}

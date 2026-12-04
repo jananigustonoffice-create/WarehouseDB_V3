@@ -1,0 +1,2191 @@
+﻿<!-- Views/InvoiceSummary/Index.cshtml -->
+@{
+    ViewData["Title"] = "Invoice Summary";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Invoice Summary</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    @{ var isAccessories = string.Equals(ViewBag.InitialType as string, "accessories", StringComparison.OrdinalIgnoreCase); }
+
+    <!-- Fabric and Accessories are picked on the Home page popup - this page
+         only ever shows the one the user chose, no in-page tab to the other. -->
+
+    <!-- ======================= FABRIC PANE ======================= -->
+    <div id="pane-fabric" style="display:@(isAccessories ? "none" : "block")">
+
+    <ul class="nav nav-tabs mb-3" role="tablist" id="fabTopTabs">
+        <li class="nav-item">
+            <button type="button" class="nav-link active" id="fabTopTabAllBtn" onclick="showFabricTopTab('all')">
+                <i class="fas fa-list me-1"></i>All Fabric Invoices
+            </button>
+        </li>
+        <li class="nav-item">
+            <button type="button" class="nav-link" id="fabTopTabAlertBtn" onclick="showFabricTopTab('alert')">
+                <i class="fas fa-triangle-exclamation me-1"></i>Alert
+                <span class="badge bg-danger ms-1" id="fabAlertTabBadge" style="display:none;">0</span>
+            </button>
+        </li>
+    </ul>
+
+    <!-- All invoices list (10/page) -->
+    <div class="card border-0 shadow-lg mb-4" id="fabInvoiceListCard">
+        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-list me-2"></i>All Fabric Invoices
+            </h6>
+            <span class="badge bg-primary" id="fabInvoiceTotalBadge">0</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="p-3 border-bottom">
+                <div class="input-group" style="max-width: 400px;">
+                    <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" class="form-control" id="fabInvoiceSearchInput" placeholder="Search by invoice number..." autocomplete="off">
+                    <button type="button" class="btn btn-outline-secondary" id="fabInvoiceSearchClear" title="Clear search"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Invoice Number</th>
+                            <th>Invoice Date</th>
+                            <th>Supplier</th>
+                            <th>Factory</th>
+                            <th class="text-end">Total Items</th>
+                            <th class="text-end pe-4">Total Qty</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fabInvoiceBody">
+                        <tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="fabInvoiceNoRows" class="text-center text-muted py-4" style="display:none;">No invoices found.</div>
+
+            <!-- Pagination: 10 per page -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top">
+                <div class="small text-muted" id="fabInvoicePageInfo"></div>
+                <nav aria-label="Fabric invoice pagination">
+                    <ul class="pagination pagination-sm mb-0" id="fabInvoicePageNumbers"></ul>
+                </nav>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" id="fabInvoicePrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                    <button type="button" class="btn btn-outline-secondary" id="fabInvoiceNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert list: barcoded but not yet stored (10/page) -->
+    <div class="card border-0 shadow-lg mb-4" id="fabAlertListCard" style="display:none;">
+        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-danger">
+                <i class="fas fa-triangle-exclamation me-2"></i>Barcoded but Not Stored
+            </h6>
+            <span class="badge bg-danger" id="fabAlertTotalBadge">0</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Invoice Number</th>
+                            <th>Invoice Date</th>
+                            <th>Supplier</th>
+                            <th>Factory</th>
+                            <th class="text-end">Total Items</th>
+                            <th class="text-end pe-4">Not Stored</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fabAlertBody">
+                        <tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="fabAlertNoRows" class="text-center text-muted py-4" style="display:none;">Nothing pending - everything received is stored.</div>
+
+            <!-- Pagination: 10 per page -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top">
+                <div class="small text-muted" id="fabAlertPageInfo"></div>
+                <nav aria-label="Fabric alert pagination">
+                    <ul class="pagination pagination-sm mb-0" id="fabAlertPageNumbers"></ul>
+                </nav>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" id="fabAlertPrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                    <button type="button" class="btn btn-outline-secondary" id="fabAlertNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail view for the clicked invoice -->
+    <div id="fabInvoiceDetail" style="display:none;">
+    <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="fabBackToList">
+        <i class="fas fa-arrow-left me-1"></i>Back to invoice list
+    </button>
+
+    <!-- Dashboard Cards -->
+    <div id="dashboardCards" class="row" style="display: none;">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2 fab-kpi-filter" data-filter="all" style="cursor:pointer;">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Items</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="totalItems">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-boxes fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2 fab-kpi-filter" data-filter="stored" style="cursor:pointer;">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Stored</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="fabStoredCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-warehouse fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2 fab-kpi-filter" data-filter="notstored" style="cursor:pointer;">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Not Stored</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="fabNotStoredCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-triangle-exclamation fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2 fab-kpi-filter" data-filter="hold" style="cursor:pointer;">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Hold Qty</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="fabHoldCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-hand fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-danger shadow h-100 py-2 fab-kpi-filter" data-filter="reject" style="cursor:pointer;">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Reject Qty</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="fabRejectCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-ban fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Passed Items</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="passCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-check-circle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-danger shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Reject Items</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="rejectCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-times-circle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Pending Items</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="pendingCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-clock fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Total Quantity (MTS)</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="totalQuantity">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-weight fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist" id="fabDetailTabs">
+        <li class="nav-item">
+            <button type="button" class="nav-link active" id="fabDetailTabReconBtn" onclick="showFabricDetailTab('recon')">
+                <i class="fas fa-check-double me-1"></i>Invoice Reconciliation
+            </button>
+        </li>
+        <li class="nav-item">
+            <button type="button" class="nav-link" id="fabDetailTabQtyBtn" onclick="showFabricDetailTab('qty')">
+                <i class="fas fa-calculator me-1"></i>Qty Reconciliation
+            </button>
+        </li>
+    </ul>
+
+    <!-- Invoice Reconciliation (full item details + barcode + Stored status) -->
+    <div id="invoiceDetails" class="card border-0 shadow-lg" style="display: none;">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-check-double me-2"></i>Invoice Reconciliation
+            </h6>
+            <button type="button" class="btn btn-success btn-sm" id="exportButton">
+                <i class="fas fa-file-excel me-1"></i>Export to Excel
+            </button>
+        </div>
+        <div class="card-body p-0">
+            <div id="invoiceDetailsContent">
+                <!-- Invoice details will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Qty Reconciliation: item-code-wise roll/barcode/stored/hold/reject sums -->
+    <div id="fabQtyReconCard" class="card border-0 shadow-lg" style="display: none;">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-calculator me-2"></i>Qty Reconciliation - Item Code Wise
+            </h6>
+            <button type="button" class="btn btn-success btn-sm" id="fabQtyExportButton">
+                <i class="fas fa-file-excel me-1"></i>Export to Excel
+            </button>
+        </div>
+        <div class="card-body p-0">
+            <div id="fabQtyReconContent">
+                <!-- Qty reconciliation table will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    </div><!-- /#fabInvoiceDetail -->
+
+    </div><!-- /#pane-fabric -->
+
+    <!-- ======================= ACCESSORIES PANE ======================= -->
+    <div id="pane-accessories" style="display:@(isAccessories ? "block" : "none")">
+
+        <ul class="nav nav-tabs mb-3" role="tablist" id="accTopTabs">
+            <li class="nav-item">
+                <button type="button" class="nav-link active" id="accTopTabAllBtn" onclick="showAccessoriesTopTab('all')">
+                    <i class="fas fa-list me-1"></i>All Accessories Invoices
+                </button>
+            </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link" id="accTopTabAlertBtn" onclick="showAccessoriesTopTab('alert')">
+                    <i class="fas fa-triangle-exclamation me-1"></i>Alert
+                    <span class="badge bg-danger ms-1" id="accAlertTabBadge" style="display:none;">0</span>
+                </button>
+            </li>
+        </ul>
+
+        <!-- All invoices list (10/page) -->
+        <div class="card border-0 shadow-lg mb-4" id="accInvoiceListCard">
+            <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-list me-2"></i>All Accessories Invoices
+                </h6>
+                <span class="badge bg-primary" id="accInvoiceTotalBadge">0</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="p-3 border-bottom">
+                    <div class="input-group" style="max-width: 400px;">
+                        <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                        <input type="text" class="form-control" id="accInvoiceSearchInput" placeholder="Search by invoice number..." autocomplete="off">
+                        <button type="button" class="btn btn-outline-secondary" id="accInvoiceSearchClear" title="Clear search"><i class="fas fa-times"></i></button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Invoice Number</th>
+                                <th>Invoice Date</th>
+                                <th>Supplier</th>
+                                <th>Factory</th>
+                                <th class="text-end">Total Items</th>
+                                <th class="text-end pe-4">Total Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="accInvoiceBody">
+                            <tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="accInvoiceNoRows" class="text-center text-muted py-4" style="display:none;">No accessories invoices found.</div>
+
+                <!-- Pagination: 10 per page -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top">
+                    <div class="small text-muted" id="accInvoicePageInfo"></div>
+                    <nav aria-label="Accessories invoice pagination">
+                        <ul class="pagination pagination-sm mb-0" id="accInvoicePageNumbers"></ul>
+                    </nav>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="accInvoicePrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                        <button type="button" class="btn btn-outline-secondary" id="accInvoiceNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alert list: barcoded but not yet stored (10/page) -->
+        <div class="card border-0 shadow-lg mb-4" id="accAlertListCard" style="display:none;">
+            <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-danger">
+                    <i class="fas fa-triangle-exclamation me-2"></i>Barcoded but Not Stored
+                </h6>
+                <span class="badge bg-danger" id="accAlertTotalBadge">0</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Invoice Number</th>
+                                <th>Invoice Date</th>
+                                <th>Supplier</th>
+                                <th>Factory</th>
+                                <th class="text-end">Total Items</th>
+                                <th class="text-end pe-4">Not Stored</th>
+                            </tr>
+                        </thead>
+                        <tbody id="accAlertBody">
+                            <tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="accAlertNoRows" class="text-center text-muted py-4" style="display:none;">Nothing pending - everything received is stored.</div>
+
+                <!-- Pagination: 10 per page -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top">
+                    <div class="small text-muted" id="accAlertPageInfo"></div>
+                    <nav aria-label="Accessories alert pagination">
+                        <ul class="pagination pagination-sm mb-0" id="accAlertPageNumbers"></ul>
+                    </nav>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="accAlertPrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                        <button type="button" class="btn btn-outline-secondary" id="accAlertNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detail view for the clicked invoice -->
+        <div id="accInvoiceDetail" style="display:none;">
+            <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="accBackToList">
+                <i class="fas fa-arrow-left me-1"></i>Back to invoice list
+            </button>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-3 col-6">
+                    <div class="card border-0 shadow-sm h-100 acc-kpi-filter" data-filter="all" style="cursor:pointer;"><div class="card-body">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Item</div>
+                        <div class="h5 mb-0 font-weight-bold" id="accTotalRolls">0</div>
+                    </div></div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card border-0 shadow-sm h-100 acc-kpi-filter" data-filter="stored" style="cursor:pointer;"><div class="card-body">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Stored</div>
+                        <div class="h5 mb-0 font-weight-bold" id="accStoredCount">0</div>
+                    </div></div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card border-0 shadow-sm h-100 acc-kpi-filter" data-filter="notstored" style="cursor:pointer;"><div class="card-body">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Not Stored</div>
+                        <div class="h5 mb-0 font-weight-bold" id="accNotStoredCount">0</div>
+                    </div></div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Total Qty</div>
+                        <div class="h5 mb-0 font-weight-bold" id="accTotalQty">0</div>
+                    </div></div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card border-0 shadow-sm h-100 acc-kpi-filter" data-filter="hold" style="cursor:pointer;"><div class="card-body">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Hold Qty</div>
+                        <div class="h5 mb-0 font-weight-bold" id="accHoldQty">0</div>
+                    </div></div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card border-0 shadow-sm h-100 acc-kpi-filter" data-filter="reject" style="cursor:pointer;"><div class="card-body">
+                        <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Reject Qty</div>
+                        <div class="h5 mb-0 font-weight-bold" id="accRejectQty">0</div>
+                    </div></div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Balance Qty</div>
+                        <div class="h5 mb-0 font-weight-bold" id="accBalanceQty">0</div>
+                    </div></div>
+                </div>
+            </div>
+
+            <ul class="nav nav-tabs mb-3" role="tablist">
+                <li class="nav-item">
+                    <button type="button" class="nav-link active" id="accDetailTabReconBtn" onclick="showAccessoriesDetailTab('recon')">
+                        <i class="fas fa-check-double me-1"></i>Invoice Reconciliation
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link" id="accDetailTabQtyBtn" onclick="showAccessoriesDetailTab('qty')">
+                        <i class="fas fa-calculator me-1"></i>Qty Reconciliation
+                    </button>
+                </li>
+            </ul>
+
+            <div class="card border-0 shadow-lg" id="accPaneDetails">
+                <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-check-double me-2"></i>Invoice Reconciliation - <span id="accDetailInvoiceNo"></span>
+                        <small class="text-muted fw-normal" id="accDetailInvoiceMeta"></small>
+                    </h6>
+                    <button type="button" class="btn btn-success btn-sm" id="accExportButton">
+                        <i class="fas fa-file-excel me-1"></i>Export to Excel
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" id="accDetailTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Ref No</th>
+                                    <th>Item Code</th>
+                                    <th>Item Name</th>
+                                    <th>PO Number</th>
+                                    <th>Batch No</th>
+                                    <th>Colour</th>
+                                    <th>Size</th>
+                                    <th>UOM</th>
+                                    <th class="text-end">Qty</th>
+                                    <th class="text-end">Update Qty</th>
+                                    <th class="text-end">Issue Qty</th>
+                                    <th class="text-end">Hold Qty</th>
+                                    <th class="text-end">Reject Qty</th>
+                                    <th class="text-end">Balance Qty</th>
+                                    <th>Factory</th>
+                                    <th>Warehouse</th>
+                                    <th>Rack</th>
+                                    <th>Shell</th>
+                                    <th>Bin</th>
+                                    <th class="pe-4">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="accDetailBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination: 10 per page -->
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top">
+                        <div class="small text-muted" id="accDetailPageInfo"></div>
+                        <nav aria-label="Invoice detail pagination">
+                            <ul class="pagination pagination-sm mb-0" id="accDetailPageNumbers"></ul>
+                        </nav>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" id="accDetailPrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                            <button type="button" class="btn btn-outline-secondary" id="accDetailNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Qty Reconciliation: item-code-wise roll/barcode/stored/hold/reject sums -->
+            <div id="accQtyReconCard" class="card border-0 shadow-lg" style="display:none;">
+                <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="fas fa-calculator me-2"></i>Qty Reconciliation - Item Code Wise
+                    </h6>
+                    <button type="button" class="btn btn-success btn-sm" id="accQtyExportButton">
+                        <i class="fas fa-file-excel me-1"></i>Export to Excel
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div id="accQtyReconContent">
+                        <!-- Qty reconciliation table will be loaded here -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div><!-- /#pane-accessories -->
+</div>
+
+@section Styles {
+    <link href="~/vendor/datatables/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+            --warning-color: #f6c23e;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+
+        .border-left-primary {
+            border-left: 0.25rem solid var(--primary-color) !important;
+        }
+
+        .border-left-success {
+            border-left: 0.25rem solid var(--secondary-color) !important;
+        }
+
+        .border-left-danger {
+            border-left: 0.25rem solid var(--danger-color) !important;
+        }
+
+        .border-left-warning {
+            border-left: 0.25rem solid var(--warning-color) !important;
+        }
+
+        .border-left-info {
+            border-left: 0.25rem solid #36b9cc !important;
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: rgba(78, 115, 223, 0.05);
+        }
+
+        /* Alert styles */
+        .alert-notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100;
+            min-width: 400px;
+            max-width: 80%;
+            border-radius: 0.75rem;
+            border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem;
+            opacity: 0;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+        }
+
+            .alert-notification.show {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+
+            .alert-notification .alert-icon {
+                font-size: 2rem;
+                margin-right: 1.25rem;
+                flex-shrink: 0;
+            }
+
+            .alert-notification .alert-content {
+                flex-grow: 1;
+            }
+
+            .alert-notification .alert-title {
+                font-weight: bold;
+                margin-bottom: 0.5rem;
+                font-size: 1.25rem;
+            }
+
+            .alert-notification .alert-message {
+                font-size: 1rem;
+                line-height: 1.5;
+            }
+
+            .alert-notification .btn-close {
+                margin-left: 1rem;
+                flex-shrink: 0;
+                align-self: flex-start;
+            }
+
+            /* Alert Type Colors */
+            .alert-notification.alert-success {
+                border-left-color: var(--secondary-color);
+                background-color: white;
+                color: #155724;
+            }
+
+            .alert-notification.alert-danger {
+                border-left-color: var(--danger-color);
+                background-color: white;
+                color: #721c24;
+            }
+
+            .alert-notification.alert-warning {
+                border-left-color: var(--warning-color);
+                background-color: white;
+                color: #856404;
+            }
+
+            .alert-notification.alert-info {
+                border-left-color: #36b9cc;
+                background-color: white;
+                color: #0c5460;
+            }
+
+            /* Alert Icon Colors */
+            .alert-notification.alert-success .alert-icon {
+                color: var(--secondary-color);
+            }
+
+            .alert-notification.alert-danger .alert-icon {
+                color: var(--danger-color);
+            }
+
+            .alert-notification.alert-warning .alert-icon {
+                color: var(--warning-color);
+            }
+
+            .alert-notification.alert-info .alert-icon {
+                color: #36b9cc;
+            }
+
+        .alert-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1099;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+            .alert-overlay.show {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+        /* Suggestions dropdown */
+        #suggestions {
+            max-height: 200px;
+            overflow-y: auto;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+
+        .suggestion-item {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+            .suggestion-item:hover {
+                background-color: #f8f9fc;
+            }
+
+            .suggestion-item.active {
+                background-color: #e9ecef;
+            }
+
+        /* Export loading spinner */
+        .export-loading {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @@keyframes spin {
+            to
+
+        {
+            transform: rotate(360deg);
+        }
+
+        }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/datatables/jquery.dataTables.min.js"></script>
+    <script src="~/vendor/datatables/dataTables.bootstrap5.min.js"></script>
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <!-- Add SheetJS library for Excel export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        let currentInvoiceNumber = '';
+        let currentInvoiceData = null;
+        let dataTable;
+        let fabQtyReconRows = [];
+
+        $(document).ready(function() {
+            // Handle export buttons (Goods Arrival Report) - both tabs, both panes
+            $('#exportButton').on('click', function() {
+                if (currentInvoiceData) {
+                    exportToExcel();
+                } else {
+                    showAlert('No invoice data to export', 'warning', 'Missing Data');
+                }
+            });
+            $('#fabQtyExportButton').on('click', function () {
+                exportQtyReconciliationExcel(fabQtyReconRows, currentInvoiceData && currentInvoiceData.invoice, '#fabQtyExportButton');
+            });
+            $('#accExportButton').on('click', function () {
+                exportAccessoriesReconExcel();
+            });
+            $('#accQtyExportButton').on('click', function () {
+                exportQtyReconciliationExcel(accQtyReconRows, currentAccInvoiceData && currentAccInvoiceData.invoice, '#accQtyExportButton');
+            });
+
+            // Fabric and Accessories are separate destinations picked on the Home
+            // page popup - this page only renders the one the user chose, so only
+            // that pane's list needs loading.
+            @if (isAccessories)
+            {
+                <text>loadAccessoriesInvoices(); refreshAccessoriesAlertBadge();</text>
+            }
+            else
+            {
+                <text>loadFabricInvoices(); refreshFabricAlertBadge();</text>
+            }
+
+            // Fabric: pagination + back-to-list
+            $('#fabInvoicePrevPage').on('click', function () {
+                if (fabInvoicePage > 1) { fabInvoicePage--; loadFabricInvoices(); }
+            });
+            $('#fabInvoiceNextPage').on('click', function () {
+                fabInvoicePage++; loadFabricInvoices();
+            });
+            $('#fabBackToList').on('click', function () {
+                $('#fabInvoiceDetail').hide();
+                $('#fabTopTabs').show();
+                showFabricTopTab(fabActiveTopTab);
+            });
+
+            // Fabric: alert list pagination
+            $('#fabAlertPrevPage').on('click', function () {
+                if (fabAlertPage > 1) { fabAlertPage--; loadFabricInvoiceAlerts(); }
+            });
+            $('#fabAlertNextPage').on('click', function () {
+                fabAlertPage++; loadFabricInvoiceAlerts();
+            });
+
+            // Fabric: search the invoice list by Invoice Number (debounced)
+            let fabInvoiceSearchTimer;
+            $('#fabInvoiceSearchInput').on('input', function () {
+                const term = $(this).val().trim();
+                clearTimeout(fabInvoiceSearchTimer);
+                fabInvoiceSearchTimer = setTimeout(function () {
+                    fabInvoiceSearch = term;
+                    fabInvoicePage = 1;
+                    loadFabricInvoices();
+                }, 300);
+            });
+            $('#fabInvoiceSearchClear').on('click', function () {
+                $('#fabInvoiceSearchInput').val('');
+                fabInvoiceSearch = '';
+                fabInvoicePage = 1;
+                loadFabricInvoices();
+            });
+
+            // Accessories: pagination + back-to-list
+            $('#accInvoicePrevPage').on('click', function () {
+                if (accInvoicePage > 1) { accInvoicePage--; loadAccessoriesInvoices(); }
+            });
+            $('#accInvoiceNextPage').on('click', function () {
+                accInvoicePage++; loadAccessoriesInvoices();
+            });
+            $('#accBackToList').on('click', function () {
+                $('#accInvoiceDetail').hide();
+                $('#accTopTabs').show();
+                showAccessoriesTopTab(accActiveTopTab);
+            });
+
+            // Accessories: alert list pagination
+            $('#accAlertPrevPage').on('click', function () {
+                if (accAlertPage > 1) { accAlertPage--; loadAccessoriesAlerts(); }
+            });
+            $('#accAlertNextPage').on('click', function () {
+                accAlertPage++; loadAccessoriesAlerts();
+            });
+
+            // Accessories: roll-level detail table pagination
+            $('#accDetailPrevPage').on('click', function () {
+                if (accDetailPage > 1) { accDetailPage--; renderAccDetailPage(); }
+            });
+            $('#accDetailNextPage').on('click', function () {
+                accDetailPage++; renderAccDetailPage();
+            });
+
+            // Accessories: Total/Stored/Not Stored KPI cards filter the detail table
+            $('.acc-kpi-filter').on('click', function () {
+                setAccDetailFilter($(this).data('filter'));
+            });
+
+            // Fabric: Total/Stored/Not Stored KPI cards filter the items table
+            $('.fab-kpi-filter').on('click', function () {
+                setFabDetailFilter($(this).data('filter'));
+            });
+
+            // Accessories: search the invoice list by Invoice Number (debounced)
+            let accInvoiceSearchTimer;
+            $('#accInvoiceSearchInput').on('input', function () {
+                const term = $(this).val().trim();
+                clearTimeout(accInvoiceSearchTimer);
+                accInvoiceSearchTimer = setTimeout(function () {
+                    accInvoiceSearch = term;
+                    accInvoicePage = 1;
+                    loadAccessoriesInvoices();
+                }, 300);
+            });
+            $('#accInvoiceSearchClear').on('click', function () {
+                $('#accInvoiceSearchInput').val('');
+                accInvoiceSearch = '';
+                accInvoicePage = 1;
+                loadAccessoriesInvoices();
+            });
+        });
+
+        // ---------------- Fabric: top-level tabs (All / Alert) ----------------
+        let fabActiveTopTab = 'all';
+
+        function showFabricTopTab(tab) {
+            fabActiveTopTab = tab;
+            $('#fabInvoiceListCard').toggle(tab === 'all');
+            $('#fabAlertListCard').toggle(tab === 'alert');
+            $('#fabTopTabAllBtn').toggleClass('active', tab === 'all');
+            $('#fabTopTabAlertBtn').toggleClass('active', tab === 'alert');
+            if (tab === 'alert') {
+                loadFabricInvoiceAlerts();
+            }
+        }
+
+        // ---------------- Fabric: paginated invoice list ----------------
+        let fabInvoicePage = 1;
+        const fabInvoicePageSize = 10;
+        let fabInvoiceSearch = '';
+
+        function loadFabricInvoices() {
+            $('#fabInvoiceBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>');
+            $('#fabInvoiceNoRows').hide();
+
+            $.ajax({
+                url: '/InvoiceSummary/GetFabricInvoices',
+                type: 'GET',
+                data: { page: fabInvoicePage, pageSize: fabInvoicePageSize, search: fabInvoiceSearch },
+                success: function (response) {
+                    if (!response.success) {
+                        showAlert(response.message || 'Failed to load invoices', 'danger', 'Error');
+                        return;
+                    }
+                    renderFabricInvoiceList(response);
+                },
+                error: function () {
+                    showAlert('An error occurred while loading invoices', 'danger', 'Error');
+                }
+            });
+        }
+
+        function renderFabricInvoiceList(resp) {
+            $('#fabInvoiceTotalBadge').text(resp.total);
+
+            if (!resp.items || resp.items.length === 0) {
+                $('#fabInvoiceBody').empty();
+                $('#fabInvoiceNoRows').show();
+                $('#fabInvoicePageInfo').text('');
+                $('#fabInvoicePageNumbers').empty();
+                $('#fabInvoicePrevPage, #fabInvoiceNextPage').prop('disabled', true);
+                return;
+            }
+
+            $('#fabInvoiceNoRows').hide();
+
+            const rows = resp.items.map(inv => `
+                <tr class="fab-invoice-row" style="cursor:pointer;" data-id="${inv.id}">
+                    <td class="ps-4 fw-semibold text-primary">${escHtml(inv.invoiceNumber)} <i class="fas fa-chevron-right ms-1 small text-muted"></i></td>
+                    <td>${escHtml(inv.invoiceDate)}</td>
+                    <td>${escHtml(inv.supplierName || '')}</td>
+                    <td>${escHtml(inv.factoryName || '')}</td>
+                    <td class="text-end">${inv.totalItems}</td>
+                    <td class="text-end pe-4">${Number(inv.totalQuantity || 0).toFixed(2)}</td>
+                </tr>
+            `).join('');
+            $('#fabInvoiceBody').html(rows);
+
+            $('.fab-invoice-row').on('click', function () {
+                viewFabricInvoice($(this).data('id'));
+            });
+
+            const startItem = (resp.page - 1) * resp.pageSize + 1;
+            const endItem = Math.min(resp.page * resp.pageSize, resp.total);
+            $('#fabInvoicePageInfo').text(`Showing ${startItem}-${endItem} of ${resp.total} invoice(s)`);
+
+            $('#fabInvoicePrevPage').prop('disabled', resp.page <= 1);
+            $('#fabInvoiceNextPage').prop('disabled', resp.page >= resp.totalPages);
+
+            renderWindowedPagination('#fabInvoicePageNumbers', resp.page, resp.totalPages, function (p) {
+                fabInvoicePage = p;
+                loadFabricInvoices();
+            });
+        }
+
+        // ---------------- Fabric: Alert list (barcoded, not stored) ----------------
+        let fabAlertPage = 1;
+        const fabAlertPageSize = 10;
+
+        function refreshFabricAlertBadge() {
+            $.ajax({
+                url: '/InvoiceSummary/GetFabricInvoiceAlerts',
+                type: 'GET',
+                data: { page: 1, pageSize: 1 },
+                success: function (response) {
+                    if (!response.success) return;
+                    const badge = $('#fabAlertTabBadge');
+                    if (response.total > 0) {
+                        badge.text(response.total).show();
+                    } else {
+                        badge.hide();
+                    }
+                }
+            });
+        }
+
+        function loadFabricInvoiceAlerts() {
+            $('#fabAlertBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>');
+            $('#fabAlertNoRows').hide();
+
+            $.ajax({
+                url: '/InvoiceSummary/GetFabricInvoiceAlerts',
+                type: 'GET',
+                data: { page: fabAlertPage, pageSize: fabAlertPageSize },
+                success: function (response) {
+                    if (!response.success) {
+                        showAlert(response.message || 'Failed to load alerts', 'danger', 'Error');
+                        return;
+                    }
+                    renderFabricAlertList(response);
+                },
+                error: function () {
+                    showAlert('An error occurred while loading alerts', 'danger', 'Error');
+                }
+            });
+        }
+
+        function renderFabricAlertList(resp) {
+            $('#fabAlertTotalBadge').text(resp.total);
+            $('#fabAlertTabBadge').text(resp.total).toggle(resp.total > 0);
+
+            if (!resp.items || resp.items.length === 0) {
+                $('#fabAlertBody').empty();
+                $('#fabAlertNoRows').show();
+                $('#fabAlertPageInfo').text('');
+                $('#fabAlertPageNumbers').empty();
+                $('#fabAlertPrevPage, #fabAlertNextPage').prop('disabled', true);
+                return;
+            }
+
+            $('#fabAlertNoRows').hide();
+
+            const rows = resp.items.map(inv => `
+                <tr class="fab-alert-row" style="cursor:pointer;" data-id="${inv.id}">
+                    <td class="ps-4 fw-semibold text-primary">${escHtml(inv.invoiceNumber)} <i class="fas fa-chevron-right ms-1 small text-muted"></i></td>
+                    <td>${escHtml(inv.invoiceDate)}</td>
+                    <td>${escHtml(inv.supplierName || '')}</td>
+                    <td>${escHtml(inv.factoryName || '')}</td>
+                    <td class="text-end">${inv.totalItems}</td>
+                    <td class="text-end pe-4"><span class="badge bg-warning text-dark">${inv.notStoredCount}</span></td>
+                </tr>
+            `).join('');
+            $('#fabAlertBody').html(rows);
+
+            // Clicking an alert row jumps straight into that invoice's
+            // Not Stored items, not the unfiltered table - that's the point
+            // of the alert.
+            $('.fab-alert-row').on('click', function () {
+                viewFabricInvoice($(this).data('id'), 'notstored');
+            });
+
+            const startItem = (resp.page - 1) * resp.pageSize + 1;
+            const endItem = Math.min(resp.page * resp.pageSize, resp.total);
+            $('#fabAlertPageInfo').text(`Showing ${startItem}-${endItem} of ${resp.total} invoice(s)`);
+
+            $('#fabAlertPrevPage').prop('disabled', resp.page <= 1);
+            $('#fabAlertNextPage').prop('disabled', resp.page >= resp.totalPages);
+
+            renderWindowedPagination('#fabAlertPageNumbers', resp.page, resp.totalPages, function (p) {
+                fabAlertPage = p;
+                loadFabricInvoiceAlerts();
+            });
+        }
+
+        // ---------------- Fabric: invoice detail view ----------------
+        // openFilter, if given, pre-applies a KPI filter ('stored' | 'notstored')
+        // once the detail loads - e.g. the Alert list opens straight into the
+        // Not Stored rows instead of the unfiltered table.
+        function viewFabricInvoice(id, openFilter) {
+            $.ajax({
+                url: '/InvoiceSummary/Search',
+                type: 'GET',
+                data: { id: id },
+                success: function (response) {
+                    if (!response.success) {
+                        showAlert(response.message || 'Failed to load invoice details', 'danger', 'Error');
+                        return;
+                    }
+                    currentInvoiceNumber = response.data.invoice.invoiceNumber;
+                    currentInvoiceData = response.data;
+
+                    // Show the detail wrapper BEFORE building the DataTable inside
+                    // it - DataTables' responsive plugin can't measure column
+                    // widths (and throws, halting this whole callback) when
+                    // initialized inside a display:none container.
+                    $('#fabTopTabs').hide();
+                    $('#fabInvoiceListCard').hide();
+                    $('#fabAlertListCard').hide();
+                    $('#fabInvoiceDetail').show();
+
+                    displayInvoiceDetails(response.data);
+                    if (openFilter) setFabDetailFilter(openFilter);
+                },
+                error: function () {
+                    showAlert('An error occurred while loading the invoice detail', 'danger', 'Error');
+                }
+            });
+        }
+
+        // ---------------- Accessories: paginated invoice list ----------------
+        let accInvoicePage = 1;
+        const accInvoicePageSize = 10;
+        let accInvoiceSearch = '';
+
+        function loadAccessoriesInvoices() {
+            $('#accInvoiceBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>');
+            $('#accInvoiceNoRows').hide();
+
+            $.ajax({
+                url: '/InvoiceSummary/GetAccessoriesInvoices',
+                type: 'GET',
+                data: { page: accInvoicePage, pageSize: accInvoicePageSize, search: accInvoiceSearch },
+                success: function (response) {
+                    if (!response.success) {
+                        showAlert(response.message || 'Failed to load invoices', 'danger', 'Error');
+                        return;
+                    }
+                    renderAccessoriesInvoiceList(response);
+                },
+                error: function () {
+                    showAlert('An error occurred while loading accessories invoices', 'danger', 'Error');
+                }
+            });
+        }
+
+        function renderAccessoriesInvoiceList(resp) {
+            $('#accInvoiceTotalBadge').text(resp.total);
+
+            if (!resp.items || resp.items.length === 0) {
+                $('#accInvoiceBody').empty();
+                $('#accInvoiceNoRows').show();
+                $('#accInvoicePageInfo').text('');
+                $('#accInvoicePageNumbers').empty();
+                $('#accInvoicePrevPage, #accInvoiceNextPage').prop('disabled', true);
+                return;
+            }
+
+            $('#accInvoiceNoRows').hide();
+
+            const rows = resp.items.map(inv => `
+                <tr class="acc-invoice-row" style="cursor:pointer;" data-id="${inv.id}">
+                    <td class="ps-4 fw-semibold text-primary">${escHtml(inv.invoiceNumber)} <i class="fas fa-chevron-right ms-1 small text-muted"></i></td>
+                    <td>${escHtml(inv.invoiceDate)}</td>
+                    <td>${escHtml(inv.supplierName || '')}</td>
+                    <td>${escHtml(inv.factoryName || '')}</td>
+                    <td class="text-end">${inv.totalItems}</td>
+                    <td class="text-end pe-4">${Number(inv.totalQuantity || 0).toFixed(2)}</td>
+                </tr>
+            `).join('');
+            $('#accInvoiceBody').html(rows);
+
+            // Keyed by the header's Id, not the Invoice Number text - many
+            // headers share the literal "Open Stock" text for opening-balance
+            // entries, so the text alone can't tell two of them apart.
+            $('.acc-invoice-row').on('click', function () {
+                viewAccessoriesInvoice($(this).data('id'));
+            });
+
+            const startItem = (resp.page - 1) * resp.pageSize + 1;
+            const endItem = Math.min(resp.page * resp.pageSize, resp.total);
+            $('#accInvoicePageInfo').text(`Showing ${startItem}-${endItem} of ${resp.total} invoice(s)`);
+
+            $('#accInvoicePrevPage').prop('disabled', resp.page <= 1);
+            $('#accInvoiceNextPage').prop('disabled', resp.page >= resp.totalPages);
+
+            renderAccInvoicePagination(resp.page, resp.totalPages);
+        }
+
+        function renderAccInvoicePagination(currentPage, totalPages) {
+            renderWindowedPagination('#accInvoicePageNumbers', currentPage, totalPages, function (p) {
+                accInvoicePage = p;
+                loadAccessoriesInvoices();
+            });
+        }
+
+        // Same windowed/ellipsis page-number rendering as the Inventory Status
+        // screen's pagination - first, last, and a +/-2 window around the
+        // current page, with "..." for any gap - instead of every page number.
+        // Shared by the invoice list and the roll-level detail table.
+        function renderWindowedPagination(selector, currentPage, totalPages, onPageClick) {
+            const pageNumbers = $(selector).empty();
+            if (totalPages <= 1) return;
+
+            const windowSize = 2;
+            const pagesToShow = [];
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || (p >= currentPage - windowSize && p <= currentPage + windowSize)) {
+                    pagesToShow.push(p);
+                }
+            }
+
+            let lastRendered = 0;
+            pagesToShow.forEach(function (p) {
+                if (lastRendered && p - lastRendered > 1) {
+                    pageNumbers.append('<li class="page-item disabled"><span class="page-link">&hellip;</span></li>');
+                }
+                const li = $(`<li class="page-item${p === currentPage ? ' active' : ''}"><a class="page-link" style="cursor:pointer;">${p}</a></li>`);
+                li.on('click', function () { onPageClick(p); });
+                pageNumbers.append(li);
+                lastRendered = p;
+            });
+        }
+
+        // ---------------- Accessories: top-level tabs (All / Alert) ----------------
+        let accActiveTopTab = 'all';
+
+        function showAccessoriesTopTab(tab) {
+            accActiveTopTab = tab;
+            $('#accInvoiceListCard').toggle(tab === 'all');
+            $('#accAlertListCard').toggle(tab === 'alert');
+            $('#accTopTabAllBtn').toggleClass('active', tab === 'all');
+            $('#accTopTabAlertBtn').toggleClass('active', tab === 'alert');
+            if (tab === 'alert') {
+                loadAccessoriesAlerts();
+            }
+        }
+
+        // ---------------- Accessories: Alert list (barcoded, not stored) ----------------
+        let accAlertPage = 1;
+        const accAlertPageSize = 10;
+
+        // Just the count, for the tab badge - loaded on page init so the alert
+        // is visible before the user ever opens that tab.
+        function refreshAccessoriesAlertBadge() {
+            $.ajax({
+                url: '/InvoiceSummary/GetAccessoriesInvoiceAlerts',
+                type: 'GET',
+                data: { page: 1, pageSize: 1 },
+                success: function (response) {
+                    if (!response.success) return;
+                    const badge = $('#accAlertTabBadge');
+                    if (response.total > 0) {
+                        badge.text(response.total).show();
+                    } else {
+                        badge.hide();
+                    }
+                }
+            });
+        }
+
+        function loadAccessoriesAlerts() {
+            $('#accAlertBody').html('<tr><td colspan="6" class="text-center text-muted py-3">Loading&hellip;</td></tr>');
+            $('#accAlertNoRows').hide();
+
+            $.ajax({
+                url: '/InvoiceSummary/GetAccessoriesInvoiceAlerts',
+                type: 'GET',
+                data: { page: accAlertPage, pageSize: accAlertPageSize },
+                success: function (response) {
+                    if (!response.success) {
+                        showAlert(response.message || 'Failed to load alerts', 'danger', 'Error');
+                        return;
+                    }
+                    renderAccessoriesAlertList(response);
+                },
+                error: function () {
+                    showAlert('An error occurred while loading alerts', 'danger', 'Error');
+                }
+            });
+        }
+
+        function renderAccessoriesAlertList(resp) {
+            $('#accAlertTotalBadge').text(resp.total);
+            $('#accAlertTabBadge').text(resp.total).toggle(resp.total > 0);
+
+            if (!resp.items || resp.items.length === 0) {
+                $('#accAlertBody').empty();
+                $('#accAlertNoRows').show();
+                $('#accAlertPageInfo').text('');
+                $('#accAlertPageNumbers').empty();
+                $('#accAlertPrevPage, #accAlertNextPage').prop('disabled', true);
+                return;
+            }
+
+            $('#accAlertNoRows').hide();
+
+            const rows = resp.items.map(inv => `
+                <tr class="acc-alert-row" style="cursor:pointer;" data-id="${inv.id}">
+                    <td class="ps-4 fw-semibold text-primary">${escHtml(inv.invoiceNumber)} <i class="fas fa-chevron-right ms-1 small text-muted"></i></td>
+                    <td>${escHtml(inv.invoiceDate)}</td>
+                    <td>${escHtml(inv.supplierName || '')}</td>
+                    <td>${escHtml(inv.factoryName || '')}</td>
+                    <td class="text-end">${inv.totalItems}</td>
+                    <td class="text-end pe-4"><span class="badge bg-warning text-dark">${inv.notStoredCount}</span></td>
+                </tr>
+            `).join('');
+            $('#accAlertBody').html(rows);
+
+            // Clicking an alert row jumps straight into that invoice's
+            // Not Stored items, not the unfiltered table - that's the point
+            // of the alert.
+            $('.acc-alert-row').on('click', function () {
+                viewAccessoriesInvoice($(this).data('id'), 'notstored');
+            });
+
+            const startItem = (resp.page - 1) * resp.pageSize + 1;
+            const endItem = Math.min(resp.page * resp.pageSize, resp.total);
+            $('#accAlertPageInfo').text(`Showing ${startItem}-${endItem} of ${resp.total} invoice(s)`);
+
+            $('#accAlertPrevPage').prop('disabled', resp.page <= 1);
+            $('#accAlertNextPage').prop('disabled', resp.page >= resp.totalPages);
+
+            renderWindowedPagination('#accAlertPageNumbers', resp.page, resp.totalPages, function (p) {
+                accAlertPage = p;
+                loadAccessoriesAlerts();
+            });
+        }
+
+        // ---------------- Accessories: roll-level detail view ----------------
+        // openFilter, if given, pre-applies a KPI filter ('stored' | 'notstored')
+        // once the detail loads - e.g. the Alert list opens straight into the
+        // Not Stored rows instead of the unfiltered table.
+        function viewAccessoriesInvoice(id, openFilter) {
+            $.ajax({
+                url: '/InvoiceSummary/GetAccessoriesInvoiceDetail',
+                type: 'GET',
+                data: { id: id },
+                success: function (response) {
+                    if (!response.success) {
+                        showAlert(response.message || 'Failed to load invoice detail', 'danger', 'Error');
+                        return;
+                    }
+                    renderAccessoriesDetail(response.data);
+                    $('#accTopTabs').hide();
+                    $('#accInvoiceListCard').hide();
+                    $('#accAlertListCard').hide();
+                    $('#accInvoiceDetail').show();
+                    if (openFilter) setAccDetailFilter(openFilter);
+                },
+                error: function () {
+                    showAlert('An error occurred while loading the invoice detail', 'danger', 'Error');
+                }
+            });
+        }
+
+        let accDetailItems = [];      // full, unfiltered list for the current invoice
+        let accDetailPage = 1;
+        const accDetailPageSize = 10;
+        let accDetailFilter = 'all';  // 'all' | 'stored' | 'notstored' - set by clicking a KPI card
+
+        let currentAccInvoiceData = null;
+        let accQtyReconRows = [];
+
+        function renderAccessoriesDetail(data) {
+            currentAccInvoiceData = data;
+
+            $('#accTotalRolls').text(data.totalItems);
+            $('#accStoredCount').text(data.storedCount);
+            $('#accNotStoredCount').text(data.notStoredCount);
+            $('#accTotalQty').text(Number(data.totalQuantity || 0).toFixed(2));
+            $('#accHoldQty').text(Number(data.holdQtyTotal || 0).toFixed(2));
+            $('#accRejectQty').text(Number(data.rejectQtyTotal || 0).toFixed(2));
+            $('#accBalanceQty').text(Number(data.balanceQtyTotal || 0).toFixed(2));
+
+            $('#accDetailInvoiceNo').text(data.invoice.invoiceNumber);
+            $('#accDetailInvoiceMeta').text(
+                ` • ${data.invoice.invoiceDate} • ${data.invoice.supplierName || ''} • ${data.invoice.factoryName || ''}`
+            );
+
+            accDetailItems = data.items || [];
+            setAccDetailFilter('all');
+
+            accQtyReconRows = buildQtyReconciliation(accDetailItems, {
+                qty: it => Number(it.qty) || 0,
+                isSplitChild: it => (it.sequenceNumber || '').includes('-'),
+                stored: it => !!it.stored,
+                holdQty: it => Number(it.holdQty) || 0,
+                rejectQty: it => Number(it.rejectQty) || 0
+            });
+            renderQtyReconciliationTable('accQtyReconContent', accQtyReconRows);
+            showAccessoriesDetailTab('recon');
+        }
+
+        // Total/Stored/Not Stored KPI cards double as filter buttons for the
+        // table below - click one to narrow the rows, click Total to reset.
+        function setAccDetailFilter(filter) {
+            accDetailFilter = filter;
+            $('.acc-kpi-filter').removeClass('border border-primary');
+            $(`.acc-kpi-filter[data-filter="${filter}"]`).addClass('border border-primary');
+            accDetailPage = 1;
+            renderAccDetailPage();
+        }
+
+        function accDetailRowHtml(it) {
+            const statusBadge = it.stored
+                ? '<span class="badge bg-success">Stored</span>'
+                : '<span class="badge bg-warning text-dark">Not Stored</span>';
+            const dash = '—';
+            return `
+                <tr>
+                    <td class="ps-4">${escHtml(it.sequenceNumber || '')}</td>
+                    <td>${escHtml(it.itemCode || '')}</td>
+                    <td>${escHtml(it.itemName || '')}</td>
+                    <td>${escHtml(it.poNumber || '')}</td>
+                    <td>${escHtml(it.batchNo || '')}</td>
+                    <td>${escHtml(it.colorName || '')}</td>
+                    <td>${escHtml(it.sizeName || '')}</td>
+                    <td>${escHtml(it.uom || '')}</td>
+                    <td class="text-end">${Number(it.qty || 0).toFixed(2)}</td>
+                    <td class="text-end">${Number(it.updateQty || 0).toFixed(2)}</td>
+                    <td class="text-end">${Number(it.issuQty || 0).toFixed(2)}</td>
+                    <td class="text-end ${it.holdQty > 0 ? 'text-warning fw-semibold' : 'text-muted'}">${Number(it.holdQty || 0).toFixed(2)}</td>
+                    <td class="text-end ${it.rejectQty > 0 ? 'text-danger fw-semibold' : 'text-muted'}">${Number(it.rejectQty || 0).toFixed(2)}</td>
+                    <td class="text-end fw-bold ${it.balanceQty <= 0 ? 'text-danger' : 'text-success'}">${Number(it.balanceQty || 0).toFixed(2)}</td>
+                    <td>${escHtml(it.factoryCode || dash)}</td>
+                    <td>${escHtml(it.wareHouseCode || dash)}</td>
+                    <td>${escHtml(it.rackName || dash)}</td>
+                    <td>${escHtml(it.shellName || dash)}</td>
+                    <td>${escHtml(it.binName || dash)}</td>
+                    <td class="pe-4">${statusBadge}</td>
+                </tr>
+            `;
+        }
+
+        // Renders the current page (10/page) of the roll-level detail table,
+        // narrowed by whichever KPI card (Total/Stored/Not Stored/Hold/Reject) was clicked.
+        function renderAccDetailPage() {
+            const filtered = accDetailFilter === 'stored' ? accDetailItems.filter(it => it.stored)
+                : accDetailFilter === 'notstored' ? accDetailItems.filter(it => !it.stored)
+                : accDetailFilter === 'hold' ? accDetailItems.filter(it => it.holdQty > 0)
+                : accDetailFilter === 'reject' ? accDetailItems.filter(it => it.rejectQty > 0)
+                : accDetailItems;
+
+            const total = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(total / accDetailPageSize));
+            if (accDetailPage > totalPages) accDetailPage = totalPages;
+            if (accDetailPage < 1) accDetailPage = 1;
+
+            const startIdx = (accDetailPage - 1) * accDetailPageSize;
+            const endIdx = Math.min(startIdx + accDetailPageSize, total);
+            const pageItems = filtered.slice(startIdx, endIdx);
+
+            $('#accDetailBody').html(pageItems.map(accDetailRowHtml).join(''));
+
+            $('#accDetailPageInfo').text(total === 0 ? '' : `Showing ${startIdx + 1}-${endIdx} of ${total} roll(s)`);
+            $('#accDetailPrevPage').prop('disabled', accDetailPage <= 1);
+            $('#accDetailNextPage').prop('disabled', accDetailPage >= totalPages);
+
+            renderWindowedPagination('#accDetailPageNumbers', accDetailPage, totalPages, function (p) {
+                accDetailPage = p;
+                renderAccDetailPage();
+            });
+        }
+
+        function escHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+                return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;';
+            });
+        }
+
+        // ---------------- Qty Reconciliation (item-code-wise), shared by Fabric and Accessories ----------------
+        // Groups the roll/barcode-level rows already loaded for an invoice into
+        // one row per Item Code:
+        //   - Roll Count / Barcode Count: split-off child barcodes ("<ref>-1", ...)
+        //     are subdivisions of an original roll, so they're excluded from Roll
+        //     Count (how many rolls were actually received) but included in
+        //     Barcode Count (how many scannable barcodes exist right now) - same
+        //     convention as the Inventory Status "Records" summary.
+        //   - Received Qty: sum of qty over non-split rows only, so a split
+        //     child's own qty isn't added on top of its parent's.
+        //   - Stored / Not Stored / Hold / Reject Qty: summed over every row
+        //     (split or not) by its current state.
+        //   - Variance = Received Qty - (Stored Qty + Not Stored Qty). Should
+        //     always be 0 - a non-zero value means some quantity for that item
+        //     code isn't accounted for as either Stored or Not Stored.
+        function buildQtyReconciliation(items, get) {
+            const map = {};
+            (items || []).forEach(it => {
+                const code = (it.itemCode || '').trim() || '(No Item Code)';
+                if (!map[code]) {
+                    map[code] = {
+                        itemCode: code,
+                        itemName: it.itemName || '',
+                        barcodeCount: 0,
+                        receivedQty: 0,
+                        storedQty: 0,
+                        notStoredQty: 0,
+                        holdQty: 0,
+                        rejectQty: 0
+                    };
+                }
+                const row = map[code];
+                const qty = get.qty(it);
+                const isSplit = get.isSplitChild(it);
+                const isStored = get.stored(it);
+
+                row.barcodeCount += 1;
+                if (!isSplit) {
+                    row.receivedQty += qty;
+                }
+                if (isStored) row.storedQty += qty; else row.notStoredQty += qty;
+                row.holdQty += get.holdQty(it);
+                row.rejectQty += get.rejectQty(it);
+            });
+
+            return Object.values(map)
+                .map(r => ({ ...r, variance: Math.round((r.receivedQty - (r.storedQty + r.notStoredQty)) * 100) / 100 }))
+                .sort((a, b) => a.itemCode.localeCompare(b.itemCode));
+        }
+
+        function renderQtyReconciliationTable(containerId, rows) {
+            if (!rows.length) {
+                $('#' + containerId).html('<div class="text-center text-muted py-4">No items to reconcile.</div>');
+                return;
+            }
+
+            let html = `
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Item Code</th>
+                                <th>Item Name</th>
+                                <th class="text-end">Barcode Count</th>
+                                <th class="text-end">Received Qty</th>
+                                <th class="text-end">Stored Qty</th>
+                                <th class="text-end">Not Stored Qty</th>
+                                <th class="text-end">Hold Qty</th>
+                                <th class="text-end">Reject Qty</th>
+                                <th class="text-end pe-4">Variance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            let t = { barcodeCount: 0, receivedQty: 0, storedQty: 0, notStoredQty: 0, holdQty: 0, rejectQty: 0, variance: 0 };
+
+            rows.forEach(r => {
+                const hasVariance = Math.abs(r.variance) > 0.01;
+                t.barcodeCount += r.barcodeCount; t.receivedQty += r.receivedQty;
+                t.storedQty += r.storedQty; t.notStoredQty += r.notStoredQty; t.holdQty += r.holdQty;
+                t.rejectQty += r.rejectQty; t.variance += r.variance;
+
+                html += `
+                    <tr class="${hasVariance ? 'table-danger' : ''}">
+                        <td class="ps-4">${escHtml(r.itemCode)}</td>
+                        <td>${escHtml(r.itemName)}</td>
+                        <td class="text-end">${r.barcodeCount}</td>
+                        <td class="text-end">${r.receivedQty.toFixed(2)}</td>
+                        <td class="text-end">${r.storedQty.toFixed(2)}</td>
+                        <td class="text-end">${r.notStoredQty.toFixed(2)}</td>
+                        <td class="text-end">${r.holdQty.toFixed(2)}</td>
+                        <td class="text-end">${r.rejectQty.toFixed(2)}</td>
+                        <td class="text-end pe-4 fw-bold ${hasVariance ? 'text-danger' : 'text-success'}">${r.variance.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                        <tfoot class="table-light fw-bold">
+                            <tr>
+                                <td class="ps-4" colspan="2">Total</td>
+                                <td class="text-end">${t.barcodeCount}</td>
+                                <td class="text-end">${t.receivedQty.toFixed(2)}</td>
+                                <td class="text-end">${t.storedQty.toFixed(2)}</td>
+                                <td class="text-end">${t.notStoredQty.toFixed(2)}</td>
+                                <td class="text-end">${t.holdQty.toFixed(2)}</td>
+                                <td class="text-end">${t.rejectQty.toFixed(2)}</td>
+                                <td class="text-end pe-4 ${Math.abs(t.variance) > 0.01 ? 'text-danger' : 'text-success'}">${t.variance.toFixed(2)}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+
+            $('#' + containerId).html(html);
+        }
+
+        function showFabricDetailTab(tab) {
+            $('#invoiceDetails').toggle(tab === 'recon');
+            $('#fabQtyReconCard').toggle(tab === 'qty');
+            $('#fabDetailTabReconBtn').toggleClass('active', tab === 'recon');
+            $('#fabDetailTabQtyBtn').toggleClass('active', tab === 'qty');
+        }
+
+        function showAccessoriesDetailTab(tab) {
+            $('#accPaneDetails').toggle(tab === 'recon');
+            $('#accQtyReconCard').toggle(tab === 'qty');
+            $('#accDetailTabReconBtn').toggleClass('active', tab === 'recon');
+            $('#accDetailTabQtyBtn').toggleClass('active', tab === 'qty');
+        }
+
+        // Display invoice details
+        function displayInvoiceDetails(data) {
+            // Update dashboard cards
+            $('#totalItems').text(data.totalItems);
+            $('#passCount').text(data.passCount);
+            $('#rejectCount').text(data.rejectCount);
+            $('#pendingCount').text(data.pendingCount);
+            $('#totalQuantity').text(data.totalQuantity.toFixed(2));
+            $('#fabStoredCount').text(data.storedCount ?? 0);
+            $('#fabNotStoredCount').text(data.notStoredCount ?? (data.totalItems - (data.storedCount ?? 0)));
+            const fabHoldQty = (data.items || []).filter(it => it.isLocationHold).reduce((s, it) => s + (parseFloat(it.qtyMTS) || 0), 0);
+            const fabRejectQty = (data.items || []).filter(it => it.isLocationReject).reduce((s, it) => s + (parseFloat(it.qtyMTS) || 0), 0);
+            $('#fabHoldCount').text(fabHoldQty.toFixed(2));
+            $('#fabRejectCount').text(fabRejectQty.toFixed(2));
+
+            // Show dashboard cards
+            $('#dashboardCards').show();
+
+            // Build HTML for invoice details
+            let html = `
+                <div class="p-4">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h5 class="text-primary mb-3">Invoice Information</h5>
+                            <table class="table table-sm table-borderless">
+                                <tr>
+                                    <td class="font-weight-bold" style="width: 150px;">Invoice Number:</td>
+                                    <td>${data.invoice.invoiceNumber}</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-weight-bold">Invoice Date:</td>
+                                    <td>${data.invoice.invoiceDate}</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-weight-bold">Supplier:</td>
+                                    <td>${data.invoice.supplierName}</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-weight-bold">Factory:</td>
+                                    <td>${data.invoice.factoryName}</td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <h5 class="text-primary mb-3">Additional Information</h5>
+                            <table class="table table-sm table-borderless">
+                                <tr>
+                                    <td class="font-weight-bold" style="width: 150px;">Stores Area:</td>
+                                    <td>${data.invoice.storesArea}</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-weight-bold">UOM:</td>
+                                    <td>${data.invoice.uom}</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-weight-bold">IMP No:</td>
+                                    <td>${data.invoice.impNo}</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-weight-bold">CUSDEC No:</td>
+                                    <td>${data.invoice.cusdecNo}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <h5 class="text-primary mb-3">Invoice Items</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="invoiceItemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Barcode</th>
+                                    <th>Item Code</th>
+                                    <th>Item Name</th>
+                                    <th>PO Number</th>
+                                    <th>Roll Number</th>
+                                    <th>Lot No</th>
+                                    <th>Qty (MTS)</th>
+                                    <th>Cut Width</th>
+                                    <th>GSM</th>
+                                    <th>Net Weight (KG)</th>
+                                    <th>Quality</th>
+                                    <th>Colour</th>
+                                    <th>Status</th>
+                                    <th>Pass Qty</th>
+                                    <th>Reject Qty</th>
+                                    <th>Issue Qty</th>
+                                    <th>Return Qty</th>
+                                    <th>Location</th>
+                                    <th>Stored</th>
+                                    <th>Comment</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+
+            // Add items to the table
+            data.items.forEach(item => {
+                let statusBadge = '';
+                if (item.status === 'Pass' || item.status === 'Stored') {
+                    statusBadge = `<span class="badge bg-success">${item.status}</span>`;
+                } else if (item.status === 'Fail' || item.status === 'Rejected') {
+                    statusBadge = `<span class="badge bg-danger">${item.status}</span>`;
+                } else if (item.status === 'Pending' || item.status === 'Inspection') {
+                    statusBadge = `<span class="badge bg-warning">${item.status}</span>`;
+                } else {
+                    statusBadge = `<span class="badge bg-info">${item.status}</span>`;
+                }
+
+                const location = item.stored
+                    ? [item.factoryCode, item.wareHouseCode, item.rackName, item.shellName, item.binName].filter(Boolean).join(' / ')
+                    : '-';
+                const storedBadge = item.stored
+                    ? `<span class="badge bg-success">Stored</span>`
+                    : `<span class="badge bg-warning text-dark">Not Stored</span>`;
+
+                html += `
+                    <tr data-stored="${item.stored ? 'true' : 'false'}" data-hold="${item.isLocationHold ? 'true' : 'false'}" data-reject="${item.isLocationReject ? 'true' : 'false'}">
+                        <td>${item.sequenceNumber || ''}</td>
+                        <td>${item.itemCode || ''}</td>
+                        <td>${item.itemName || ''}</td>
+                        <td>${item.poNumber || ''}</td>
+                        <td>${item.rollNumber || ''}</td>
+                        <td>${item.lotNo || ''}</td>
+                        <td>${item.qtyMTS || ''}</td>
+                        <td>${item.cutWidth || ''}</td>
+                        <td>${item.gsm || ''}</td>
+                        <td>${item.netWeightKG || ''}</td>
+                        <td>${item.quality || ''}</td>
+                        <td>${item.colour || ''}</td>
+                        <td>${statusBadge}</td>
+                        <td>${item.passQty || ''}</td>
+                        <td>${item.rejectQty || ''}</td>
+                        <td>${item.issueQty || ''}</td>
+                        <td>${item.returnQty || ''}</td>
+                        <td>${location}</td>
+                        <td>${storedBadge}</td>
+                        <td>${item.comment || ''}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            // Display the HTML
+            $('#invoiceDetailsContent').html(html);
+            $('#invoiceDetails').show();
+
+            // Initialize DataTable
+            if (dataTable) {
+                dataTable.destroy();
+            }
+
+            dataTable = $('#invoiceItemsTable').DataTable({
+                responsive: true,
+                pageLength: 25,
+                order: [[1, 'asc']],
+                language: {
+                    search: "_INPUT_",
+                    searchPlaceholder: "Search items...",
+                    lengthMenu: "Show _MENU_ entries",
+                    info: "Showing _START_ to _END_ of _TOTAL_ entries",
+                    paginate: {
+                        previous: '<i class="fas fa-chevron-left"></i>',
+                        next: '<i class="fas fa-chevron-right"></i>'
+                    }
+                }
+            });
+
+            setFabDetailFilter('all');
+
+            fabQtyReconRows = buildQtyReconciliation(data.items, {
+                qty: it => parseFloat(it.qtyMTS) || 0,
+                // Fabric split rolls are NOT left out of Received: a fabric split
+                // moves qty off the parent's QtyMTS (or closes it), so parent + split
+                // rolls add up to what was received. (Accessories differ - the
+                // parent keeps its original Qty - so they still exclude children.)
+                isSplitChild: it => false,
+                stored: it => !!it.stored,
+                holdQty: it => it.isLocationHold ? (parseFloat(it.qtyMTS) || 0) : 0,
+                rejectQty: it => it.isLocationReject ? (parseFloat(it.qtyMTS) || 0) : 0
+            });
+            renderQtyReconciliationTable('fabQtyReconContent', fabQtyReconRows);
+            showFabricDetailTab('recon');
+        }
+
+        // Total/Stored/Not Stored KPI cards double as filter buttons for the
+        // Invoice Items table - click one to narrow the rows, click Total to
+        // reset. Uses a DataTables custom search plugin (registered once,
+        // below) keyed off each row's data-stored attribute.
+        let fabDetailFilter = 'all';
+
+        function setFabDetailFilter(filter) {
+            fabDetailFilter = filter;
+            $('.fab-kpi-filter').removeClass('border border-primary');
+            $(`.fab-kpi-filter[data-filter="${filter}"]`).addClass('border border-primary');
+            if (dataTable) dataTable.draw();
+        }
+
+        $.fn.dataTable.ext.search.push(function (settings, searchData, index) {
+            if (settings.nTable.id !== 'invoiceItemsTable') return true;
+            if (fabDetailFilter === 'all') return true;
+            const tr = settings.aoData[index].nTr;
+            if (fabDetailFilter === 'hold') return $(tr).data('hold') === true;
+            if (fabDetailFilter === 'reject') return $(tr).data('reject') === true;
+            const stored = $(tr).data('stored') === true;
+            return fabDetailFilter === 'stored' ? stored : !stored;
+        });
+
+        // Export to Excel using SheetJS
+        function exportToExcel() {
+            if (!currentInvoiceData || !currentInvoiceData.items) {
+                showAlert('No invoice data to export', 'warning', 'Missing Data');
+                return;
+            }
+
+            // Show loading state
+            const originalButtonHtml = $('#exportButton').html();
+            $('#exportButton').html('<span class="export-loading me-2"></span>Exporting...').prop('disabled', true);
+
+            try {
+                // Prepare data for export
+                const headers = [
+                    "Barcode", "Item Code", "Item Name", "PO Number", "Roll Number", "Lot No", "Qty (MTS)",
+                    "Cut Width", "GSM", "Net Weight (KG)", "Quality", "Colour", "Status",
+                    "Pass Qty", "Reject Qty", "Issue Qty", "Return Qty", "Location", "Stored", "Comment"
+                ];
+
+                // Filter out empty rows and prepare data
+                const exportData = currentInvoiceData.items
+                    .filter(item => item.itemCode && item.itemCode.trim() !== '') // Only include rows with item code
+                    .map(item => [
+                        item.sequenceNumber || '',
+                        item.itemCode || '',
+                        item.itemName || '',
+                        item.poNumber || '',
+                        item.rollNumber || '',
+                        item.lotNo || '',
+                        item.qtyMTS || '',
+                        item.cutWidth || '',
+                        item.gsm || '',
+                        item.netWeightKG || '',
+                        item.quality || '',
+                        item.colour || '',
+                        item.status || '',
+                        item.passQty || '',
+                        item.rejectQty || '',
+                        item.issueQty || '',
+                        item.returnQty || '',
+                        item.stored
+                            ? [item.factoryCode, item.wareHouseCode, item.rackName, item.shellName, item.binName].filter(Boolean).join(' / ')
+                            : '-',
+                        item.storedStatus || (item.stored ? 'Stored' : 'Not Stored'),
+                        item.comment || ''
+                    ]);
+
+                // Create workbook
+                const wb = XLSX.utils.book_new();
+
+                // Create worksheet with headers and data
+                const wsData = [headers, ...exportData];
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+                // Set column widths
+                const colWidths = [
+                    { wch: 16 }, // Barcode
+                    { wch: 15 }, // Item Code
+                    { wch: 25 }, // Item Name
+                    { wch: 15 }, // PO Number
+                    { wch: 15 }, // Roll Number
+                    { wch: 12 }, // Lot No
+                    { wch: 12 }, // Qty (MTS)
+                    { wch: 12 }, // Cut Width
+                    { wch: 8 },  // GSM
+                    { wch: 15 }, // Net Weight (KG)
+                    { wch: 15 }, // Quality
+                    { wch: 15 }, // Colour
+                    { wch: 12 }, // Status
+                    { wch: 12 }, // Pass Qty
+                    { wch: 12 }, // Reject Qty
+                    { wch: 12 }, // Issue Qty
+                    { wch: 12 }, // Return Qty
+                    { wch: 22 }, // Location
+                    { wch: 12 }, // Stored
+                    { wch: 25 }  // Comment
+                ];
+                ws['!cols'] = colWidths;
+
+                // Style the header row
+                const headerRange = XLSX.utils.decode_range(ws['!ref']);
+                for (let C = headerRange.s.c; C <= headerRange.e.c; ++C) {
+                    const headerCell = XLSX.utils.encode_cell({ r: 0, c: C });
+                    if (!ws[headerCell]) continue;
+                    ws[headerCell].s = {
+                        font: { bold: true },
+                        fill: { fgColor: { rgb: "4e73df" } },
+                        alignment: { horizontal: "center" }
+                    };
+                }
+
+                // Add worksheet to workbook
+                XLSX.utils.book_append_sheet(wb, ws, "Goods Arrival Report");
+
+                // Add summary sheet with invoice information
+                if (currentInvoiceData.invoice) {
+                    const summaryData = [
+                        ["Goods Arrival Report", ""],
+                        ["Invoice Number", currentInvoiceData.invoice.invoiceNumber || ''],
+                        ["Invoice Date", currentInvoiceData.invoice.invoiceDate || ''],
+                        ["Supplier", currentInvoiceData.invoice.supplierName || ''],
+                        ["Factory", currentInvoiceData.invoice.factoryName || ''],
+                        ["", ""],
+                        ["Summary", ""],
+                        ["Total Items", currentInvoiceData.totalItems || 0],
+                        ["Passed Items", currentInvoiceData.passCount || 0],
+                        ["Rejected Items", currentInvoiceData.rejectCount || 0],
+                        ["Pending Items", currentInvoiceData.pendingCount || 0],
+                        ["Total Quantity (MTS)", currentInvoiceData.totalQuantity || 0]
+                    ];
+
+                    const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+                    summaryWs['!cols'] = [{ wch: 20 }, { wch: 30 }];
+
+                    // Style summary headers
+                    const summaryCells = ['A1', 'A7'];
+                    summaryCells.forEach(cell => {
+                        if (summaryWs[cell]) {
+                            summaryWs[cell].s = {
+                                font: { bold: true },
+                                fill: { fgColor: { rgb: "1cc88a" } }
+                            };
+                        }
+                    });
+
+                    XLSX.utils.book_append_sheet(wb, summaryWs, "Summary");
+                }
+
+                // Generate filename with timestamp
+                const timestamp = new Date().toISOString().slice(0, 19).replace(/[:-]/g, '');
+                const filename = `GoodsArrivalReport_${currentInvoiceNumber}_${timestamp}.xlsx`;
+
+                // Save the file
+                XLSX.writeFile(wb, filename);
+
+                // Show success message
+                showAlert('Excel file exported successfully', 'success', 'Export Complete');
+            } catch (error) {
+                console.error('Export error:', error);
+                showAlert('Failed to export Excel file. Please try again.', 'danger', 'Export Failed');
+            } finally {
+                // Reset button state
+                setTimeout(() => {
+                    $('#exportButton').html(originalButtonHtml).prop('disabled', false);
+                }, 1000);
+            }
+        }
+
+        // Accessories: Invoice Reconciliation tab export - same Goods Arrival
+        // Report idea as the Fabric export above, using accDetailTable's columns.
+        function exportAccessoriesReconExcel() {
+            if (!accDetailItems || !accDetailItems.length) {
+                showAlert('No invoice data to export', 'warning', 'Missing Data');
+                return;
+            }
+
+            const $btn = $('#accExportButton');
+            const originalHtml = $btn.html();
+            $btn.html('<span class="export-loading me-2"></span>Exporting...').prop('disabled', true);
+
+            try {
+                const headers = [
+                    "Ref No", "Item Code", "Item Name", "PO Number", "Batch No", "Colour", "Size", "UOM",
+                    "Qty", "Update Qty", "Issue Qty", "Hold Qty", "Reject Qty", "Balance Qty",
+                    "Factory", "Warehouse", "Rack", "Shell", "Bin", "Status"
+                ];
+
+                const exportData = accDetailItems.map(it => [
+                    it.sequenceNumber || '',
+                    it.itemCode || '',
+                    it.itemName || '',
+                    it.poNumber || '',
+                    it.batchNo || '',
+                    it.colorName || '',
+                    it.sizeName || '',
+                    it.uom || '',
+                    it.qty || 0,
+                    it.updateQty || 0,
+                    it.issuQty || 0,
+                    it.holdQty || 0,
+                    it.rejectQty || 0,
+                    it.balanceQty || 0,
+                    it.factoryCode || '',
+                    it.wareHouseCode || '',
+                    it.rackName || '',
+                    it.shellName || '',
+                    it.binName || '',
+                    it.stored ? 'Stored' : 'Not Stored'
+                ]);
+
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.aoa_to_sheet([headers, ...exportData]);
+                ws['!cols'] = [
+                    { wch: 16 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 },
+                    { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 12 },
+                    { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 12 }
+                ];
+                const range = XLSX.utils.decode_range(ws['!ref']);
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const cell = XLSX.utils.encode_cell({ r: 0, c: C });
+                    if (ws[cell]) ws[cell].s = { font: { bold: true }, fill: { fgColor: { rgb: "4e73df" } }, alignment: { horizontal: "center" } };
+                }
+                XLSX.utils.book_append_sheet(wb, ws, "Goods Arrival Report");
+
+                const invoice = currentAccInvoiceData?.invoice;
+                const summaryData = [
+                    ["Goods Arrival Report", ""],
+                    ["Invoice Number", invoice?.invoiceNumber || ''],
+                    ["Invoice Date", invoice?.invoiceDate || ''],
+                    ["Supplier", invoice?.supplierName || ''],
+                    ["Factory", invoice?.factoryName || ''],
+                    ["", ""],
+                    ["Summary", ""],
+                    ["Total Items", currentAccInvoiceData?.totalItems || 0],
+                    ["Stored", currentAccInvoiceData?.storedCount || 0],
+                    ["Not Stored", currentAccInvoiceData?.notStoredCount || 0],
+                    ["Hold Qty", currentAccInvoiceData?.holdQtyTotal || 0],
+                    ["Reject Qty", currentAccInvoiceData?.rejectQtyTotal || 0],
+                    ["Balance Qty", currentAccInvoiceData?.balanceQtyTotal || 0]
+                ];
+                const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+                summaryWs['!cols'] = [{ wch: 20 }, { wch: 30 }];
+                ['A1', 'A7'].forEach(cell => {
+                    if (summaryWs[cell]) summaryWs[cell].s = { font: { bold: true }, fill: { fgColor: { rgb: "1cc88a" } } };
+                });
+                XLSX.utils.book_append_sheet(wb, summaryWs, "Summary");
+
+                const timestamp = new Date().toISOString().slice(0, 19).replace(/[:-]/g, '');
+                XLSX.writeFile(wb, `GoodsArrivalReport_${invoice?.invoiceNumber || 'Invoice'}_${timestamp}.xlsx`);
+                showAlert('Excel file exported successfully', 'success', 'Export Complete');
+            } catch (error) {
+                console.error('Export error:', error);
+                showAlert('Failed to export Excel file. Please try again.', 'danger', 'Export Failed');
+            } finally {
+                setTimeout(() => $btn.html(originalHtml).prop('disabled', false), 1000);
+            }
+        }
+
+        // Qty Reconciliation tab export - shared by Fabric and Accessories since
+        // buildQtyReconciliation() already returns the same row shape for both.
+        function exportQtyReconciliationExcel(rows, invoice, buttonSelector) {
+            if (!rows || !rows.length) {
+                showAlert('No data to export', 'warning', 'Missing Data');
+                return;
+            }
+
+            const $btn = $(buttonSelector);
+            const originalHtml = $btn.html();
+            $btn.html('<span class="export-loading me-2"></span>Exporting...').prop('disabled', true);
+
+            try {
+                const headers = ["Item Code", "Item Name", "Barcode Count", "Received Qty", "Stored Qty", "Not Stored Qty", "Hold Qty", "Reject Qty", "Variance"];
+                const exportData = rows.map(r => [
+                    r.itemCode, r.itemName, r.barcodeCount, r.receivedQty, r.storedQty, r.notStoredQty, r.holdQty, r.rejectQty, r.variance
+                ]);
+
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.aoa_to_sheet([headers, ...exportData]);
+                ws['!cols'] = [{ wch: 15 }, { wch: 25 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }];
+                const range = XLSX.utils.decode_range(ws['!ref']);
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const cell = XLSX.utils.encode_cell({ r: 0, c: C });
+                    if (ws[cell]) ws[cell].s = { font: { bold: true }, fill: { fgColor: { rgb: "4e73df" } }, alignment: { horizontal: "center" } };
+                }
+                XLSX.utils.book_append_sheet(wb, ws, "Goods Arrival Report");
+
+                const summaryData = [
+                    ["Goods Arrival Report - Qty Reconciliation", ""],
+                    ["Invoice Number", invoice?.invoiceNumber || ''],
+                    ["Invoice Date", invoice?.invoiceDate || ''],
+                    ["Supplier", invoice?.supplierName || ''],
+                    ["Factory", invoice?.factoryName || '']
+                ];
+                const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+                summaryWs['!cols'] = [{ wch: 22 }, { wch: 30 }];
+                if (summaryWs['A1']) summaryWs['A1'].s = { font: { bold: true }, fill: { fgColor: { rgb: "1cc88a" } } };
+                XLSX.utils.book_append_sheet(wb, summaryWs, "Summary");
+
+                const timestamp = new Date().toISOString().slice(0, 19).replace(/[:-]/g, '');
+                XLSX.writeFile(wb, `GoodsArrivalReport_QtyReconciliation_${invoice?.invoiceNumber || 'Invoice'}_${timestamp}.xlsx`);
+                showAlert('Excel file exported successfully', 'success', 'Export Complete');
+            } catch (error) {
+                console.error('Export error:', error);
+                showAlert('Failed to export Excel file. Please try again.', 'danger', 'Export Failed');
+            } finally {
+                setTimeout(() => $btn.html(originalHtml).prop('disabled', false), 1000);
+            }
+        }
+
+        // Enhanced alert notification system
+        function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+
+            switch(type) {
+                case 'success':
+                    iconClass = 'fas fa-check-circle';
+                    title = title || 'Success!';
+                    break;
+                case 'danger':
+                    iconClass = 'fas fa-times-circle';
+                    title = title || 'Error!';
+                    break;
+                case 'warning':
+                    iconClass = 'fas fa-exclamation-triangle';
+                    title = title || 'Warning!';
+                    break;
+                default:
+                    iconClass = 'fas fa-info-circle';
+                    title = title || 'Info';
+            }
+
+            // Create overlay if it doesn't exist
+            if ($('.alert-overlay').length === 0) {
+                $('body').append('<div class="alert-overlay"></div>');
+            }
+
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon">
+                        <i class="${iconClass}"></i>
+                    </div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>
+            `;
+
+            // Append to body
+            $('body').append(alertHtml);
+
+            // Show overlay
+            $('.alert-overlay').addClass('show');
+
+            // Show animation
+            setTimeout(() => {
+                $(`#${alertId}`).addClass('show');
+            }, 10);
+
+            // Auto-hide after appropriate time (only for success messages)
+            if (type === 'success') {
+                setTimeout(() => {
+                    removeAlert(alertId);
+                }, 3000);
+            }
+        }
+
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+
+                setTimeout(() => {
+                    alertElement.remove();
+                    // Remove overlay if no more alerts
+                    if ($('.alert-notification').length === 0) {
+                        $('.alert-overlay').remove();
+                    }
+                }, 300);
+            }
+        }
+    </script>
+}

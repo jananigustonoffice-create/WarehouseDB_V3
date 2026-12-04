@@ -1,0 +1,765 @@
+﻿@{
+    ViewData["Title"] = "Location Update";
+}
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-map-marker-alt me-2"></i>Location Update</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <div id="alertContainer"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <div>
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-exchange-alt me-2"></i>Move Stored Items To A New Location
+                </h6>
+            </div>
+            <button class="btn btn-sm btn-outline-primary" onclick="loadHistory()">
+                <i class="fas fa-sync-alt me-1"></i>Refresh History
+            </button>
+        </div>
+        <div class="card-body p-0">
+            <ul class="nav nav-tabs" id="locUpdateTabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" id="update-tab" data-bs-toggle="tab" data-bs-target="#update" type="button">
+                        <i class="fas fa-map-marker-alt me-2"></i>Update Location
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="history-tab" data-bs-toggle="tab" data-bs-target="#history" type="button">
+                        <i class="fas fa-history me-2"></i>History
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="locUpdateTabContent">
+
+                <!-- UPDATE LOCATION TAB -->
+                <div class="tab-pane fade show active p-4" id="update" role="tabpanel">
+                    <div class="card border-info mb-4 location-mode-card">
+                        <div class="card-body py-2">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="updLocMode" id="updModeScan" value="scan" checked>
+                                <label class="form-check-label" for="updModeScan"><i class="fas fa-barcode me-1"></i>Scan / Type</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="updLocMode" id="updModeManual" value="manual">
+                                <label class="form-check-label" for="updModeManual"><i class="fas fa-list-alt me-1"></i>Manual Select</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="fw-bold">Roll Count</label>
+                            <input type="number" class="form-control" id="updRollCount" readonly>
+                        </div>
+                    </div>
+
+                    <div id="updContainer">
+                        <div class="card mb-3 upd-group" data-idx="0">
+                            <div class="card-header bg-light d-flex justify-content-between">
+                                <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-primary"></i>New Location Group 1</h6>
+                                <button type="button" class="btn btn-outline-danger btn-sm btn-remove-upd-group d-none">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="upd-scan-mode">
+                                    <div class="mb-3">
+                                        <label class="fw-bold">New Location</label>
+                                        <input type="text" class="form-control form-control-lg location-input" id="updLocation_0" placeholder="Scan new location barcode...">
+                                    </div>
+                                </div>
+                                <div class="upd-manual-mode d-none">
+                                    <div class="row mb-3">
+                                        <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="updFactory_0" data-idx="0" data-type="factory"><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="updWarehouse_0" data-idx="0" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="updRack_0" data-idx="0" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="updShell_0" data-idx="0" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="updBin_0" data-idx="0" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                                    </div>
+                                    <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="updLocationGen_0" readonly></div>
+                                </div>
+
+                                <div class="refno-container" id="updRef_0">
+                                    <div class="row mb-2 refno-row">
+                                        <div class="col-md-10"><input type="text" class="form-control refno-input" id="updRefNo_0_0" placeholder="Scan Ref No..."></div>
+                                        <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-group="0">
+                                    <i class="fas fa-plus"></i> Add Ref
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-outline-primary mb-3" id="btnAddUpdGroup">
+                        <i class="fas fa-plus me-2"></i>Add Location
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="saveLocationUpdate()">
+                        <i class="fas fa-save me-2"></i>Update Location
+                    </button>
+                </div>
+
+                <!-- HISTORY TAB -->
+                <div class="tab-pane fade p-4" id="history" role="tabpanel">
+                    <div id="historyContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .location-mode-card { border-left: 4px solid #36b9cc; }
+
+        .form-check-input:checked + .form-check-label {
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .manual-dd:disabled { background-color: #f8f9fc; }
+
+        .card { border-radius: 0.75rem; overflow: hidden; }
+
+        .nav-tabs .nav-link {
+            border: none;
+            padding: 0.75rem 1.25rem;
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--primary-color);
+            background-color: transparent;
+        }
+
+        .nav-tabs .nav-link:hover {
+            color: var(--primary-color);
+            border-color: transparent;
+            border-bottom: 3px solid rgba(78, 115, 223, 0.3);
+        }
+
+        .upd-group .card-header { border-radius: 0; }
+
+        /* Alert notification styles - matches Factory Management screen theme */
+        .alert-notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100;
+            min-width: 400px;
+            max-width: 80%;
+            border-radius: 0.75rem;
+            border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem;
+            opacity: 0;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            background-color: white;
+        }
+
+            .alert-notification.show {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+
+            .alert-notification .alert-icon {
+                font-size: 2rem;
+                margin-right: 1.25rem;
+                flex-shrink: 0;
+            }
+
+            .alert-notification .alert-content {
+                flex-grow: 1;
+            }
+
+            .alert-notification .alert-title {
+                font-weight: bold;
+                margin-bottom: 0.5rem;
+                font-size: 1.25rem;
+            }
+
+            .alert-notification .alert-message {
+                font-size: 1rem;
+                line-height: 1.5;
+            }
+
+            .alert-notification .btn-close {
+                margin-left: 1rem;
+                flex-shrink: 0;
+                align-self: flex-start;
+            }
+
+            /* Alert Type Colors */
+            .alert-notification.alert-success {
+                border-left-color: var(--secondary-color);
+                color: #155724;
+            }
+
+            .alert-notification.alert-danger {
+                border-left-color: var(--danger-color);
+                color: #721c24;
+            }
+
+            .alert-notification.alert-warning {
+                border-left-color: #f6c23e;
+                color: #856404;
+            }
+
+            .alert-notification.alert-info {
+                border-left-color: #36b9cc;
+                color: #0c5460;
+            }
+
+            /* Alert Icon Colors */
+            .alert-notification.alert-success .alert-icon { color: var(--secondary-color); }
+            .alert-notification.alert-danger .alert-icon { color: var(--danger-color); }
+            .alert-notification.alert-warning .alert-icon { color: #f6c23e; }
+            .alert-notification.alert-info .alert-icon { color: #36b9cc; }
+
+        .alert-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1099;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+            .alert-overlay.show {
+                opacity: 1;
+                pointer-events: auto;
+            }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let cachedFactories = null;
+        let scanTimer = null;
+        const SCAN_DELAY = 200;
+
+        $(document).ready(function () {
+            initModeToggle();
+            initCascadingDropdowns();
+            initDynamicButtons();
+            initBarcodeScanning();
+            $('#history-tab').on('shown.bs.tab', loadHistory);
+        });
+
+        function initModeToggle() {
+            $('input[name="updLocMode"]').change(function () {
+                const isScan = $(this).val() === 'scan';
+                $('#update .upd-scan-mode').toggleClass('d-none', !isScan);
+                $('#update .upd-manual-mode').toggleClass('d-none', isScan);
+                if (!isScan) {
+                    loadFactories();
+                    $('#update .upd-manual-mode .manual-dd').first().focus();
+                } else {
+                    $('#update .upd-scan-mode input').first().focus();
+                }
+            });
+        }
+
+        function initCascadingDropdowns() {
+            $(document).on('change', '.manual-dd', function () {
+                handleDropdownChange($(this).data('idx'), $(this).data('type'));
+            });
+        }
+
+        function handleDropdownChange(idx, type) {
+            const vals = {
+                factory: $(`#updFactory_${idx}`).val(),
+                warehouse: $(`#updWarehouse_${idx}`).val(),
+                rack: $(`#updRack_${idx}`).val(),
+                shell: $(`#updShell_${idx}`).val()
+            };
+            const types = ['warehouse', 'rack', 'shell', 'bin'];
+            types.slice(types.indexOf(type) + 1).forEach(t => {
+                $(`#upd${t.charAt(0).toUpperCase() + t.slice(1)}_${idx}`).html('<option value="">-- Select --</option>').prop('disabled', true);
+            });
+
+            fetchLocationSequence(idx);
+
+            if (type === 'factory' && vals.factory) fetchDropdown(idx, 'warehouse', { factoryCode: vals.factory });
+            else if (type === 'warehouse' && vals.warehouse) fetchDropdown(idx, 'rack', { factoryCode: vals.factory, warehouseCode: vals.warehouse });
+            else if (type === 'rack' && vals.rack) fetchDropdown(idx, 'shell', { factoryCode: vals.factory, warehouseCode: vals.warehouse, rackName: vals.rack });
+            else if (type === 'shell' && vals.shell) fetchDropdown(idx, 'bin', { factoryCode: vals.factory, warehouseCode: vals.warehouse, rackName: vals.rack, shellName: vals.shell });
+        }
+
+        function fetchDropdown(idx, type, params) {
+            const capType = type.charAt(0).toUpperCase() + type.slice(1);
+            const $target = $(`#upd${capType}_${idx}`);
+            const urls = {
+                warehouse: '/LocationUpdate/GetWarehousesForDropdown',
+                rack: '/LocationUpdate/GetRacksByWarehouse',
+                shell: '/LocationUpdate/GetShellsByRack',
+                bin: '/LocationUpdate/GetBinsByShell'
+            };
+            $target.html('<option value="">Loading...</option>').prop('disabled', false);
+            $.get(urls[type], params, function (res) {
+                if (res.success && res.data.length > 0) {
+                    $target.html('<option value="">-- Select --</option>');
+                    res.data.forEach(item => {
+                        const val = item.wareHouseCode || item.rackName || item.shellName || item.binName || item;
+                        const txt = item.wareHouseName ? `${item.wareHouseCode} - ${item.wareHouseName}` : val;
+                        $target.append(`<option value="${val}">${txt}</option>`);
+                    });
+                    $target.prop('disabled', false).focus();
+                } else {
+                    $target.html('<option value="">None Available</option>').prop('disabled', true);
+                }
+            }).fail(function () {
+                $target.html('<option value="">Error</option>').prop('disabled', true);
+            });
+        }
+
+        // Manual mode writes the looked-up location into #updLocationGen_${idx}
+        function fetchLocationSequence(idx) {
+            const $locInput = $(`#updLocationGen_${idx}`);
+            const factoryCode = $(`#updFactory_${idx}`).val();
+            const warehouseCode = $(`#updWarehouse_${idx}`).val();
+            const rackName = $(`#updRack_${idx}`).val() || "";
+            const shellName = $(`#updShell_${idx}`).val() || "";
+            const binName = $(`#updBin_${idx}`).val() || "";
+
+            if (!factoryCode || !warehouseCode) {
+                $locInput.val('').removeClass('is-valid is-invalid');
+                return;
+            }
+
+            $locInput.val('Looking up...').removeClass('is-valid is-invalid');
+
+            $.get('/LocationUpdate/GetLocationSequence', { factoryCode, warehouseCode, rackName, shellName, binName }, function (res) {
+                if (res.success) {
+                    $locInput.val(res.sequenceNumber).addClass('is-valid');
+                } else {
+                    $locInput.val('Not Found').addClass('is-invalid');
+                }
+            }).fail(function () {
+                $locInput.val('Error').addClass('is-invalid');
+            });
+        }
+
+        // Reads the location value from whichever mode (scan / manual) is currently active.
+        function getGroupLocation(idx) {
+            const isScan = $('input[name="updLocMode"]:checked').val() === 'scan';
+            const $el = isScan ? $(`#updLocation_${idx}`) : $(`#updLocationGen_${idx}`);
+            return { $el: $el, value: ($el.val() || '').trim() };
+        }
+
+        function loadFactories() {
+            if (cachedFactories) return populateFactories();
+            $.get('/LocationUpdate/GetFactories', function (res) {
+                cachedFactories = res.data;
+                populateFactories();
+            });
+        }
+
+
+        function populateFactories() {
+            $('#update .upd-manual-mode .manual-dd[data-type="factory"]').each(function () {
+                const $f = $(this);
+                $f.find('option:not(:first)').remove();
+                cachedFactories.forEach(f => $f.append(`<option value="${f.factoryCode}">${f.factoryCode} - ${f.factoryName}</option>`));
+            });
+        }
+
+        function initDynamicButtons() {
+            $('#btnAddUpdGroup').click(() => addGroup());
+            $(document).on('click', '.btn-remove-upd-group', function () {
+                $(this).closest('.upd-group').remove();
+                updateRollCount();
+            });
+            $(document).on('click', '.btn-add-ref', function () {
+                addRefRow($(this).data('group'));
+            });
+            $(document).on('cl')
+            $(document).on('click', '.btn-remove-ref', function () {
+                $(this).closest('.refno-row').remove();
+                updateRollCount();
+            });
+        }
+
+        let groupCounter = 1;
+        let refCounters = {};
+
+        function addGroup() {
+            const idx = groupCounter++;
+            refCounters[idx] = 1;
+            const isScan = $('input[name="updLocMode"]:checked').val() === 'scan';
+            let html = `<div class="card mb-3 upd-group" data-idx="${idx}">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-primary"></i>New Location Group ${idx + 1}</h6>
+                    <button type="button" class="btn btn-outline-danger btn-sm btn-remove-upd-group"><i class="fas fa-trash"></i></button>
+                </div>
+                <div class="card-body">
+                    <div class="upd-scan-mode ${isScan ? '' : 'd-none'}">
+                        <div class="mb-3">
+                            <label class="fw-bold">New Location</label>
+                            <input type="text" class="form-control form-control-lg location-input" id="updLocation_${idx}" placeholder="Scan new location barcode...">
+                        </div>
+                    </div>
+                    <div class="upd-manual-mode ${isScan ? 'd-none' : ''}">
+                        <div class="row mb-3">
+                            <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="updFactory_${idx}" data-idx="${idx}" data-type="factory"><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="updWarehouse_${idx}" data-idx="${idx}" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="updRack_${idx}" data-idx="${idx}" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="updShell_${idx}" data-idx="${idx}" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="updBin_${idx}" data-idx="${idx}" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                        </div>
+                        <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="updLocationGen_${idx}" readonly></div>
+                    </div>
+                    <div class="refno-container" id="updRef_${idx}">
+                        <div class="row mb-2 refno-row">
+                            <div class="col-md-10"><input type="text" class="form-control refno-input" id="updRefNo_${idx}_0" placeholder="Scan Ref No..."></div>
+                            <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-group="${idx}"><i class="fas fa-plus"></i> Add Ref</button>
+                </div>
+            </div>`;
+            $('#updContainer').append(html);
+            if (!isScan) populateFactories();
+            $(`#updLocation_${idx}`).focus();
+        }
+
+        function addRefRow(groupIdx) {
+            if (!refCounters[groupIdx]) refCounters[groupIdx] = 1;
+            const rIdx = refCounters[groupIdx]++;
+            let row = `<div class="row mb-2 refno-row">
+                <div class="col-md-10"><input type="text" class="form-control refno-input" id="updRefNo_${groupIdx}_${rIdx}" placeholder="Scan Ref No..."></div>
+                <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref"><i class="fas fa-times"></i></button></div>
+            </div>`;
+            $(`#updRef_${groupIdx}`).append(row);
+            $(`#updRefNo_${groupIdx}_${rIdx}`).focus();
+        }
+
+        function initBarcodeScanning() {
+            $(document).on('input', '.location-input:not([readonly])', function () {
+                clearTimeout(scanTimer);
+                const $inp = $(this);
+                scanTimer = setTimeout(function () {
+                    const scannedValue = $inp.val().trim();
+                    if (scannedValue.length > 0) {
+                        $inp.removeClass('is-invalid').addClass('is-valid');
+                        const groupIdx = $inp.closest('.card').data('idx');
+                        $(`#updRefNo_${groupIdx}_0`).focus();
+                    } else {
+                        $inp.removeClass('is-valid').addClass('is-invalid');
+                    }
+                }, SCAN_DELAY);
+            });
+
+            // REF NO - typing / scanner without Enter.
+            // Validate FIRST; only add the next row when the number exists in InvoiceItemDetails.
+            $(document).on('input', '.refno-input', function () {
+                clearTimeout(scanTimer);
+                const $inp = $(this);
+                scanTimer = setTimeout(function () {
+                    const val = $inp.val().trim();
+                    updateRollCount();
+                    if (val.length < 5) return;
+
+                    const $container = $inp.closest('.refno-container');
+                    const isLastRow = $inp.closest('.refno-row').index() === $container.find('.refno-row').length - 1;
+
+                    validateRefNo(val, $inp, function onValid() {
+                        if (isLastRow) addRefRow($inp.closest('.card').data('idx'));
+                    });
+                }, SCAN_DELAY);
+            });
+
+            $(document).on('keydown', '.location-input:not([readonly])', function (e) {
+                if (e.key === 'Enter') {
+                    clearTimeout(scanTimer);
+                    const $inp = $(this);
+                    if ($inp.val().trim().length > 0) {
+                        $inp.removeClass('is-invalid').addClass('is-valid');
+                        const groupIdx = $inp.closest('.card').data('idx');
+                        $(`#updRefNo_${groupIdx}_0`).focus();
+                    } else {
+                        $inp.addClass('is-invalid');
+                    }
+                }
+            });
+
+            // REF NO - Enter (barcode scanners usually send Enter at the end).
+            // Only move to the next row AFTER the number is confirmed in InvoiceItemDetails.
+            $(document).on('keydown', '.refno-input', function (e) {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                clearTimeout(scanTimer);
+
+                const $inp = $(this);
+                const val = $inp.val().trim();
+                updateRollCount();
+
+                if (val.length < 5) {
+                    showAlert('Please enter a valid reference number.', 'warning');
+                    return;
+                }
+
+                validateRefNo(val, $inp, function onValid() {
+                    const $nextRow = $inp.closest('.refno-row').next('.refno-row');
+                    if ($nextRow.length) $nextRow.find('.refno-input').focus();
+                    else addRefRow($inp.closest('.card').data('idx'));
+                });
+            });
+        }
+
+        // Validates against InvoiceItemDetails (via CheckItemStatus).
+        // onValid() runs ONLY when the number exists and can be processed,
+        // so the user cannot move to the next scan until a bad number is fixed/removed.
+        function validateRefNo(seq, $el, onValid) {
+            $el.next('.validation-icon').remove();
+
+            // Block the same roll being scanned twice within this form.
+            let duplicate = false;
+            $('#update .refno-input').each(function () {
+                if (this !== $el[0] && $(this).val().trim() === seq) duplicate = true;
+            });
+            if (duplicate) {
+                $el.removeClass('is-valid').addClass('is-invalid');
+                $el.after('<span class="validation-icon text-danger ms-2"><i class="fas fa-times-circle"></i></span>');
+                showAlert(`Reference / Roll number "${seq}" is already added in this list.`, 'warning');
+                return; // do NOT call onValid -> next row blocked
+            }
+
+            $.get('/LocationUpdate/CheckItemStatus', { sequenceNumber: seq }, function (res) {
+                if (res.success && res.canProcess) {
+                    // Found in InvoiceItemDetails -> OK to continue
+                    $el.removeClass('is-invalid').addClass('is-valid');
+                    $el.after('<span class="validation-icon text-success ms-2"><i class="fas fa-check-circle"></i></span>');
+                    if (typeof onValid === 'function') onValid();
+                } else if (res.success && !res.canProcess) {
+                    $el.removeClass('is-valid').addClass('is-invalid');
+                    $el.after('<span class="validation-icon text-danger ms-2"><i class="fas fa-times-circle"></i></span>');
+                    showAlert(res.message, 'danger'); // no onValid -> blocked
+                } else {
+                    // NOT found in InvoiceItemDetails
+                    $el.removeClass('is-valid').addClass('is-invalid');
+                    $el.after('<span class="validation-icon text-danger ms-2"><i class="fas fa-times-circle"></i></span>');
+                    showAlert(`Reference / Roll number "${seq}" was not found in the system.`, 'danger'); // blocked
+                }
+            }).fail(function () {
+                $el.removeClass('is-valid').addClass('is-invalid');
+                $el.after('<span class="validation-icon text-danger ms-2"><i class="fas fa-times-circle"></i></span>');
+                showAlert('Server error while validating the reference number.', 'danger'); // blocked
+            });
+        }
+
+        function updateRollCount() {
+            let count = 0;
+            $('#update .refno-input').each(function () {
+                if ($(this).val().trim() !== '') count++;
+            });
+            $('#updRollCount').val(count);
+        }
+
+        function saveLocationUpdate() {
+            const pairs = [];
+            let valid = true;
+
+            $('#update .upd-group').each(function () {
+                const idx = $(this).data('idx');
+                const locInfo = getGroupLocation(idx);
+                const loc = locInfo.value;
+
+                if (!loc || loc === 'Not Found' || loc === 'Error' || loc === 'Looking up...') {
+                    valid = false;
+                    locInfo.$el.addClass('is-invalid');
+                    return;
+                }
+
+                $(`#updRef_${idx} .refno-row`).each(function () {
+                    const $refInput = $(this).find('.refno-input');
+                    const refNo = $refInput.val().trim();
+                    if (refNo) {
+                        // Skip anything not validated as existing in InvoiceItemDetails.
+                        if ($refInput.hasClass('is-invalid') || !$refInput.hasClass('is-valid')) {
+                            valid = false;
+                            return;
+                        }
+                        pairs.push({ Location: loc, ReferenceNumber: refNo });
+                    }
+                });
+            });
+
+            if (!valid || pairs.length === 0) return showAlert('Please fix invalid items or add data.', 'danger');
+
+            const payload = { RollCount: pairs.length, LocationRefNoPairs: pairs };
+
+            $.ajax({
+                url: '/LocationUpdate/BulkUpdateLocation',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: res => {
+                    if (res.success) {
+                        showAlert(res.message, 'success');
+                        resetForm();
+                        loadHistory();
+                    } else showAlert(res.message, 'danger');
+                },
+                error: () => showAlert('Server error occurred.', 'danger')
+            });
+        }
+
+        function resetForm() {
+            $('#update .upd-group:not(:first)').remove();
+            const $first = $('#update .upd-group:first');
+            $first.find('.location-input').val('').removeClass('is-valid is-invalid');
+            $first.find('.refno-container .refno-row:not(:first)').remove();
+            $first.find('.refno-input').val('').removeClass('is-valid is-invalid');
+            $first.find('.validation-icon').remove();
+            $first.find('.manual-dd').val('').filter('[data-type!="factory"]').prop('disabled', true);
+            updateRollCount();
+            groupCounter = 1;
+            refCounters = { 0: 1 };
+        }
+
+        function loadHistory() {
+            $('#historyContent').html('<div class="text-center p-5"><div class="spinner-border"></div></div>');
+            $.get('/LocationUpdate/GetLocationHistory', function (res) {
+                if (!res.success) return;
+                if (res.data.length === 0) {
+                    $('#historyContent').html('<p class="text-muted text-center py-4">No location updates yet.</p>');
+                    return;
+                }
+                let html = `<div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Ref No</th>
+                                <th>New Location</th>
+                                <th>Notes</th>
+                                <th>Updated By</th>
+                                <th>Updated At</th>
+                            </tr>
+                        </thead>
+                        <tbody>`;
+                res.data.forEach(h => {
+                    html += `<tr>
+                        <td>${h.referenceNumber || '-'}</td>
+                        <td><span class="badge bg-success">${h.newLocation || '-'}</span></td>
+                        <td>${h.comment || '-'}</td>
+                        <td>${h.createdBy || '-'}</td>
+                        <td>${h.scannedAt ? new Date(h.scannedAt).toLocaleString() : '-'}</td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+                $('#historyContent').html(html);
+            });
+        }
+
+        // Enhanced alert notification system - centered on screen
+        // (Matches Factory Management screen theme exactly)
+        function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+
+            switch (type) {
+                case 'success':
+                    iconClass = 'fas fa-check-circle';
+                    title = title || 'Success!';
+                    break;
+                case 'danger':
+                    iconClass = 'fas fa-times-circle';
+                    title = title || 'Error!';
+                    break;
+                case 'warning':
+                    iconClass = 'fas fa-exclamation-triangle';
+                    title = title || 'Warning!';
+                    break;
+                default:
+                    iconClass = 'fas fa-info-circle';
+                    title = title || 'Info';
+            }
+
+            // Create overlay if it doesn't exist
+            if ($('.alert-overlay').length === 0) {
+                $('body').append('<div class="alert-overlay"></div>');
+            }
+
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon">
+                        <i class="${iconClass}"></i>
+                    </div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>
+            `;
+
+            // Append to body
+            $('body').append(alertHtml);
+
+            // Show overlay
+            $('.alert-overlay').addClass('show');
+
+            // Show animation
+            setTimeout(() => {
+                $(`#${alertId}`).addClass('show');
+            }, 10);
+
+            // Auto-hide after an appropriate time for every alert type
+            // (success clears fastest, errors/warnings stay a little longer to read)
+            const autoCloseDelay = (type === 'success') ? 4000 : 6000;
+            setTimeout(() => {
+                removeAlert(alertId);
+            }, autoCloseDelay);
+        }
+
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+
+                setTimeout(() => {
+                    alertElement.remove();
+                    // Remove overlay if no more alerts
+                    if ($('.alert-notification').length === 0) {
+                        $('.alert-overlay').remove();
+                    }
+                }, 300);
+            }
+        }
+    </script>
+}

@@ -1,0 +1,391 @@
+﻿@* 
+    File: /Views/Register/Index.cshtml
+    This is the user registration form.
+    CORRECTED: The Role dropdown now correctly uses RoleCode for the value and RoleName for the text.
+*@
+@model StoresManagementSystem.Models.RegisterViewModel
+@{
+    ViewData["Title"] = "User Registration";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">User Registration</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-user-plus me-2"></i>Create New User Account
+            </h6>
+        </div>
+        <div class="card-body p-4">
+            <form asp-action="Index" method="post" id="registrationForm">
+                @Html.AntiForgeryToken()
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="UserId" class="form-label fw-bold">User ID <span class="text-danger">*</span></label>
+                        <input asp-for="UserId" class="form-control form-control-lg" placeholder="Enter User ID" />
+                        <span asp-validation-for="UserId" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="FactoryCode" class="form-label fw-bold">Factory <span class="text-danger">*</span></label>
+                        <select asp-for="FactoryCode" class="form-select form-select-lg" asp-items="@(new SelectList(ViewBag.Factories, "FactoryCode", "FactoryName"))">
+                            <option value="">-- Select Factory --</option>
+                        </select>
+                        <span asp-validation-for="FactoryCode" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="DepartmentCode" class="form-label fw-bold">Department <span class="text-danger">*</span></label>
+                        <select asp-for="DepartmentCode" class="form-select form-select-lg" asp-items="@(new SelectList(ViewBag.Departments, "DepartmentCode", "DepartmentName"))">
+                            <option value="">-- Select Department --</option>
+                        </select>
+                        <span asp-validation-for="DepartmentCode" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Role" class="form-label fw-bold">Role <span class="text-danger">*</span></label>
+                        <!-- CORRECTED: Now uses RoleCode for value and RoleName for text -->
+                        <select asp-for="Role" class="form-select form-select-lg" asp-items="@(new SelectList(ViewBag.Roles, "RoleCode", "RoleName"))">
+                            <option value="">-- Select Role --</option>
+                        </select>
+                        <span asp-validation-for="Role" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Password" class="form-label fw-bold">Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input asp-for="Password" type="password" class="form-control form-control-lg" id="passwordField" placeholder="Enter Password" />
+                            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                <i class="fas fa-eye" id="passwordIcon"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="ConfirmPassword" class="form-label fw-bold">Confirm Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input asp-for="ConfirmPassword" type="password" class="form-control form-control-lg" id="confirmPasswordField" placeholder="Confirm Password" />
+                            <button class="btn btn-outline-secondary" type="button" id="toggleConfirmPassword">
+                                <i class="fas fa-eye" id="confirmPasswordIcon"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" asp-for="IsActive" checked>
+                        <label class="form-check-label fw-bold" asp-for="IsActive">Active Status</label>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between mt-4">
+                    <a href="/Home/Index" class="btn btn-outline-secondary px-4">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Home
+                    </a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fas fa-save me-2"></i>Register User
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .form-control-lg, .form-select-lg {
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+
+        /* Success Alert */
+        .alert-success {
+            background-color: #d1e7dd;
+            border-color: #badbcc;
+            color: #0f5132;
+        }
+
+        /* Centered Alert Notification Styles */
+        .alert-notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100;
+            min-width: 400px;
+            max-width: 80%;
+            border-radius: 0.75rem;
+            border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem;
+            opacity: 0;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+        }
+
+            .alert-notification.show {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+
+            .alert-notification .alert-icon {
+                font-size: 2rem;
+                margin-right: 1.25rem;
+                flex-shrink: 0;
+            }
+
+            .alert-notification .alert-content {
+                flex-grow: 1;
+            }
+
+            .alert-notification .alert-title {
+                font-weight: bold;
+                margin-bottom: 0.5rem;
+                font-size: 1.25rem;
+            }
+
+            .alert-notification .alert-message {
+                font-size: 1rem;
+                line-height: 1.5;
+            }
+
+            .alert-notification .btn-close {
+                margin-left: 1rem;
+                flex-shrink: 0;
+                align-self: flex-start;
+            }
+
+            /* Alert Type Colors */
+            .alert-notification.alert-success {
+                border-left-color: var(--secondary-color);
+                background-color: white;
+                color: #155724;
+            }
+
+            .alert-notification.alert-danger {
+                border-left-color: var(--danger-color);
+                background-color: white;
+                color: #721c24;
+            }
+
+            .alert-notification.alert-warning {
+                border-left-color: #f6c23e;
+                background-color: white;
+                color: #856404;
+            }
+
+            .alert-notification.alert-info {
+                border-left-color: #36b9cc;
+                background-color: white;
+                color: #0c5460;
+            }
+
+            /* Alert Icon Colors */
+            .alert-notification.alert-success .alert-icon {
+                color: var(--secondary-color);
+            }
+
+            .alert-notification.alert-danger .alert-icon {
+                color: var(--danger-color);
+            }
+
+            .alert-notification.alert-warning .alert-icon {
+                color: #f6c23e;
+            }
+
+            .alert-notification.alert-info .alert-icon {
+                color: #36b9cc;
+            }
+
+        /* Overlay for alerts */
+        .alert-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1099;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+            .alert-overlay.show {
+                opacity: 1;
+                pointer-events: auto;
+            }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/jquery/jquery.min.js"></script>
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // Enhanced alert notification system - centered on screen
+        function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+
+            switch(type) {
+                case 'success':
+                    iconClass = 'fas fa-check-circle';
+                    title = title || 'Success!';
+                    break;
+                case 'danger':
+                    iconClass = 'fas fa-times-circle';
+                    title = title || 'Error!';
+                    break;
+                case 'warning':
+                    iconClass = 'fas fa-exclamation-triangle';
+                    title = title || 'Warning!';
+                    break;
+                default:
+                    iconClass = 'fas fa-info-circle';
+                    title = title || 'Info';
+            }
+
+            // Create overlay if it doesn't exist
+            if ($('.alert-overlay').length === 0) {
+                $('body').append('<div class="alert-overlay"></div>');
+            }
+
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon">
+                        <i class="${iconClass}"></i>
+                    </div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>
+            `;
+
+            // Append to body
+            $('body').append(alertHtml);
+
+            // Show overlay
+            $('.alert-overlay').addClass('show');
+
+            // Show animation
+            setTimeout(() => {
+                $(`#${alertId}`).addClass('show');
+            }, 10);
+
+            // Auto-hide after appropriate time (only for success messages)
+            if (type === 'success') {
+                setTimeout(() => {
+                    removeAlert(alertId);
+                }, 5000);
+            }
+        }
+
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+
+                setTimeout(() => {
+                    alertElement.remove();
+                    // Remove overlay if no more alerts
+                    if ($('.alert-notification').length === 0) {
+                        $('.alert-overlay').remove();
+                    }
+                }, 300);
+            }
+        }
+
+        // Password visibility toggle
+        $(document).ready(function() {
+            // Toggle password visibility
+            $('#togglePassword').on('click', function() {
+                const passwordField = $('#passwordField');
+                const passwordIcon = $('#passwordIcon');
+
+                if (passwordField.attr('type') === 'password') {
+                    passwordField.attr('type', 'text');
+                    passwordIcon.removeClass('fa-eye').addClass('fa-eye-slash');
+                } else {
+                    passwordField.attr('type', 'password');
+                    passwordIcon.removeClass('fa-eye-slash').addClass('fa-eye');
+                }
+            });
+
+            // Toggle confirm password visibility
+            $('#toggleConfirmPassword').on('click', function() {
+                const confirmPasswordField = $('#confirmPasswordField');
+                const confirmPasswordIcon = $('#confirmPasswordIcon');
+
+                if (confirmPasswordField.attr('type') === 'password') {
+                    confirmPasswordField.attr('type', 'text');
+                    confirmPasswordIcon.removeClass('fa-eye').addClass('fa-eye-slash');
+                } else {
+                    confirmPasswordField.attr('type', 'password');
+                    confirmPasswordIcon.removeClass('fa-eye-slash').addClass('fa-eye');
+                }
+            });
+
+            // Form submission handling
+            $('#registrationForm').on('submit', function(e) {
+                if (!this.checkValidity()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+
+                $(this).addClass('was-validated');
+            });
+
+            // Check if there's a success message from TempData and show custom alert
+            @if (TempData["SuccessMessage"] != null)
+            {
+                        <text>
+                        showAlert('@TempData["SuccessMessage"]', 'success');
+                        </text>
+            }
+
+            // Check if there's an error message from TempData and show custom alert
+            @if (TempData["ErrorMessage"] != null)
+            {
+                        <text>
+                        showAlert('@TempData["ErrorMessage"]', 'danger');
+                        </text>
+            }
+        });
+    </script>
+}

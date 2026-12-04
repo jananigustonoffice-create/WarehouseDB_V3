@@ -1,0 +1,1780 @@
+﻿@model StoresManagementSystem.Models.Requisition
+@{
+    ViewData["Title"] = "Requisition Management";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Requisition Management</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container - Centered -->
+    <div id="alertContainer" class="position-fixed top-50 start-50 translate-middle" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <ul class="nav nav-tabs card-header-tabs" id="requisitionTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="po-tab" data-bs-toggle="tab" data-bs-target="#po" type="button" role="tab" aria-controls="po" aria-selected="true">
+                        <i class="fas fa-file-excel me-2"></i>Add PO
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="search-po-tab" data-bs-toggle="tab" data-bs-target="#search-po" type="button" role="tab" aria-controls="search-po" aria-selected="false">
+                        <i class="fas fa-search me-2"></i>Search PO
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="consumption-tab" data-bs-toggle="tab" data-bs-target="#consumption" type="button" role="tab" aria-controls="consumption" aria-selected="false">
+                        <i class="fas fa-chart-pie me-2"></i>Add Consumption
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-4">
+            <div class="tab-content" id="requisitionTabContent">
+                <!-- Add PO Tab -->
+                <div class="tab-pane fade show active" id="po" role="tabpanel" aria-labelledby="po-tab">
+                    <div class="row">
+                        <div class="col-lg-8 mx-auto">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-upload me-2"></i>Upload Purchase Order Excel File
+                                    </h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <form asp-action="UploadPO" method="post" enctype="multipart/form-data" id="poUploadForm">
+                                        @Html.AntiForgeryToken()
+                                        <div class="mb-4">
+                                            <label for="ExcelFile" class="form-label fw-bold">
+                                                Select Excel File <span class="text-danger">*</span>
+                                            </label>
+                                            <input type="file" class="form-control" id="ExcelFile" name="ExcelFile"
+                                                   accept=".xlsx,.xls" required>
+                                            <div class="form-text">
+                                                Please upload an Excel file containing PO data with the following columns:
+                                                Buyer, Buyer PO, Style, Color, Delivery Date, Size, Order Qty
+                                            </div>
+                                        </div>
+
+                                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                            <button type="button" class="btn btn-outline-secondary me-md-2" onclick="resetForm()">
+                                                <i class="fas fa-redo me-1"></i> Reset
+                                            </button>
+                                            <button type="submit" class="btn btn-primary" id="uploadButton">
+                                                <span id="uploadButtonText">
+                                                    <i class="fas fa-upload me-1"></i> Upload PO
+                                                </span>
+                                                <span id="uploadButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <!-- Sample Excel Download Card -->
+                            <div class="card border-0 shadow-sm mt-4">
+                                <div class="card-body p-4 text-center">
+                                    <h6 class="fw-bold mb-3">Need a sample Excel file?</h6>
+                                    <p class="text-muted mb-4">Download a sample Excel file with the required format for PO data.</p>
+                                    <button type="button" class="btn btn-outline-primary" onclick="downloadSampleExcel()">
+                                        <i class="fas fa-download me-1"></i> Download Sample Excel
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search PO Tab -->
+                <div class="tab-pane fade" id="search-po" role="tabpanel" aria-labelledby="search-po-tab">
+                    <div class="row">
+                        <div class="col-lg-8 mx-auto">
+                            <!-- Search Form Card -->
+                            <div class="card border-0 shadow-sm mb-4">
+                                <div class="card-header bg-info text-white">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-search me-2"></i>Search Purchase Order
+                                    </h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <form id="poSearchForm">
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="mb-3">
+                                                    <label for="poNumber" class="form-label fw-bold">PO Number</label>
+                                                    <input type="text" class="form-control" id="poNumber" name="poNumber" placeholder="Enter PO Number" required>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4 d-flex align-items-end">
+                                                <div class="mb-3 w-100">
+                                                    <button type="submit" class="btn btn-primary w-100" id="searchButton">
+                                                        <span id="searchButtonText">
+                                                            <i class="fas fa-search me-1"></i> Search
+                                                        </span>
+                                                        <span id="searchButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <!-- Download All PO Data Card -->
+                            <div class="card border-0 shadow-sm mb-4">
+                                <div class="card-body p-4 text-center">
+                                    <h6 class="fw-bold mb-3">Download All PO Data</h6>
+                                    <p class="text-muted mb-4">Download all PO master and detail data in an Excel file.</p>
+                                    <a href="@Url.Action("DownloadAllPOData")" class="btn btn-success">
+                                        <i class="fas fa-download me-1"></i> Download All PO Data
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- Search Results (Hidden by default) -->
+                            <div class="card border-0 shadow-sm" id="searchResults" style="display: none;">
+                                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-file-invoice me-2"></i>PO Details
+                                    </h5>
+                                    <div>
+                                        <a href="#" class="btn btn-success btn-sm me-2" id="downloadButton">
+                                            <i class="fas fa-download me-1"></i> Download Excel
+                                        </a>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="clearResultsButton">
+                                            <i class="fas fa-times me-1"></i> Clear
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="row mb-4">
+                                        <div class="col-md-6">
+                                            <table class="table table-sm table-borderless">
+                                                <tr>
+                                                    <th class="w-50">Buyer:</th>
+                                                    <td id="resultBuyer"></td>
+                                                </tr>
+                                                <tr>
+                                                    <th>Buyer PO:</th>
+                                                    <td id="resultBuyerPO"></td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <table class="table table-sm table-borderless">
+                                                <tr>
+                                                    <th class="w-50">Style:</th>
+                                                    <td id="resultStyle"></td>
+                                                </tr>
+                                                <tr>
+                                                    <th>Color:</th>
+                                                    <td id="resultColor"></td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        <div class="col-12">
+                                            <table class="table table-sm table-borderless">
+                                                <tr>
+                                                    <th class="w-25">Delivery Date:</th>
+                                                    <td id="resultDeliveryDate"></td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    <h6 class="fw-bold mb-3">PO Details</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-striped">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Size</th>
+                                                    <th>Order Qty</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="poDetailsTableBody">
+                                                <!-- Details will be populated here -->
+                                            </tbody>
+                                            <tfoot>
+                                                <tr class="table-active fw-bold">
+                                                    <td>Total</td>
+                                                    <td id="totalQty"></td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Consumption Tab -->
+                <div class="tab-pane fade" id="consumption" role="tabpanel" aria-labelledby="consumption-tab">
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-secondary text-white">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-chart-pie me-2"></i>Add Consumption
+                                    </h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <form id="consumptionForm" novalidate>
+                                        <div class="row mb-3">
+                                            <div class="col-md-3">
+                                                <label for="buyerPO" class="form-label fw-bold">Buyer PO <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="buyerPOSearch" list="buyerPOList"
+                                                       placeholder="Type Buyer PO to search" autocomplete="off" required>
+                                                <datalist id="buyerPOList"></datalist>
+                                                <!-- Hidden select keeps the existing selection logic; the box above drives it -->
+                                                <select class="d-none" id="buyerPO" name="BuyerPO" tabindex="-1">
+                                                    <option value="">Select Buyer PO</option>
+                                                </select>
+                                                <div class="invalid-feedback">
+                                                    Please select a Buyer PO from the suggestions
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label for="style" class="form-label fw-bold">Model <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="style" name="Style" readonly required>
+                                                <div class="invalid-feedback">
+                                                    Model is required
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label for="color" class="form-label fw-bold">Color <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="color" name="Color" required disabled>
+                                                    <option value="">Select Color</option>
+                                                </select>
+                                                <div class="invalid-feedback">
+                                                    Please select a Color
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label for="poQty" class="form-label fw-bold">PO Qty</label>
+                                                <input type="text" class="form-control" id="poQty" readonly placeholder="Auto-filled">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label for="version" class="form-label fw-bold">Tech Pack No <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="version" name="Version" required disabled>
+                                                    <option value="">Select Tech Pack No</option>
+                                                </select>
+                                                <div class="invalid-feedback">
+                                                    Please select a Tech Pack No
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row mb-3">
+                                            <div class="col-md-3">
+                                                <label for="date" class="form-label fw-bold">Date <span class="text-danger">*</span></label>
+                                                <input type="date" class="form-control" id="date" name="Date" required>
+                                                <div class="invalid-feedback">
+                                                    Date is required
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Consumption Items Table -->
+                                        <div class="row mb-3">
+                                            <div class="col-12">
+                                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                                    <h6 class="fw-bold mb-0">Consumption Items</h6>
+                                                    <small class="text-muted">Auto-loaded from the Tech Pack BOM for the selected Style and Tech Pack No.</small>
+                                                </div>
+
+                                                <div class="input-group input-group-sm mb-2">
+                                                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                                                    <input type="text" class="form-control" id="consumptionItemSearch" placeholder="Search item code, description or colour across all pages" autocomplete="off">
+                                                    <button type="button" class="btn btn-outline-secondary" id="consumptionItemSearchClear" title="Clear search"><i class="fas fa-times"></i></button>
+                                                </div>
+
+                                                <div class="table-responsive">
+                                                    <table class="table table-bordered" id="consumptionItemsTable">
+                                                        <thead class="table-light">
+                                                            <tr>
+                                                                <th>Item Code</th>
+                                                                <th>Description</th>
+                                                                <th>Colour Code</th>
+                                                                <th>UOM</th>
+                                                                <th class="text-end">Consumption</th>
+                                                                <th class="text-end">PO Consumption</th>
+                                                                <th>Marker Consumption</th>
+                                                                <th class="text-center">BOM Check</th>
+                                                                <th>Actions</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody id="consumptionItemsBody">
+                                                            <!-- Items will be added here dynamically -->
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div class="d-flex justify-content-between align-items-center mt-2">
+                                                    <small class="text-muted" id="consumptionItemsPageInfo"></small>
+                                                    <nav>
+                                                        <ul class="pagination pagination-sm mb-0" id="consumptionItemsPagination"></ul>
+                                                    </nav>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                            <button type="button" class="btn btn-outline-secondary me-md-2" onclick="resetConsumptionForm()">
+                                                <i class="fas fa-redo me-1"></i> Reset
+                                            </button>
+                                            <button type="button" class="btn btn-outline-warning me-md-2" id="saveNoAccButton"
+                                                    title="Temporary: saves the PO / Style / Color / Tech Pack without accessory items">
+                                                <i class="fas fa-save me-1"></i> Save without Accessories
+                                            </button>
+                                            <button type="submit" class="btn btn-primary" id="saveButton">
+                                                <span id="saveButtonText">
+                                                    <i class="fas fa-save me-1"></i> Save Consumption
+                                                </span>
+                                                <span id="saveButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for selecting existing consumption records -->
+<div class="modal fade" id="consumptionRecordsModal" tabindex="-1" aria-labelledby="consumptionRecordsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="consumptionRecordsModalLabel">Existing Consumption Records</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Found existing consumption records for this style. Select one to load or create a new record:</p>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Buyer PO</th>
+                                <th>Color</th>
+                                <th>Version</th>
+                                <th>Date</th>
+                                <th>Items</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="existingRecordsTableBody">
+                            <!-- Records will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-outline-primary" onclick="createNewConsumption()">
+                    <i class="fas fa-plus me-1"></i> Create New
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+        <style>
+            :root {
+                --primary-color: #4e73df;
+                --secondary-color: #1cc88a;
+                --info-color: #36b9cc;
+                --danger-color: #e74a3b;
+            }
+
+            .bg-gradient-primary {
+                background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+            }
+
+            .card {
+                border-radius: 0.75rem;
+                overflow: hidden;
+            }
+
+            .nav-tabs .nav-link {
+                border-radius: 0.5rem 0.5rem 0 0;
+                border: none;
+                color: #6c757d;
+                font-weight: 500;
+                padding: 0.75rem 1.25rem;
+            }
+
+                .nav-tabs .nav-link.active {
+                    color: var(--primary-color);
+                    background-color: rgba(78, 115, 223, 0.1);
+                    border-bottom: 3px solid var(--primary-color);
+                }
+
+                .nav-tabs .nav-link:hover:not(.active) {
+                    color: var(--primary-color);
+                    background-color: rgba(78, 115, 223, 0.05);
+                }
+
+            .table th {
+                font-weight: 600;
+                background-color: #f8f9fc;
+            }
+
+            .form-control:focus {
+                border-color: var(--primary-color);
+                box-shadow: 0 0 0 0.2rem rgba(78, 115, 223, 0.25);
+            }
+
+            .btn-primary {
+                background-color: var(--primary-color);
+                border-color: var(--primary-color);
+            }
+
+                .btn-primary:hover {
+                    background-color: #2e59d9;
+                    border-color: #2653d4;
+                }
+
+            /* Alert styles - Centered on screen */
+            .alert-notification {
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                z-index: 1100;
+                min-width: 350px;
+                max-width: 80%;
+                border-radius: 0.75rem;
+                border-left: 4px solid;
+                box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+                padding: 1.5rem;
+                opacity: 0;
+                transition: all 0.3s ease;
+                display: flex;
+                align-items: center;
+            }
+
+                .alert-notification.show {
+                    opacity: 1;
+                }
+
+                .alert-notification .alert-icon {
+                    font-size: 2rem;
+                    margin-right: 1.25rem;
+                    flex-shrink: 0;
+                }
+
+                .alert-notification .alert-content {
+                    flex-grow: 1;
+                }
+
+                .alert-notification .alert-title {
+                    font-weight: bold;
+                    margin-bottom: 0.5rem;
+                    font-size: 1.25rem;
+                }
+
+                .alert-notification .alert-message {
+                    font-size: 1rem;
+                    line-height: 1.5;
+                }
+
+                .alert-notification .btn-close {
+                    margin-left: 1rem;
+                    flex-shrink: 0;
+                    align-self: flex-start;
+                }
+
+                /* Alert Type Colors */
+                .alert-notification.alert-success {
+                    border-left-color: var(--secondary-color);
+                    background-color: white;
+                    color: #155724;
+                }
+
+                .alert-notification.alert-danger {
+                    border-left-color: var(--danger-color);
+                    background-color: white;
+                    color: #721c24;
+                }
+
+                .alert-notification.alert-warning {
+                    border-left-color: #f6c23e;
+                    background-color: white;
+                    color: #856404;
+                }
+
+                .alert-notification.alert-info {
+                    border-left-color: var(--info-color);
+                    background-color: white;
+                    color: #0c5460;
+                }
+
+                /* Alert Icon Colors */
+                .alert-notification.alert-success .alert-icon {
+                    color: var(--secondary-color);
+                }
+
+                .alert-notification.alert-danger .alert-icon {
+                    color: var(--danger-color);
+                }
+
+                .alert-notification.alert-warning .alert-icon {
+                    color: #f6c23e;
+                }
+
+                .alert-notification.alert-info .alert-icon {
+                    color: var(--info-color);
+                }
+
+            /* Consumption items table styles */
+            .consumption-item-row {
+                animation: fadeIn 0.3s ease-in;
+            }
+
+            @@keyframes fadeIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(-10px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            .item-select {
+                min-width: 150px;
+            }
+
+            .maker-consumption-input {
+                min-width: 120px;
+            }
+
+            /* Existing data indicator */
+            .existing-data-indicator {
+                background-color: #fff3cd;
+                border: 1px solid #ffeeba;
+                border-radius: 0.5rem;
+                padding: 0.75rem;
+                margin-bottom: 1rem;
+            }
+
+            /* Modal table hover effect */
+            #existingRecordsTableBody tr:hover {
+                background-color: #f8f9fc;
+                cursor: pointer;
+            }
+        </style>
+    }
+
+    @section Scripts {
+        <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+        <script>
+            let consumptionItems = [];
+            let itemCodeCounter = 0;
+            let isEditMode = false;
+            let existingConId = 0;
+            let currentStyle = '';
+
+            // ItemCode -> previously saved Maker Consumption, populated only while loading an existing record for edit.
+            let existingMakerConsumptionMap = {};
+
+            // Total Order Qty for the selected Buyer PO + Style + Color (autofills #poQty);
+            // PO Consumption per row = that row's raw Consumption x this value.
+            let currentPoQty = 0;
+
+            const CONSUMPTION_PAGE_SIZE = 10;
+            let consumptionItemsPage = 1;
+
+            function escapeHtml(value) {
+                return $('<div>').text(value == null ? '' : value).html();
+            }
+
+            $(document).ready(function() {
+                // Set current date when page loads
+                const today = new Date().toISOString().split('T')[0];
+                $('#date').val(today);
+
+                // Check for TempData messages and show alerts
+                @if (TempData["Success"] != null)
+                {
+                            @:showAlert('@Html.Raw(TempData["Success"])', 'success', 'Success');
+                }
+
+                @if (TempData["Error"] != null)
+                {
+                            @:showAlert('@Html.Raw(TempData["Error"])', 'danger', 'Error');
+                }
+
+                // Load BuyerPOs when the page loads
+                loadBuyerPOs();
+
+                // Handle PO Upload form submission
+                $('#poUploadForm').on('submit', function(e) {
+                    e.preventDefault();
+
+                    // Validate file is selected
+                    const fileInput = $('#ExcelFile');
+                    if (fileInput[0].files.length === 0) {
+                        showAlert('Please select a file to upload', 'warning', 'File Required');
+                        return;
+                    }
+
+                    // Check file extension
+                    const fileName = fileInput[0].files[0].name;
+                    const fileExtension = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();
+
+                    if (fileExtension !== '.xlsx' && fileExtension !== '.xls') {
+                        showAlert('Please upload an Excel file (.xlsx or .xls)', 'warning', 'Invalid File Type');
+                        return;
+                    }
+
+                    // Show loading state
+                    $('#uploadButtonText').hide();
+                    $('#uploadButtonSpinner').show();
+                    $('#uploadButton').prop('disabled', true);
+
+                    // Create FormData for file upload
+                    const formData = new FormData(this);
+
+                    // Submit form using AJAX
+                    $.ajax({
+                        url: '@Url.Action("UploadPO")',
+                        type: 'POST',
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                        success: function(response) {
+                            // Reset loading state
+                            $('#uploadButtonText').show();
+                            $('#uploadButtonSpinner').hide();
+                            $('#uploadButton').prop('disabled', false);
+
+                            if (response.success) {
+                                showAlert(response.message, 'success', 'Success');
+                                resetForm();
+                            } else {
+                                showAlert(response.message, 'danger', 'Error');
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            // Reset loading state
+                            $('#uploadButtonText').show();
+                            $('#uploadButtonSpinner').hide();
+                            $('#uploadButton').prop('disabled', false);
+
+                            showAlert('An error occurred while uploading the file (HTTP ' + xhr.status + ' ' + (error || status) + '). Please try again.', 'danger', 'Error');
+                        }
+                    });
+                });
+
+                // Handle PO Search form submission
+                $('#poSearchForm').on('submit', function(e) {
+                    e.preventDefault();
+
+                    const poNumber = $('#poNumber').val().trim();
+                    if (!poNumber) {
+                        showAlert('Please enter a PO number to search', 'warning', 'PO Number Required');
+                        return;
+                    }
+
+                    // Show loading state
+                    $('#searchButtonText').hide();
+                    $('#searchButtonSpinner').show();
+                    $('#searchButton').prop('disabled', true);
+                    $('#searchResults').hide();
+
+                    // Submit search using AJAX
+                    $.ajax({
+                        url: '@Url.Action("SearchPO")',
+                        type: 'POST',
+                        data: { poNumber: poNumber },
+                        success: function(response) {
+                            // Reset loading state
+                            $('#searchButtonText').show();
+                            $('#searchButtonSpinner').hide();
+                            $('#searchButton').prop('disabled', false);
+
+                            if (response.success) {
+                                // Populate search results
+                                populateSearchResults(response.data);
+                                $('#searchResults').fadeIn();
+                            } else {
+                                showAlert(response.message, 'warning', 'Search Result');
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            // Reset loading state
+                            $('#searchButtonText').show();
+                            $('#searchButtonSpinner').hide();
+                            $('#searchButton').prop('disabled', false);
+
+                            showAlert('An error occurred while searching for the PO (HTTP ' + xhr.status + ' ' + (error || '') + '). Please try again.', 'danger', 'Error');
+                        }
+                    });
+                });
+
+                // Handle download button click
+                $('#downloadButton').on('click', function(e) {
+                    e.preventDefault();
+                    const poNumber = $('#resultBuyerPO').text();
+                    if (poNumber) {
+                        window.location.href = '@Url.Action("DownloadPODetails")?poNumber=' + encodeURIComponent(poNumber);
+                    }
+                });
+
+                // Handle clear results button click
+                $('#clearResultsButton').on('click', function() {
+                    $('#searchResults').fadeOut();
+                    $('#poNumber').val('');
+                });
+
+                // Load Buyer POs when the Consumption tab is clicked
+                $('#consumption-tab').on('shown.bs.tab', function() {
+                    loadBuyerPOs();
+                });
+
+                // Type-ahead: suggestions come from the datalist; only an exact match selects the PO
+                $('#buyerPOSearch').on('input change', function() {
+                    const typed = $(this).val().trim();
+                    const match = $('#buyerPO option').filter(function() { return this.value && this.value.toLowerCase() === typed.toLowerCase(); }).first().val();
+                    this.setCustomValidity(typed && !match ? 'Select a Buyer PO from the list' : '');
+                    if (match && match !== $('#buyerPO').val()) {
+                        $(this).val(match);
+                        $('#buyerPO').val(match).trigger('change');
+                    } else if (!typed && $('#buyerPO').val()) {
+                        $('#buyerPO').val('').trigger('change');
+                    }
+                });
+
+                // Handle Buyer PO selection
+                $('#buyerPO').on('change', function() {
+                    const buyerPO = $(this).val();
+
+                    // Selecting a different Buyer PO starts a fresh combination; don't
+                    // carry over Maker Consumption values merged in from a previously
+                    // edited record.
+                    existingMakerConsumptionMap = {};
+
+                    if (buyerPO) {
+                        // Get Style for selected Buyer PO
+                        $.ajax({
+                            url: '@Url.Action("GetStyleByBuyerPO")',
+                            type: 'GET',
+                            data: { buyerPO: buyerPO },
+                            success: function(response) {
+                                if (response.success) {
+                                    currentStyle = response.data;
+                                    $('#style').val(response.data);
+
+                                    // Check for existing consumption records for this Style
+                                    checkForExistingConsumptionByStyle(response.data);
+
+                                    // Now get Colors and Tech Pack Nos for this Buyer PO / Style
+                                    getColorsByBuyerPOAndStyle(buyerPO, response.data);
+                                    loadTechPackNosForStyle(response.data);
+                                } else {
+                                    showAlert(response.message, 'danger', 'Error');
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                showAlert('Error fetching Style', 'danger', 'Error');
+                            }
+                        });
+                    } else {
+                        // Reset fields
+                        $('#style').val('');
+                        $('#color').empty().append('<option value="">Select Color</option>').prop('disabled', true);
+                        $('#version').empty().append('<option value="">Select Tech Pack No</option>').prop('disabled', true);
+                        $('#poQty').val('');
+                        currentPoQty = 0;
+                        clearConsumptionItems();
+                        isEditMode = false;
+                        existingConId = 0;
+                        currentStyle = '';
+                    }
+                });
+
+                // Handle Color change: check for existing consumption and autofill PO Qty
+                // (Color doesn't affect which BOM items load - only Style + Tech Pack No do -
+                // but PO Qty is the exact Buyer PO + Style + Color Order Qty).
+                $('#color').on('change', function() {
+                    checkForExistingConsumption();
+                    loadPoQty();
+                });
+
+                // Handle Tech Pack No change to check for existing consumption and reload the BOM item grid
+                $('#version').on('change', function() {
+                    // With a Color selected, the existing-record check loads the grid itself
+                    // (after it has read the saved Maker Consumption values); loading here too
+                    // would race it and could overwrite the saved values with blanks.
+                    if ($('#color').val()) {
+                        checkForExistingConsumption();
+                    } else {
+                        loadGarmentBomConsumptionItems();
+                    }
+                });
+
+                // Temporary save of the header only (no accessory items yet)
+                $('#saveNoAccButton').on('click', function() {
+                    const form = $('#consumptionForm')[0];
+                    if (!form.checkValidity()) {
+                        $(form).addClass('was-validated');
+                        return;
+                    }
+                    if (!confirm('Save this consumption WITHOUT accessories? You can add the accessories later by selecting the same PO / Style / Color / Tech Pack.')) return;
+
+                    // Keep the Fabric rows that already have a Maker Consumption so they
+                    // load back later; only the accessories are left out.
+                    const fabricItems = consumptionItems.filter(i => i.isFabric && i.itemCode && String(i.makerConsumption || '').trim() !== '');
+                    const exceedItems = getExceed90PercentItems();
+                    if (exceedItems.length > 0) {
+                        showAlert(`Marker Consumption must not exceed the BOM consumption for item(s): ${exceedItems.join(', ')}. Please correct before saving.`, 'danger', 'Exceeds BOM Consumption');
+                        return;
+                    }
+
+                    const btn = $(this).prop('disabled', true);
+                    $.ajax({
+                        url: '@Url.Action("SaveConsumption")',
+                        type: 'POST',
+                        data: JSON.stringify({
+                            ConId: existingConId,
+                            WithoutAccessories: true,
+                            BuyerPO: $('#buyerPO').val(),
+                            Style: $('#style').val(),
+                            Color: $('#color').val(),
+                            Version: $('#version').val(),
+                            Date: $('#date').val(),
+                            Consumptions: fabricItems.map(item => ({
+                                BuyerPO: $('#buyerPO').val(),
+                                Style: $('#style').val(),
+                                Color: $('#color').val(),
+                                Version: $('#version').val(),
+                                ItemCode: item.itemCode,
+                                ItemName: item.description,
+                                UOM: item.uom,
+                                MakerConsumption: item.makerConsumption,
+                                Date: $('#date').val()
+                            }))
+                        }),
+                        contentType: 'application/json',
+                        success: function(response) {
+                            btn.prop('disabled', false);
+                            if (response.success) {
+                                showAlert(response.message, 'success', 'Success');
+                                resetConsumptionForm();
+                            } else {
+                                showAlert(response.message, 'danger', 'Error');
+                            }
+                        },
+                        error: function() {
+                            btn.prop('disabled', false);
+                            showAlert('An error occurred while saving consumption data. Please try again.', 'danger', 'Error');
+                        }
+                    });
+                });
+
+                // Handle Consumption form submission
+                $('#consumptionForm').on('submit', function(e) {
+                    e.preventDefault();
+
+                    // Validate form
+                    if (!$(this)[0].checkValidity()) {
+                        e.stopPropagation();
+                        $(this).addClass('was-validated');
+                        return;
+                    }
+
+                    // Validate consumption items
+                    if (consumptionItems.length === 0) {
+                        showAlert('Please add at least one consumption item', 'warning', 'Items Required');
+                        return;
+                    }
+
+                    // Validate each item
+                    for (let item of consumptionItems) {
+                        if (!item.itemCode || !item.description || !item.uom || !item.makerConsumption) {
+                            showAlert('Please fill all fields for each item', 'warning', 'Incomplete Data');
+                            return;
+                        }
+                    }
+
+                    // Block save if any Fabric item's Marker Consumption exceeds 90% of its PO Consumption
+                    const exceedItems = getExceed90PercentItems();
+                    if (exceedItems.length > 0) {
+                        showAlert(`Marker Consumption must not exceed the BOM consumption for item(s): ${exceedItems.join(', ')}. Please correct before saving.`, 'danger', 'Exceeds BOM Consumption');
+                        return;
+                    }
+
+                    // Show loading state
+                    $('#saveButtonText').hide();
+                    $('#saveButtonSpinner').show();
+                    $('#saveButton').prop('disabled', true);
+
+                    // Create form data array
+                    const consumptions = consumptionItems.map(item => ({
+                        BuyerPO: $('#buyerPO').val(),
+                        Style: $('#style').val(),
+                        Color: $('#color').val(),
+                        Version: $('#version').val(),
+                        ItemCode: item.itemCode,
+                        ItemName: item.description,
+                        UOM: item.uom,
+                        MakerConsumption: item.makerConsumption,
+                        Date: $('#date').val()
+                    }));
+
+                    // Create the request object
+                    const request = {
+                        ConId: existingConId,
+                        Consumptions: consumptions
+                    };
+
+                    // Submit form using AJAX
+                    $.ajax({
+                        url: '@Url.Action("SaveConsumption")',
+                        type: 'POST',
+                        data: JSON.stringify(request),
+                        contentType: 'application/json',
+                        success: function(response) {
+                            // Reset loading state
+                            $('#saveButtonText').show();
+                            $('#saveButtonSpinner').hide();
+                            $('#saveButton').prop('disabled', false);
+
+                            if (response.success) {
+                                showAlert(response.message, 'success', 'Success');
+                                resetConsumptionForm();
+                            } else {
+                                showAlert(response.message, 'danger', 'Error');
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            // Reset loading state
+                            $('#saveButtonText').show();
+                            $('#saveButtonSpinner').hide();
+                            $('#saveButton').prop('disabled', false);
+
+                            showAlert('An error occurred while saving consumption data. Please try again.', 'danger', 'Error');
+                        }
+                    });
+                });
+            });
+
+            // Check for existing consumption by Style
+            function checkForExistingConsumptionByStyle(style) {
+                if (!style) return;
+
+                // Get all consumption records for this style
+                $.ajax({
+                    url: '@Url.Action("GetConsumptionByStyle")',
+                    type: 'GET',
+                    data: { style: style },
+                    success: function(response) {
+                        if (response.success && response.data.length > 0) {
+                            // Show a dialog to select which record to load
+                            showConsumptionRecordsDialog(response.data);
+                        }
+                    },
+                    error: function() {
+                        console.log('No existing consumption records found for this style');
+                    }
+                });
+            }
+
+            // Show dialog to select which consumption record to load
+            function showConsumptionRecordsDialog(records) {
+                // Clear existing table body
+                $('#existingRecordsTableBody').empty();
+
+                // Populate the table with records
+                records.forEach(function(record) {
+                    const row = `
+                        <tr onclick="loadConsumptionRecord(${record.conId})">
+                            <td>${record.buyerPO}</td>
+                            <td>${record.colour}</td>
+                            <td>${record.version}</td>
+                            <td>${new Date(record.date).toLocaleDateString()}</td>
+                            <td>${record.detailsCount} items</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-primary" onclick="event.stopPropagation(); loadConsumptionRecord(${record.conId})">
+                                    <i class="fas fa-download me-1"></i> Load
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                    $('#existingRecordsTableBody').append(row);
+                });
+
+                // Show the modal
+                var modal = new bootstrap.Modal(document.getElementById('consumptionRecordsModal'));
+                modal.show();
+            }
+
+            // Load a specific consumption record
+            function loadConsumptionRecord(conId) {
+                // Close the modal
+                $('#consumptionRecordsModal').modal('hide');
+
+                // Get the full consumption record
+                $.ajax({
+                    url: '@Url.Action("GetConsumptionById")',
+                    type: 'GET',
+                    data: { conId: conId },
+                    success: function(response) {
+                        if (response.success) {
+                            const data = response.data;
+
+                            // Load applies to the PO the user entered. If the chosen record
+                            // belongs to a different PO of the same style, use its saved
+                            // consumption as a copy for the entered PO (saved as a new record).
+                            const enteredPO = $('#buyerPO').val();
+                            const samePO = !enteredPO || enteredPO === data.buyerPO;
+                            const targetPO = samePO ? data.buyerPO : enteredPO;
+
+                            $('#buyerPO').val(targetPO);
+                            $('#buyerPOSearch').val(targetPO);
+                            $('#style').val(data.model);
+                            currentStyle = data.model;
+                            $('#date').val(data.date);
+
+                            // Remember the saved Maker Consumption per Item Code so the
+                            // BOM-driven grid (loaded once Color/Tech Pack No are restored
+                            // below) can merge it back in.
+                            existingMakerConsumptionMap = {};
+                            (data.details || []).forEach(function(detail) {
+                                existingMakerConsumptionMap[detail.itemCode] = detail.makerConsumption;
+                            });
+
+                            // Color and Tech Pack No dropdowns must have their options loaded
+                            // before the saved value can be selected.
+                            $.when(
+                                getColorsByBuyerPOAndStyle(targetPO, data.model),
+                                loadTechPackNosForStyle(data.model)
+                            ).done(function() {
+                                if (samePO) $('#color').val(data.colour);
+                                $('#color').prop('disabled', false);
+                                $('#version').val(data.version).prop('disabled', false);
+                                loadPoQty();
+                                loadGarmentBomConsumptionItems();
+                            });
+
+                            if (samePO) {
+                                // Set edit mode
+                                isEditMode = true;
+                                existingConId = data.conId;
+                                showAlert('Consumption record loaded successfully. You can now modify items and save to update.', 'info', 'Record Loaded');
+                            } else {
+                                isEditMode = false;
+                                existingConId = 0;
+                                showAlert('Consumption from PO ' + data.buyerPO + ' loaded for PO ' + targetPO + '. Review and save to create the record.', 'info', 'Record Loaded');
+                            }
+                        } else {
+                            showAlert(response.message, 'danger', 'Error');
+                        }
+                    },
+                    error: function() {
+                        showAlert('Error loading consumption record', 'danger', 'Error');
+                    }
+                });
+            }
+
+            // Create new consumption (close modal and clear form)
+            function createNewConsumption() {
+                // Close the modal
+                $('#consumptionRecordsModal').modal('hide');
+
+                // Clear the form but keep the Buyer PO and Style
+                const buyerPO = $('#buyerPO').val();
+                const style = $('#style').val();
+
+                resetConsumptionForm();
+
+                // Restore Buyer PO and Style
+                $('#buyerPO').val(buyerPO);
+                $('#buyerPOSearch').val(buyerPO);
+                $('#style').val(style);
+                currentStyle = style;
+
+                // Load colors and Tech Pack Nos, then auto-select the Tech Pack No so the
+                // BOM item grid loads straight away (it needs Style + Tech Pack No).
+                $.when(
+                    getColorsByBuyerPOAndStyle(buyerPO, style),
+                    loadTechPackNosForStyle(style)
+                ).done(function() {
+                    const $version = $('#version');
+                    const options = $version.find('option').filter(function() { return this.value && !this.disabled; });
+                    if (options.length > 0 && !$version.val()) {
+                        $version.val(options.first().val()).trigger('change');
+                    }
+                });
+
+                // Enable color dropdown
+                $('#color').prop('disabled', false);
+            }
+
+            // Check for existing consumption
+            function checkForExistingConsumption() {
+                const buyerPO = $('#buyerPO').val();
+                const style = $('#style').val();
+                const color = $('#color').val();
+                const version = $('#version').val();
+
+                if (buyerPO && style && color && version) {
+                    $.ajax({
+                        url: '@Url.Action("CheckExistingConsumption")',
+                        type: 'GET',
+                        data: {
+                            buyerPO: buyerPO,
+                            style: style,
+                            color: color,
+                            version: version
+                        },
+                        success: function(response) {
+                            if (response.success) {
+                                if (response.exists) {
+                                    // Show existing data
+                                    showExistingConsumption(response.data);
+                                    isEditMode = true;
+                                    existingConId = response.data.conId;
+                                    $('#date').val(response.data.date);
+                                } else {
+                                    // Clear existing data indicator
+                                    hideExistingConsumption();
+                                    isEditMode = false;
+                                    existingConId = 0;
+                                    loadGarmentBomConsumptionItems();
+                                }
+                            } else {
+                                showAlert(response.message, 'danger', 'Error');
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            showAlert('Error checking existing consumption', 'danger', 'Error');
+                            loadGarmentBomConsumptionItems();
+                        }
+                    });
+                }
+            }
+
+            // Show existing consumption data: remember the previously saved Maker
+            // Consumption per Item Code, then re-derive the grid from GarmentBomItems
+            // (so it gets PO Consumption / 90% Exceed like a fresh record) and merge
+            // the saved values back in.
+            function showExistingConsumption(data) {
+                let indicator = $('#existingDataIndicator');
+                if (indicator.length === 0) {
+                    indicator = $(`
+                        <div id="existingDataIndicator" class="existing-data-indicator">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                                    <strong>Existing Data Found:</strong> Consumption data already exists for this combination.
+                                    You can modify the items below and save to update the record.
+                                </div>
+                            </div>
+                        </div>
+                    `);
+                    $('#consumptionItemsTable').before(indicator);
+                }
+
+                existingMakerConsumptionMap = {};
+                (data.details || []).forEach(function(detail) {
+                    existingMakerConsumptionMap[detail.itemCode] = detail.makerConsumption;
+                });
+
+                loadGarmentBomConsumptionItems();
+            }
+
+            // Hide existing consumption indicator
+            function hideExistingConsumption() {
+                $('#existingDataIndicator').remove();
+                existingMakerConsumptionMap = {};
+                clearConsumptionItems();
+            }
+
+            // Load the Tech Pack No dropdown (replaces the old free-text Version field)
+            // from GarmentBomItems for the selected Style. Returns the jqXHR so callers
+            // can wait for it before restoring a specific saved value.
+            function loadTechPackNosForStyle(style) {
+                const $select = $('#version');
+                if (!style) {
+                    $select.empty().append('<option value="">Select Tech Pack No</option>').prop('disabled', true);
+                    return $.Deferred().resolve().promise();
+                }
+
+                $select.empty().append('<option value="">Loading...</option>').prop('disabled', true);
+
+                return $.ajax({
+                    url: '@Url.Action("GetTechPackNosByStyle")',
+                    type: 'GET',
+                    data: { style: style },
+                    success: function(response) {
+                        $select.empty().append('<option value="">Select Tech Pack No</option>');
+                        if (response.success && response.data.length > 0) {
+                            response.data.forEach(function(techPackNo) {
+                                $select.append(`<option value="${escapeHtml(techPackNo)}">${escapeHtml(techPackNo)}</option>`);
+                            });
+                            $select.prop('disabled', false);
+                        } else {
+                            $select.append('<option value="" disabled>No Tech Pack Nos found for this Style</option>');
+                        }
+                    },
+                    error: function() {
+                        $select.empty().append('<option value="">Error loading Tech Pack Nos</option>');
+                    }
+                });
+            }
+
+            // Autofills PO Qty: total Order Qty for the exact Buyer PO + Style + Color.
+            // Refreshes the already-rendered page's PO Consumption / 90% Exceed values
+            // in place (doesn't reload or lose any Marker Consumption already typed).
+            function loadPoQty() {
+                const buyerPO = $('#buyerPO').val();
+                const style = $('#style').val();
+                const color = $('#color').val();
+
+                if (!buyerPO || !style || !color) {
+                    currentPoQty = 0;
+                    $('#poQty').val('');
+                    return;
+                }
+
+                $.ajax({
+                    url: '@Url.Action("GetBuyerPOOrderQty")',
+                    type: 'GET',
+                    data: { buyerPO: buyerPO, style: style, color: color },
+                    success: function(response) {
+                        currentPoQty = (response.success && response.data) ? Number(response.data) : 0;
+                        $('#poQty').val(currentPoQty || '');
+                        renderConsumptionItemsPage();
+                    },
+                    error: function() {
+                        currentPoQty = 0;
+                        $('#poQty').val('');
+                    }
+                });
+            }
+
+            // Auto-loads the consumption grid from GarmentBomItems for the currently
+            // selected Style + Tech Pack No (Color is not used to filter BOM items -
+            // the PO's Color field and the BOM's Colorway/ColorCode are unrelated
+            // naming schemes; Color only drives PO Qty via loadPoQty above).
+            function loadGarmentBomConsumptionItems() {
+                const style = $('#style').val();
+                const techPackNo = $('#version').val();
+
+                if (!style || !techPackNo) return;
+
+                $.ajax({
+                    url: '@Url.Action("GetGarmentBomConsumptionItems")',
+                    type: 'GET',
+                    data: { style: style, techPackNo: techPackNo },
+                    success: function(response) {
+                        if (!response.success) {
+                            showAlert(response.message || 'Failed to load BOM items.', 'warning', 'BOM Items');
+                            return;
+                        }
+
+                        const bomItems = response.data || [];
+                        consumptionItems = [];
+                        itemCodeCounter = 0;
+                        consumptionItemsPage = 1;
+
+                        if (bomItems.length === 0) {
+                            // Fall back to whatever was previously saved (if any) so editing
+                            // an old record never silently loses its item rows.
+                            const savedCodes = Object.keys(existingMakerConsumptionMap);
+                            if (savedCodes.length > 0) {
+                                showAlert('No matching BOM items found for this Style/Tech Pack No; showing the previously saved items instead.', 'warning', 'BOM Items');
+                                savedCodes.forEach(function(itemCode) {
+                                    consumptionItems.push({
+                                        id: `item_${itemCodeCounter++}`,
+                                        itemCode: itemCode,
+                                        description: '',
+                                        colourCode: '',
+                                        uom: '',
+                                        consumptionQty: 0,
+                                        isFabric: false,
+                                        makerConsumption: existingMakerConsumptionMap[itemCode]
+                                    });
+                                });
+                            } else {
+                                showAlert('No BOM items found for this Style and Tech Pack No combination.', 'info', 'No Items');
+                            }
+                        } else {
+                            bomItems.forEach(function(bomItem) {
+                                consumptionItems.push({
+                                    id: `item_${itemCodeCounter++}`,
+                                    itemCode: bomItem.itemCode,
+                                    description: bomItem.description,
+                                    colourCode: bomItem.colourCode,
+                                    uom: bomItem.uom,
+                                    consumptionQty: bomItem.consumptionQty,
+                                    isFabric: !!bomItem.isFabric,
+                                    makerConsumption: existingMakerConsumptionMap[bomItem.itemCode] || ''
+                                });
+                            });
+                        }
+
+                        renderConsumptionItemsPage();
+                    },
+                    error: function() {
+                        showAlert('Error loading BOM items for consumption.', 'danger', 'Error');
+                    }
+                });
+            }
+
+            // Renders the current page (10 rows) of consumptionItems into the table and
+            // rebuilds the pagination controls below it.
+            function renderConsumptionItemsPage() {
+                const $body = $('#consumptionItemsBody');
+                $body.empty();
+
+                // Search runs over ALL items (every page), then the result is paginated
+                const term = ($('#consumptionItemSearch').val() || '').trim().toLowerCase();
+                const visibleItems = term
+                    ? consumptionItems.filter(i =>
+                        String(i.itemCode || '').toLowerCase().includes(term) ||
+                        String(i.description || '').toLowerCase().includes(term) ||
+                        String(i.colourCode || '').toLowerCase().includes(term))
+                    : consumptionItems;
+
+                const totalItems = visibleItems.length;
+                const totalPages = Math.max(1, Math.ceil(totalItems / CONSUMPTION_PAGE_SIZE));
+                if (consumptionItemsPage > totalPages) consumptionItemsPage = totalPages;
+
+                const start = (consumptionItemsPage - 1) * CONSUMPTION_PAGE_SIZE;
+                visibleItems.slice(start, start + CONSUMPTION_PAGE_SIZE).forEach(function(item) {
+                    renderConsumptionRow(item);
+                    if (item.makerConsumption) $(`#makerConsumption_${item.id}`).val(item.makerConsumption);
+                    evaluate90PercentExceed(item.id);
+                });
+
+                $('#consumptionItemsPageInfo').text(totalItems
+                    ? `Showing ${start + 1}-${Math.min(start + CONSUMPTION_PAGE_SIZE, totalItems)} of ${totalItems}` +
+                      (term ? ` (filtered from ${consumptionItems.length})` : '')
+                    : (term ? 'No items match your search' : 'No items'));
+
+                renderConsumptionItemsPagination(totalPages);
+            }
+
+            function renderConsumptionItemsPagination(totalPages) {
+                const $pager = $('#consumptionItemsPagination');
+                $pager.empty();
+                if (totalPages <= 1) return;
+
+                function addPageItem(label, page, disabled, active) {
+                    const $li = $(`<li class="page-item${disabled ? ' disabled' : ''}${active ? ' active' : ''}"></li>`);
+                    const $a = $(`<a class="page-link" href="#">${label}</a>`);
+                    if (!disabled && !active) {
+                        $a.on('click', function(e) {
+                            e.preventDefault();
+                            consumptionItemsPage = page;
+                            renderConsumptionItemsPage();
+                        });
+                    }
+                    $li.append($a);
+                    $pager.append($li);
+                }
+
+                addPageItem('Previous', consumptionItemsPage - 1, consumptionItemsPage === 1, false);
+                for (let p = 1; p <= totalPages; p++) {
+                    addPageItem(String(p), p, false, p === consumptionItemsPage);
+                }
+                addPageItem('Next', consumptionItemsPage + 1, consumptionItemsPage === totalPages, false);
+            }
+
+            // Renders one auto-loaded consumption row: BOM-derived fields (Description /
+            // Colour Code / UOM / Consumption / PO Consumption) are read-only; only
+            // Marker Consumption is editable. PO Consumption = raw Consumption x PO Qty,
+            // and only applies to Fabric items (per ItemMaster.ItemType) - other item
+            // types show "N/A" for PO Consumption. The 90% exceed check (see
+            // evaluate90PercentExceed) is separate and applies to every item.
+            function renderConsumptionRow(item) {
+                const isFabric = !!item.isFabric;
+                const consumptionQty = Number(item.consumptionQty) || 0;
+                const poConsumption = isFabric ? consumptionQty * (currentPoQty || 0) : 0;
+                const poConsumptionDisplay = isFabric
+                    ? (poConsumption ? poConsumption.toFixed(2) : '')
+                    : 'N/A';
+
+                const row = `
+                    <tr id="${item.id}" class="consumption-item-row">
+                        <td>
+                            <input type="hidden" id="itemCode_${item.id}" value="${escapeHtml(item.itemCode)}">
+                            <span class="fw-semibold">${escapeHtml(item.itemCode)}</span>
+                        </td>
+                        <td>${escapeHtml(item.description)}</td>
+                        <td>${escapeHtml(item.colourCode)}</td>
+                        <td>${escapeHtml(item.uom)}</td>
+                        <td class="text-end">${consumptionQty ? consumptionQty.toFixed(4) : ''}</td>
+                        <td class="text-end"><span id="poConsumption_${item.id}" data-value="${poConsumption}" data-fabric="${isFabric}">${poConsumptionDisplay}</span></td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm maker-consumption-input" id="makerConsumption_${item.id}" placeholder="Enter consumption">
+                        </td>
+                        <td class="text-center" id="exceedFlag_${item.id}"><span class="text-muted">-</span></td>
+                        <td>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="removeConsumptionItem('${item.id}')" title="Remove this item">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+
+                $('#consumptionItemsBody').append(row);
+            }
+
+            // Flags a row when the manually-entered Marker Consumption is greater than
+            // the BOM's raw "Consumption" value (e.g. BOM 1.0, Marker 1.1 => flagged).
+            // Applies to every item,
+            // not just Fabric - the raw Consumption column has a value for all item types.
+            function evaluate90PercentExceed(itemId) {
+                const item = consumptionItems.find(i => i.id === itemId);
+                const $flag = $(`#exceedFlag_${itemId}`);
+
+                const consumptionQty = item ? (Number(item.consumptionQty) || 0) : 0;
+                const marker = parseFloat($(`#makerConsumption_${itemId}`).val()) || 0;
+
+                if (!consumptionQty) {
+                    $flag.html('<span class="text-muted">-</span>');
+                    return;
+                }
+
+                if (marker > consumptionQty) {
+                    $flag.html('<span class="badge bg-danger">Exceeds BOM</span>');
+                } else {
+                    $flag.html('<span class="badge bg-success">OK</span>');
+                }
+            }
+
+            // Returns the list of item codes whose Marker Consumption exceeds
+            // their raw Consumption (BOM) value - used to block Save until corrected.
+            function getExceed90PercentItems() {
+                const exceeded = [];
+                consumptionItems.forEach(function(item) {
+                    const consumptionQty = Number(item.consumptionQty) || 0;
+                    if (!consumptionQty) return;
+                    const marker = parseFloat($(`#makerConsumption_${item.id}`).val()) || 0;
+                    if (marker > consumptionQty) {
+                        exceeded.push(item.itemCode);
+                    }
+                });
+                return exceeded;
+            }
+
+            // Remove consumption item (re-renders the current page since the total count changed)
+            function removeConsumptionItem(itemId) {
+                consumptionItems = consumptionItems.filter(item => item.id !== itemId);
+                renderConsumptionItemsPage();
+            }
+
+            // Track maker consumption changes
+            $(document).on('input', '[id^="makerConsumption_"]', function() {
+                const itemId = this.id.replace('makerConsumption_', '');
+                const item = consumptionItems.find(i => i.id === itemId);
+                if (item) {
+                    item.makerConsumption = this.value;
+                }
+                evaluate90PercentExceed(itemId);
+            });
+
+            // Item search above the consumption items table (filters across all pages)
+            $('#consumptionItemSearch').on('input', function() {
+                consumptionItemsPage = 1;
+                renderConsumptionItemsPage();
+            });
+            $('#consumptionItemSearchClear').on('click', function() {
+                $('#consumptionItemSearch').val('').focus();
+                consumptionItemsPage = 1;
+                renderConsumptionItemsPage();
+            });
+
+            // Clear all consumption items
+            function clearConsumptionItems() {
+                $('#consumptionItemSearch').val('');
+                $('#consumptionItemsBody').empty();
+                $('#consumptionItemsPagination').empty();
+                $('#consumptionItemsPageInfo').text('');
+                consumptionItems = [];
+                itemCodeCounter = 0;
+                consumptionItemsPage = 1;
+            }
+
+            // Reset form
+            function resetForm() {
+                $('#poUploadForm')[0].reset();
+            }
+
+            // Populate search results
+            function populateSearchResults(data) {
+                $('#resultBuyer').text(data.buyer);
+                $('#resultBuyerPO').text(data.buyerPO);
+                $('#resultStyle').text(data.style);
+                $('#resultColor').text(data.color);
+                $('#resultDeliveryDate').text(data.deliveryDate);
+
+                // Clear and populate details table
+                $('#poDetailsTableBody').empty();
+                let totalQty = 0;
+
+                data.details.forEach(function(detail) {
+                    const row = `
+                        <tr>
+                            <td>${detail.size}</td>
+                            <td>${detail.orderQty}</td>
+                        </tr>
+                    `;
+                    $('#poDetailsTableBody').append(row);
+                    totalQty += detail.orderQty;
+                });
+
+                $('#totalQty').text(totalQty);
+            }
+
+            // Download sample Excel
+            function downloadSampleExcel() {
+                window.location.href = '@Url.Action("DownloadSampleExcel")';
+            }
+
+            // Load Buyer POs - FIXED VERSION
+            function loadBuyerPOs() {
+                const $buyerPOSelect = $('#buyerPO');
+                $buyerPOSelect.empty().append('<option value="">Loading Buyer POs...</option>');
+
+                $.ajax({
+                    url: '@Url.Action("GetBuyerPOs")',
+                    type: 'GET',
+                    success: function(response) {
+                        if (response.success) {
+                            $buyerPOSelect.empty().append('<option value="">Select Buyer PO</option>');
+
+                            if (response.data.length === 0) {
+                                $buyerPOSelect.append('<option value="" disabled>No Buyer POs found. Please upload PO data first.</option>');
+                                console.log('No Buyer POs returned from server');
+                            } else {
+                                response.data.forEach(function(po) {
+                                    $buyerPOSelect.append(`<option value="${po}">${po}</option>`);
+                                });
+                                $('#buyerPOList').html(response.data.map(function(po) { return `<option value="${po}"></option>`; }).join(''));
+                                console.log('Loaded ' + response.data.length + ' Buyer POs');
+                            }
+                        } else {
+                            $buyerPOSelect.empty().append('<option value="">Error loading Buyer POs</option>');
+                            showAlert(response.message, 'danger', 'Error');
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        $buyerPOSelect.empty().append('<option value="">Error loading Buyer POs</option>');
+                        console.error('Error loading Buyer POs:', error);
+                        console.error('Response:', xhr.responseText);
+                        showAlert('Error loading Buyer POs: ' + error, 'danger', 'Error');
+                    }
+                });
+            }
+
+            // Get Colors by Buyer PO and Style
+            function getColorsByBuyerPOAndStyle(buyerPO, style) {
+                return $.ajax({
+                    url: '@Url.Action("GetColorsByBuyerPOAndStyle")',
+                    type: 'GET',
+                    data: { buyerPO: buyerPO, style: style },
+                    success: function(response) {
+                        if (response.success) {
+                            const $colorSelect = $('#color');
+                            $colorSelect.empty().append('<option value="">Select Color</option>');
+
+                            response.data.forEach(function(color) {
+                                $colorSelect.append(`<option value="${color}">${color}</option>`);
+                            });
+
+                            $colorSelect.prop('disabled', false);
+
+                            // Most Buyer PO + Style combinations resolve to a single Color;
+                            // auto-select it so the BOM item grid can load as soon as the
+                            // user picks Tech Pack No, without an extra manual click here.
+                            if (response.data.length > 0) {
+                                $colorSelect.val(response.data[0]).trigger('change');
+                            }
+                        } else {
+                            showAlert(response.message, 'danger', 'Error');
+                        }
+                    },
+                    error: function() {
+                        showAlert('Error fetching Colors', 'danger', 'Error');
+                    }
+                });
+            }
+
+            // Reset Consumption form
+            function resetConsumptionForm() {
+                $('#consumptionForm')[0].reset();
+                $('#consumptionForm').removeClass('was-validated');
+                $('#color').empty().append('<option value="">Select Color</option>').prop('disabled', true);
+                $('#version').empty().append('<option value="">Select Tech Pack No</option>').prop('disabled', true);
+                $('#poQty').val('');
+                currentPoQty = 0;
+                clearConsumptionItems();
+                hideExistingConsumption();
+                isEditMode = false;
+                existingConId = 0;
+                currentStyle = '';
+
+                // Set current date
+                const today = new Date().toISOString().split('T')[0];
+                $('#date').val(today);
+
+                // Reload BuyerPOs
+                loadBuyerPOs();
+            }
+
+            // Check database setup
+            function checkDatabaseSetup() {
+                $.ajax({
+                    url: '@Url.Action("CheckDatabaseSetup")',
+                    type: 'GET',
+                    success: function(response) {
+                        if (response.success) {
+                            let message = "Database Status:<br>";
+                            message += `POMasters: ${response.data.POMastersExists ? '✓' : '✗'}<br>`;
+                            message += `PODetails: ${response.data.PODetailsExists ? '✓' : '✗'}<br>`;
+                            message += `StyleMasters: ${response.data.StyleMastersExists ? '✓' : '✗'}<br>`;
+                            message += `ItemMaster: ${response.data.ItemMasterExists ? '✓' : '✗'}<br>`;
+                            message += `ConsumptionMasters: ${response.data.ConsumptionMastersExists ? '✓' : '✗'}<br>`;
+                            message += `ConsumptionDetails: ${response.data.ConsumptionDetailsExists ? '✓' : '✗'}`;
+
+                            showAlert(message,
+                                (response.data.ConsumptionMastersExists && response.data.ConsumptionDetailsExists) ? 'success' : 'warning',
+                                'Database Status');
+                        } else {
+                            showAlert(response.message, 'danger', 'Error');
+                        }
+                    },
+                    error: function() {
+                        showAlert('Error checking database setup', 'danger', 'Error');
+                    }
+                });
+            }
+
+            // Initialize StyleMaster table
+            function initializeStyleMasterTable() {
+                if (confirm("This will create the StyleMasters table and add sample data. Continue?")) {
+                    $.ajax({
+                        url: '@Url.Action("InitializeStyleMasterTable")',
+                        type: 'GET',
+                        success: function(response) {
+                            if (response.success) {
+                                showAlert(response.message, 'success', 'Success');
+                            } else {
+                                showAlert(response.message, 'warning', 'Warning');
+                            }
+                        },
+                        error: function() {
+                            showAlert('Error initializing table', 'danger', 'Error');
+                        }
+                    });
+                }
+            }
+
+            // Initialize Consumption tables
+            function initializeConsumptionTables() {
+                if (confirm("This will create the ConsumptionMasters and ConsumptionDetails tables. Continue?")) {
+                    $.ajax({
+                        url: '@Url.Action("InitializeConsumptionTables")',
+                        type: 'GET',
+                        success: function(response) {
+                            if (response.success) {
+                                showAlert(response.message, 'success', 'Success');
+                            } else {
+                                showAlert(response.message, 'warning', 'Warning');
+                            }
+                        },
+                        error: function() {
+                            showAlert('Error initializing tables', 'danger', 'Error');
+                        }
+                    });
+                }
+            }
+
+            // Enhanced alert notification system - Centered on screen
+            function showAlert(message, type, title) {
+                title = title || '';
+                const alertId = 'alert-' + Date.now();
+                let iconClass;
+
+                switch(type) {
+                    case 'success':
+                        iconClass = 'fas fa-check-circle';
+                        title = title || 'Success!';
+                        break;
+                    case 'danger':
+                        iconClass = 'fas fa-times-circle';
+                        title = title || 'Error!';
+                        break;
+                    case 'warning':
+                        iconClass = 'fas fa-exclamation-triangle';
+                        title = title || 'Warning!';
+                        break;
+                    default:
+                        iconClass = 'fas fa-info-circle';
+                        title = title || 'Info';
+                }
+
+                const alertHtml = `
+                    <div id="${alertId}" class="alert-notification alert-${type}">
+                        <div class="alert-icon">
+                            <i class="${iconClass}"></i>
+                        </div>
+                        <div class="alert-content">
+                            <div class="alert-title">${title}</div>
+                            <div class="alert-message">${message}</div>
+                        </div>
+                        <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                    </div>
+                `;
+
+                // Append to body
+                $('body').append(alertHtml);
+
+                // Show animation
+                setTimeout(function() {
+                    $(`#${alertId}`).addClass('show');
+                }, 10);
+
+                // Auto-hide after appropriate time
+                if (type === 'success') {
+                    setTimeout(function() {
+                        removeAlert(alertId);
+                    }, 5000);
+                }
+            }
+
+            function removeAlert(alertId) {
+                const alertElement = $(`#${alertId}`);
+                if (alertElement.length) {
+                    alertElement.removeClass('show');
+
+                    setTimeout(function() {
+                        alertElement.remove();
+                    }, 300);
+                }
+            }
+        </script>
+    }

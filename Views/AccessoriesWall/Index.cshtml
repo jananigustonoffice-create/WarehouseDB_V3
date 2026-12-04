@@ -1,0 +1,39 @@
+@model StoresManagementSystem.Models.WallData
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Accessories Wall Display</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/acc-wall.css" asp-append-version="true" />
+</head>
+<body>
+<div id="wall">
+    <header class="top">
+        <div class="brand"><i class="fas fa-shapes"></i> ACCESSORIES COMMAND WALL</div>
+        <div class="overall" id="overall"></div>
+        <div class="clock"><b id="clkTime"></b><span id="clkDate"></span></div>
+    </header>
+    <div id="banner" class="banner" style="display:none"></div>
+    <main id="stage"></main>
+    <footer class="foot">
+        <div class="dots" id="dots"></div>
+        <span id="updated"></span>
+        <span class="hint" id="hint">Press F11 for full screen &nbsp;·&nbsp; ← → change scene &nbsp;·&nbsp; Space pause</span>
+        <div class="ctl">
+            <button type="button" id="btnPrev" title="Previous scene (←)"><i class="fas fa-backward-step"></i></button>
+            <button type="button" id="btnPause" title="Pause / Resume (Space)"><i class="fas fa-pause"></i> <span>Pause</span></button>
+            <button type="button" id="btnNext" title="Next scene (→)"><i class="fas fa-forward-step"></i></button>
+        </div>
+        <a class="exit" href="/Home/Index" title="Back to Home"><i class="fas fa-house"></i></a>
+    </footer>
+    <div class="progress" id="progress"></div>
+</div>
+
+<script>window.WALL = @Json.Serialize(Model);</script>
+<script src="~/js/acc-wall.js" asp-append-version="true"></script>
+</body>
+</html>

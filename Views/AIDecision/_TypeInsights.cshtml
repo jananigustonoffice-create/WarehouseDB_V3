@@ -1,0 +1,186 @@
+@model StoresManagementSystem.Models.InventoryInsights
+@using System.Linq
+@{
+    string id = (string)ViewData["Id"];
+    string label = (string)ViewData["Label"];
+    bool visible = (bool)ViewData["Visible"];
+
+    var critical = Model.ReorderRisk.Count(x => x.RiskLevel == "Critical");
+    var highMedium = Model.ReorderRisk.Count(x => x.RiskLevel != "Critical");
+    var slow = Model.SlowMoving.Count;
+    var shortage = Model.ExcessGap.Count(x => x.GapType == "Shortage");
+    var excess = Model.ExcessGap.Count(x => x.GapType == "Excess");
+}
+<div id="section-@id" style="display:@(visible ? "" : "none")">
+
+    <div class="summary">
+        <div class="summary-card">
+            <div class="summary-icon red"><i class="fas fa-triangle-exclamation"></i></div>
+            <div class="summary-content"><h3>@critical</h3><p>Critical Stock-Out</p></div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-icon amber"><i class="fas fa-clock-rotate-left"></i></div>
+            <div class="summary-content"><h3>@highMedium</h3><p>Reorder Soon</p></div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-icon blue"><i class="fas fa-box-archive"></i></div>
+            <div class="summary-content"><h3>@slow</h3><p>Slow / Dead Stock</p></div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-icon red"><i class="fas fa-arrow-trend-down"></i></div>
+            <div class="summary-content"><h3>@shortage</h3><p>Shortage vs Requirement</p></div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-icon green"><i class="fas fa-arrow-trend-up"></i></div>
+            <div class="summary-content"><h3>@excess</h3><p>Excess vs Requirement</p></div>
+        </div>
+    </div>
+
+    <!-- Reorder / Stock-Out Risk -->
+    <div class="table-card">
+        <div class="table-card-header">
+            <h3><i class="fas fa-triangle-exclamation"></i> Reorder &amp; Stock-Out Risk <span class="count-badge">@Model.ReorderRisk.Count</span></h3>
+            <p>Items running low compared to their actual usage rate over the last 90 days — ranked most urgent first.</p>
+        </div>
+        @if (Model.ReorderRisk.Count == 0)
+        {
+            <div class="empty-state"><i class="fas fa-circle-check"></i><p>No @label.ToLower() items are currently at reorder risk.</p></div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table id="tbl-@(id)-reorder">
+                    <thead><tr>
+                        <th>Item Code</th><th>Item Name</th><th>Balance Qty</th>
+                        <th>Avg Daily Use</th><th>Days of Cover</th><th>Risk</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.ReorderRisk)
+                        {
+                            <tr>
+                                <td>@r.ItemCode</td>
+                                <td class="wrap">@r.ItemName</td>
+                                <td>@r.BalanceQty.ToString("N2")</td>
+                                <td>@r.AvgDailyConsumption.ToString("N2")</td>
+                                <td>@(r.DaysOfCover.HasValue ? r.DaysOfCover.Value.ToString("N1") : "—")</td>
+                                <td><span class="badge @r.RiskLevel.ToLower()">@r.RiskLevel</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pg-tbl-@(id)-reorder"></div>
+        }
+    </div>
+
+    <!-- Demand Trend -->
+    <div class="table-card">
+        <div class="table-card-header">
+            <h3><i class="fas fa-chart-line"></i> Demand Trend <span class="count-badge">@Model.DemandTrend.Count</span></h3>
+            <p>Issued quantity in the last 30 days vs. the 30 days before — shows where demand is rising or falling.</p>
+        </div>
+        @if (Model.DemandTrend.Count == 0)
+        {
+            <div class="empty-state"><i class="fas fa-chart-line"></i><p>No recent issuance activity to trend for @label.ToLower().</p></div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table id="tbl-@(id)-trend">
+                    <thead><tr>
+                        <th>Item Code</th><th>Item Name</th><th>Last 30 Days</th>
+                        <th>Prev 30 Days</th><th>Change</th><th>Trend</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var t in Model.DemandTrend)
+                        {
+                            <tr>
+                                <td>@t.ItemCode</td>
+                                <td class="wrap">@t.ItemName</td>
+                                <td>@t.Last30.ToString("N2")</td>
+                                <td>@t.Prev30.ToString("N2")</td>
+                                <td>@(t.ChangePercent.HasValue ? t.ChangePercent.Value.ToString("N1") + "%" : "—")</td>
+                                <td><span class="badge @t.Trend.ToLower()">@t.Trend</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pg-tbl-@(id)-trend"></div>
+        }
+    </div>
+
+    <!-- Slow-Moving / Dead Stock -->
+    <div class="table-card">
+        <div class="table-card-header">
+            <h3><i class="fas fa-box-archive"></i> Slow-Moving / Dead Stock <span class="count-badge">@Model.SlowMoving.Count</span></h3>
+            <p>Stock on hand with zero issuance in the last 90 days — capital tied up in unused inventory, largest quantity first.</p>
+        </div>
+        @if (Model.SlowMoving.Count == 0)
+        {
+            <div class="empty-state"><i class="fas fa-circle-check"></i><p>No slow-moving @label.ToLower() stock detected.</p></div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table id="tbl-@(id)-slow">
+                    <thead><tr>
+                        <th>Item Code</th><th>Item Name</th><th>Balance Qty</th>
+                        <th>Last Issued</th><th>Days Idle</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var sItem in Model.SlowMoving)
+                        {
+                            <tr>
+                                <td>@sItem.ItemCode</td>
+                                <td class="wrap">@sItem.ItemName</td>
+                                <td>@sItem.BalanceQty.ToString("N2")</td>
+                                <td>@(sItem.LastIssueDate.HasValue ? sItem.LastIssueDate.Value.ToString("dd-MMM-yyyy") : "Never")</td>
+                                <td>@(sItem.DaysSinceLastIssue.HasValue ? sItem.DaysSinceLastIssue.Value.ToString() : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pg-tbl-@(id)-slow"></div>
+        }
+    </div>
+
+    <!-- Excess vs Requirement Gap -->
+    <div class="table-card">
+        <div class="table-card-header">
+            <h3><i class="fas fa-scale-balanced"></i> Excess vs. Requirement Gap <span class="count-badge">@Model.ExcessGap.Count</span></h3>
+            <p>Current stock compared against open requirement (MRN / material requirement records) — shortages first, then excess.</p>
+        </div>
+        @if (Model.ExcessGap.Count == 0)
+        {
+            <div class="empty-state"><i class="fas fa-scale-balanced"></i><p>No open requirement data to compare @label.ToLower() stock against.</p></div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table id="tbl-@(id)-gap">
+                    <thead><tr>
+                        <th>Item Code</th><th>Item Name</th><th>Balance Qty</th>
+                        <th>Open Requirement</th><th>Gap</th><th>Status</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var g in Model.ExcessGap)
+                        {
+                            <tr>
+                                <td>@g.ItemCode</td>
+                                <td class="wrap">@g.ItemName</td>
+                                <td>@g.BalanceQty.ToString("N2")</td>
+                                <td>@g.OpenRequirement.ToString("N2")</td>
+                                <td>@g.Gap.ToString("N2")</td>
+                                <td><span class="badge @g.GapType.ToLower()">@g.GapType</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pg-tbl-@(id)-gap"></div>
+        }
+    </div>
+
+</div>

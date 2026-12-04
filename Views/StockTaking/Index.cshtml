@@ -1,0 +1,697 @@
+@{
+    var materialType = (string)ViewBag.MaterialType;
+    var userFactory = (string)ViewBag.UserFactoryCode;
+    ViewData["Title"] = "Stock Taking - " + materialType;
+}
+
+<div class="container-fluid px-2">
+    <div class="d-flex align-items-center justify-content-between mb-3 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-clipboard-list me-2"></i>Stock Taking - @materialType</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home"><i class="fas fa-home"></i></a>
+        </div>
+        <span class="badge fs-6" id="status-badge"></span>
+    </div>
+
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- ===== Session bar ===== -->
+    <div class="card border-0 shadow mb-3">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label class="field-label">Factory</label>
+                    <select class="form-select form-select-sm" id="factory-select"></select>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="field-label">Stock Take</label>
+                    <select class="form-select form-select-sm" id="session-select"></select>
+                </div>
+                <div class="col-12 col-md-6 d-flex flex-wrap gap-2 justify-content-md-end">
+                    <button class="btn btn-sm btn-success" id="btn-new"><i class="fas fa-plus me-1"></i>New Stock Take</button>
+                    <button class="btn btn-sm btn-warning d-none" id="btn-pause"><i class="fas fa-pause me-1"></i>Pause</button>
+                    <button class="btn btn-sm btn-primary d-none" id="btn-resume"><i class="fas fa-play me-1"></i>Resume</button>
+                    <button class="btn btn-sm btn-danger d-none" id="btn-complete"><i class="fas fa-flag-checkered me-1"></i>Complete</button>
+                    <button class="btn btn-sm btn-outline-secondary d-none" id="btn-log" data-bs-toggle="collapse" data-bs-target="#log-panel"><i class="fas fa-history me-1"></i>History</button>
+                </div>
+            </div>
+            <div class="small text-muted mt-2" id="session-info"></div>
+            <div class="collapse mt-2" id="log-panel">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light"><tr><th>Action</th><th>Date / Time</th><th>By</th><th>Note</th></tr></thead>
+                    <tbody id="log-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="no-session" class="card border-0 shadow mb-3">
+        <div class="card-body text-center text-muted py-5">
+            <i class="fas fa-clipboard-list fa-2x mb-2"></i>
+            <div>Select a stock take above, or click <b>New Stock Take</b> to start counting. Completed stock takes are in the <b>History</b> tab below.</div>
+        </div>
+    </div>
+
+    <div id="session-area">
+        <ul class="nav nav-tabs" role="tablist">
+            <li class="nav-item session-tab"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-count" type="button" id="tabbtn-count"><i class="fas fa-barcode me-1"></i>Scan &amp; Count</button></li>
+            <li class="nav-item session-tab"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-issuing" type="button" id="tabbtn-issuing"><i class="fas fa-truck-ramp-box me-1"></i>Issuing Tracking <span class="badge bg-secondary" id="issue-count-badge">0</span></button></li>
+            <li class="nav-item session-tab"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-itemwise" type="button" id="tabbtn-itemwise"><i class="fas fa-list-check me-1"></i>Item-wise Inventory</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-history" type="button" id="tabbtn-history"><i class="fas fa-clock-rotate-left me-1"></i>History</button></li>
+        </ul>
+
+        <div class="tab-content bg-white shadow rounded-bottom p-3 mb-4">
+
+            <!-- ===== TAB 1: Scan & Count ===== -->
+            <div class="tab-pane fade show active" id="tab-count">
+                <div id="locked-msg" class="alert alert-warning d-none mb-3"></div>
+
+                <div class="border rounded p-3">
+                    <div class="fw-bold mb-2"><i class="fas fa-barcode me-1"></i>Barcode Scan / Type</div>
+                    <div class="d-flex gap-2" style="max-width:620px;">
+                        <input type="text" class="form-control count-input" id="scan-input" placeholder="Scan the barcode, or type the Ref No and click Add" autocomplete="off" />
+                        <button class="btn btn-primary count-input text-nowrap" id="scan-add"><i class="fas fa-plus me-1"></i>Add</button>
+                    </div>
+                    <div class="form-text">
+                        Scanned = <span class="badge bg-primary">Scan</span> (added automatically, counted straight away).
+                        Typed by hand = <span class="badge bg-warning text-dark">Manual</span> (click Add).
+                        Both go straight into the Counted list. Stock Qty is taken from the Ref No's Balance Qty (Inventory Status).
+                    </div>
+                    <div class="small mt-2" id="scan-last"></div>
+                </div>
+
+                <!-- Counted list -->
+                <div class="mt-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span class="fw-bold"><i class="fas fa-check-circle text-success me-1"></i>Counted <span class="badge bg-success" id="counted-count">0</span>
+                            <span class="small text-muted fw-normal ms-2" id="counted-summary"></span></span>
+                        <input type="text" class="form-control form-control-sm" style="max-width:260px" id="counted-filter" placeholder="Filter barcode / item..." />
+                    </div>
+                    <div class="table-responsive border rounded" style="max-height:480px;">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th>Barcode</th><th>Mode</th><th>Item Code</th><th>Item Name</th>
+                                    <th>Factory</th><th>Warehouse</th><th>Rack</th><th>Shell</th><th>Bin</th>
+                                    <th class="text-end">Stock Qty</th><th>Remarks</th><th>Counted</th><th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="counted-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== TAB 2: Issuing Tracking ===== -->
+            <div class="tab-pane fade" id="tab-issuing">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="small text-muted" id="issue-info"></div>
+                    <button class="btn btn-sm btn-outline-primary" id="btn-issue-refresh"><i class="fas fa-rotate me-1"></i>Refresh</button>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6 col-md-3"><div class="stat-box"><div class="field-label">Issue Lines</div><div class="fs-5 fw-bold" id="is-lines">0</div></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-box"><div class="field-label">Issued Qty</div><div class="fs-5 fw-bold" id="is-qty">0</div></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-box"><div class="field-label">Counted Before Issue</div><div class="fs-5 fw-bold text-danger" id="is-before">0</div></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-box"><div class="field-label">Deducted From Count</div><div class="fs-5 fw-bold text-danger" id="is-adjust">0</div></div></div>
+                </div>
+                <div class="alert alert-info small py-2">
+                    Issues from this factory while the stock take is open. If a barcode was <b>counted before</b> it was issued, its issued qty is deducted from the count in the Item-wise tab.
+                </div>
+                <div class="table-responsive border rounded" style="max-height:560px;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr><th>Issued On</th><th>Issue Ref</th><th>Type</th><th>Barcode</th><th>Item Code</th><th>Item Name</th>
+                                <th class="text-end">Qty</th><th>To</th><th>By</th><th>Count Status</th><th class="text-end">Deducted</th></tr>
+                        </thead>
+                        <tbody id="issue-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ===== TAB 3: Item-wise Inventory ===== -->
+            <div class="tab-pane fade" id="tab-itemwise">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="d-flex flex-wrap gap-2">
+                        <input type="text" class="form-control form-control-sm" style="max-width:220px" id="iw-filter" placeholder="Filter item code / name..." />
+                        <select class="form-select form-select-sm" style="max-width:160px" id="iw-status">
+                            <option value="">All statuses</option>
+                            <option>Match</option><option>Short</option><option>Excess</option><option>Not Counted</option>
+                        </select>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary" id="btn-iw-refresh"><i class="fas fa-rotate me-1"></i>Refresh</button>
+                        <a class="btn btn-sm btn-success" id="btn-excel" href="#"><i class="fas fa-file-excel me-1"></i>Download Excel</a>
+                    </div>
+                </div>
+                <div class="small text-muted mb-2" id="iw-info"></div>
+                <div class="table-responsive border rounded" style="max-height:600px;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>Item Code</th><th>Item Name</th><th>UOM</th>
+                                <th class="text-end">Sys Barcodes</th><th class="text-end">System Qty</th>
+                                <th class="text-end">Scanned</th><th class="text-end">Scanned Qty</th><th class="text-end">Manual Qty</th>
+                                <th class="text-end">Total Counted</th><th class="text-end">Issued (during)</th><th class="text-end">Issued After Count</th>
+                                <th class="text-end">Adjusted Count</th><th class="text-end">Variance</th><th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="iw-body"></tbody>
+                        <tfoot class="table-light fw-bold" id="iw-foot"></tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ===== TAB 4: History (completed stock takes) ===== -->
+            <div class="tab-pane fade" id="tab-history">
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-6 col-md-2">
+                        <label class="field-label">Completed From</label>
+                        <input type="date" class="form-control form-control-sm" id="h-from" />
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="field-label">Completed To</label>
+                        <input type="date" class="form-control form-control-sm" id="h-to" />
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="field-label">Stock Take No / Remarks</label>
+                        <input type="text" class="form-control form-control-sm" id="h-q" placeholder="e.g. STA00001" />
+                    </div>
+                    <div class="col-12 col-md-4 d-flex gap-2">
+                        <button class="btn btn-sm btn-primary" id="btn-h-search"><i class="fas fa-search me-1"></i>Search</button>
+                        <button class="btn btn-sm btn-outline-secondary" id="btn-h-clear"><i class="fas fa-eraser me-1"></i>Clear</button>
+                    </div>
+                </div>
+                <div class="small text-muted mb-2" id="h-info"></div>
+                <div class="table-responsive border rounded" style="max-height:600px;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>Stock Take No</th><th>Factory</th><th>Started</th><th>Completed</th>
+                                <th class="text-end">Counted</th><th class="text-end">Scan</th><th class="text-end">Manual</th>
+                                <th class="text-end">Total Stock Qty</th><th class="text-end">Pauses</th><th>Remarks</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="h-body"></tbody>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                    <span class="small text-muted" id="h-pageinfo"></span>
+                    <nav><ul class="pagination pagination-sm mb-0" id="h-pager"></ul></nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- New stock take modal -->
+<div class="modal fade" id="newModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">New Stock Take - @materialType</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="field-label">Factory</label><div class="fw-semibold" id="new-factory"></div></div>
+                <label class="field-label">Remarks</label>
+                <input type="text" class="form-control" id="new-remarks" placeholder="e.g. Month-end count, Rack A-C" />
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-success" id="new-start"><i class="fas fa-play me-1"></i>Start</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit entry modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header"><h6 class="modal-title" id="edit-title">Edit</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <label class="field-label">Stock Qty</label>
+                <input type="number" step="0.01" min="0" class="form-control mb-2" id="edit-qty" />
+                <label class="field-label">Location Ref</label>
+                <input type="text" class="form-control mb-2" id="edit-location" />
+                <label class="field-label">Remarks</label>
+                <input type="text" class="form-control" id="edit-remarks" />
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-primary btn-sm" id="edit-save">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .bg-gradient-primary { background: linear-gradient(135deg, #4e73df 0%, #224abe 100%); }
+        .field-label { font-size:.72rem; font-weight:700; color:#4e5155; text-transform:uppercase; letter-spacing:.3px; margin-bottom:2px; }
+        .stat-box { border:1px solid #e3e6f0; border-radius:.5rem; padding:.5rem .75rem; background:#f8f9fc; }
+        #scan-input { font-size:1.25rem; font-weight:600; }
+        .nav-tabs .nav-link { font-weight:600; }
+        .tab-content { border:1px solid #dee2e6; border-top:0; }
+        .var-neg { color:#c0392b; font-weight:700; }
+        .var-pos { color:#d35400; font-weight:700; }
+        .flash { animation: flash 1.2s ease-out; }
+        @@keyframes flash { from { background:#d1e7dd; } to { background:transparent; } }
+    </style>
+}
+
+@section Scripts {
+    <script>
+    (function () {
+        const TYPE = '@materialType';
+        const USER_FACTORY = '@userFactory';
+        const $ = id => document.getElementById(id);
+
+        let session = null;      // current session detail
+        let entries = [];
+        let issueTimer = null;
+        let editingId = null;
+
+        // ---------- helpers ----------
+        function esc(s) {
+            if (s == null) return '';
+            return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+        }
+        function num(v) { return (Number(v) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function dt(v) {
+            if (!v) return '';
+            const d = new Date(v);
+            return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        }
+        function showAlert(message, type) {
+            const el = document.createElement('div');
+            el.className = 'alert alert-' + (type || 'info') + ' alert-dismissible fade show shadow';
+            el.innerHTML = esc(message) + '<button type="button" class="btn-close" data-bs-dismiss="alert"><\/button>';
+            $('alertContainer').appendChild(el);
+            setTimeout(() => el.remove(), 6000);
+        }
+        function beep(ok) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const o = ctx.createOscillator(); o.frequency.value = ok ? 880 : 220;
+                o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + (ok ? 0.08 : 0.3));
+            } catch (e) { }
+        }
+        function post(url, data) {
+            const body = new URLSearchParams();
+            Object.entries(data).forEach(([k, v]) => {
+                if (Array.isArray(v)) v.forEach(x => body.append(k, x));
+                else if (v !== null && v !== undefined) body.append(k, v);
+            });
+            return fetch(url, { method: 'POST', body }).then(r => r.json());
+        }
+        function get(url) { return fetch(url).then(r => r.json()); }
+        const isOpen = () => session && session.status === 'InProgress';
+
+        // ---------- factories & sessions ----------
+        function loadFactories() {
+            return get('/StockTaking/Factories').then(list => {
+                const sel = $('factory-select');
+                sel.innerHTML = list.map(f => '<option value="' + esc(f.factoryCode) + '">' + esc(f.factoryCode) + (f.factoryName ? ' - ' + esc(f.factoryName) : '') + '<\/option>').join('');
+                if (USER_FACTORY && list.some(f => f.factoryCode === USER_FACTORY)) sel.value = USER_FACTORY;
+            });
+        }
+
+        function loadSessions(selectId) {
+            const fc = $('factory-select').value || '';
+            return get('/StockTaking/Sessions?type=' + TYPE + '&factoryCode=' + encodeURIComponent(fc)).then(list => {
+                const sel = $('session-select');
+                const label = { InProgress: 'In Progress', Paused: 'Paused', Completed: 'Completed' };
+                sel.innerHTML = '<option value="">-- select --<\/option>' + list.map(s =>
+                    '<option value="' + s.id + '">' + esc(s.stockTakeNo) + ' | ' + label[s.status] + ' | ' + dt(s.startedOn) +
+                    ' | ' + s.counted + ' counted' + (s.remarks ? ' | ' + esc(s.remarks) : '') + '<\/option>').join('');
+                let pick = selectId;
+                if (!pick) { const open = list.find(s => s.status !== 'Completed'); if (open) pick = open.id; }
+                sel.value = pick ? String(pick) : '';
+                return openSession(sel.value);
+            });
+        }
+
+        function openSession(id) {
+            if (!id) { session = null; entries = []; renderSession(); return Promise.resolve(); }
+            return get('/StockTaking/SessionDetail?id=' + id).then(res => {
+                if (!res.success) { showAlert(res.message, 'danger'); return; }
+                session = res.session; entries = res.entries;
+                renderSession(res.log);
+                refreshActiveTab();
+            });
+        }
+
+        function reloadDetail() { return session ? openSession(session.id) : Promise.resolve(); }
+
+        function renderSession(log) {
+            const has = !!session;
+            $('no-session').classList.toggle('d-none', has);
+            // Without a stock take selected only the History tab is available.
+            document.querySelectorAll('.session-tab').forEach(li => li.classList.toggle('d-none', !has));
+            if (!has && !$('tab-history').classList.contains('active')) bootstrap.Tab.getOrCreateInstance($('tabbtn-history')).show();
+            $('btn-log').classList.toggle('d-none', !has);
+            ['btn-pause', 'btn-resume', 'btn-complete'].forEach(b => $(b).classList.add('d-none'));
+            const badge = $('status-badge');
+            if (!has) { badge.textContent = ''; $('session-info').textContent = ''; stopIssueTimer(); return; }
+
+            const st = session.status;
+            badge.className = 'badge fs-6 ' + (st === 'InProgress' ? 'bg-success' : st === 'Paused' ? 'bg-warning text-dark' : 'bg-secondary');
+            badge.textContent = session.stockTakeNo + ' - ' + (st === 'InProgress' ? 'In Progress' : st);
+            if (st === 'InProgress') { $('btn-pause').classList.remove('d-none'); $('btn-complete').classList.remove('d-none'); }
+            if (st === 'Paused') { $('btn-resume').classList.remove('d-none'); $('btn-complete').classList.remove('d-none'); }
+
+            $('session-info').innerHTML = 'Factory <b>' + esc(session.factoryCode) + '<\/b> &middot; started ' + dt(session.startedOn) + ' by ' + esc(session.startedBy) +
+                (session.completedOn ? ' &middot; completed ' + dt(session.completedOn) + ' by ' + esc(session.completedBy) : '') +
+                (session.remarks ? ' &middot; ' + esc(session.remarks) : '');
+
+            if (log) {
+                $('log-body').innerHTML = log.map(l => '<tr><td>' + esc(l.action) + '<\/td><td>' + dt(l.actionOn) + '<\/td><td>' + esc(l.actionBy) + '<\/td><td>' + esc(l.note) + '<\/td><\/tr>').join('');
+            }
+
+            // lock inputs unless in progress
+            document.querySelectorAll('.count-input').forEach(el => el.disabled = !isOpen());
+            const locked = $('locked-msg');
+            if (st === 'Paused') { locked.textContent = 'This stock take is paused. Click Resume to continue counting.'; locked.classList.remove('d-none'); }
+            else if (st === 'Completed') { locked.textContent = 'This stock take is completed. You can still view the reports and download Excel.'; locked.classList.remove('d-none'); }
+            else locked.classList.add('d-none');
+
+            $('btn-excel').href = '/StockTaking/ExportExcel?sessionId=' + session.id;
+            renderEntries();
+            if (isOpen()) $('scan-input').focus();
+        }
+
+        // ---------- entries ----------
+        function renderEntries() {
+            const counted = entries.filter(e => e.entryStatus === 'Confirmed');
+            $('counted-count').textContent = counted.length;
+            const scanQty = counted.filter(e => e.entryMode === 'Scan').reduce((a, e) => a + e.countedQty, 0);
+            const manQty = counted.filter(e => e.entryMode === 'Manual').reduce((a, e) => a + e.countedQty, 0);
+            $('counted-summary').textContent = 'Scanned ' + counted.filter(e => e.entryMode === 'Scan').length + ' (' + num(scanQty) + ') · Manual ' +
+                counted.filter(e => e.entryMode === 'Manual').length + ' (' + num(manQty) + ')';
+            renderCounted();
+        }
+
+        function renderCounted() {
+            const f = $('counted-filter').value.trim().toLowerCase();
+            const rows = entries.filter(e => e.entryStatus === 'Confirmed').filter(e => !f ||
+                [e.barcode, e.itemCode, e.itemName, e.locationRefNo].concat(locParts(e)).some(x => (x || '').toLowerCase().includes(f)));
+            const isOpenNow = isOpen();
+            $('counted-body').innerHTML = rows.length ? rows.map(e => {
+                return '<tr data-id="' + e.id + '">' +
+                    '<td class="fw-semibold">' + (e.barcode ? esc(e.barcode) : '<span class="text-muted">(no barcode)<\/span>') + '<\/td>' +
+                    '<td><span class="badge ' + (e.entryMode === 'Scan' ? 'bg-primary' : 'bg-warning text-dark') + '">' + esc(e.entryMode) + '<\/span><\/td>' +
+                    '<td>' + esc(e.itemCode) + '<\/td><td>' + esc(e.itemName) + '<\/td>' +
+                    locParts(e).map(x => '<td>' + esc(x) + '<\/td>').join('') +
+                    '<td class="text-end fw-semibold">' + num(e.countedQty) + ' ' + esc(e.uom || '') + '<\/td>' +
+                    '<td>' + esc(e.remarks) + '<\/td><td class="small">' + dt(e.createdOn) + ' ' + esc(e.createdBy) + '<\/td>' +
+                    '<td class="text-nowrap">' + (isOpenNow
+                        ? '<button class="btn btn-link btn-sm p-0 me-2 act-edit" data-id="' + e.id + '"><i class="fas fa-pen"><\/i><\/button>' +
+                          '<button class="btn btn-link btn-sm p-0 text-danger act-del" data-id="' + e.id + '"><i class="fas fa-trash"><\/i><\/button>' : '') + '<\/td><\/tr>';
+            }).join('') : '<tr><td colspan="13" class="text-center text-muted py-3">Nothing counted yet.<\/td><\/tr>';
+        }
+
+        // The entry's location as Factory / Warehouse / Rack / Shell / Bin (decoded from its Location Ref No).
+        function locParts(e) {
+            const l = e.location || {};
+            return [l.factory, l.warehouse, l.rack, l.shell, l.bin];
+        }
+
+        // ---------- scan / type ----------
+        // One box for both. A barcode scanner "types" the whole code in a few
+        // milliseconds; a person takes far longer between keys. So fast input
+        // = Scan, anything slower (or pasted, or the Add button) = Manual.
+        // Scan   -> added automatically (on the scanner's Enter, or when the
+        //           fast input stops, for scanners that don't send Enter).
+        // Manual -> only added when the user clicks Add.
+        const SCAN_MS_PER_CHAR = 35;
+        const SCAN_IDLE_MS = 120;
+        let keyTimes = [];
+        let pasted = false;
+        let scanIdleTimer = null;
+        $('scan-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(scanIdleTimer);
+                const barcode = $('scan-input').value.trim();
+                if (!barcode) return;
+                if (detectMode(barcode, false) === 'Scan') doScan(false);
+                else $('scan-last').innerHTML = '<span class="text-warning-emphasis"><i class="fas fa-keyboard me-1"><\/i>Typed by hand - click <b>Add<\/b> to add it as Manual.<\/span>';
+                return;
+            }
+            if (e.key.length === 1) keyTimes.push(performance.now());
+        });
+        $('scan-input').addEventListener('input', function () {
+            clearTimeout(scanIdleTimer);
+            if (!this.value) { keyTimes = []; pasted = false; return; }
+            if (detectMode(this.value.trim(), false) === 'Scan')
+                scanIdleTimer = setTimeout(() => doScan(false), SCAN_IDLE_MS);
+        });
+        $('scan-input').addEventListener('paste', () => { pasted = true; });
+        $('scan-add').addEventListener('click', () => { clearTimeout(scanIdleTimer); doScan(true); });
+
+        function detectMode(barcode, viaButton) {
+            if (viaButton || pasted || keyTimes.length < 4 || keyTimes.length < barcode.length) return 'Manual';
+            const avg = (keyTimes[keyTimes.length - 1] - keyTimes[0]) / (keyTimes.length - 1);
+            return avg <= SCAN_MS_PER_CHAR ? 'Scan' : 'Manual';
+        }
+
+        function doScan(viaButton) {
+            const barcode = $('scan-input').value.trim();
+            if (!barcode || !isOpen()) return;
+            const mode = detectMode(barcode, viaButton);
+            $('scan-input').value = ''; keyTimes = []; pasted = false;
+            post('/StockTaking/AddScan', { sessionId: session.id, barcode, mode }).then(res => {
+                if (!res.success) {
+                    beep(false);
+                    $('scan-last').innerHTML = '<span class="text-danger"><i class="fas fa-times-circle me-1"><\/i>' + esc(res.message) + '<\/span>';
+                    $('scan-input').focus();
+                    return;
+                }
+                beep(true);
+                const badge = mode === 'Scan' ? '<span class="badge bg-primary me-1">Scan<\/span>' : '<span class="badge bg-warning text-dark me-1">Manual<\/span>';
+                $('scan-last').innerHTML = badge + '<span class="text-success">' + esc(res.message) + '<\/span>' +
+                    (res.warning ? '<br><span class="text-warning-emphasis"><i class="fas fa-exclamation-triangle me-1"><\/i>' + esc(res.warning) + '<\/span>' : '');
+                reloadDetail().then(() => {
+                    const tr = document.querySelector('#counted-body tr[data-id="' + res.id + '"]');
+                    if (tr) tr.classList.add('flash');
+                    $('scan-input').focus();
+                });
+            }).catch(err => { console.error(err); showAlert('Save failed.', 'danger'); });
+        }
+
+
+        // ---------- edit / delete ----------
+        const editModal = new bootstrap.Modal($('editModal'));
+        document.addEventListener('click', function (e) {
+            const edit = e.target.closest('.act-edit');
+            const del = e.target.closest('.act-del');
+            if (edit) {
+                const en = entries.find(x => x.id == edit.dataset.id); if (!en) return;
+                editingId = en.id;
+                $('edit-title').textContent = 'Edit ' + (en.barcode || en.itemCode);
+                $('edit-qty').value = en.countedQty;
+                $('edit-qty').readOnly = true;   // Stock Qty = the Ref No's system Balance Qty, not typed
+                $('edit-location').value = en.locationRefNo || ''; $('edit-remarks').value = en.remarks || '';
+                editModal.show();
+            }
+            if (del) {
+                const en = entries.find(x => x.id == del.dataset.id); if (!en) return;
+                if (!confirm('Remove ' + (en.barcode || en.itemCode) + ' from this stock take?')) return;
+                post('/StockTaking/DeleteEntry', { sessionId: session.id, id: en.id }).then(res => {
+                    showAlert(res.message, res.success ? 'success' : 'danger'); reloadDetail();
+                });
+            }
+        });
+        $('edit-save').addEventListener('click', function () {
+            const qty = $('edit-qty').value.trim();
+            if (qty === '') { showAlert('Enter a qty.', 'warning'); return; }
+            post('/StockTaking/UpdateEntry', { sessionId: session.id, id: editingId, countedQty: qty,
+                locationRefNo: $('edit-location').value, remarks: $('edit-remarks').value }).then(res => {
+                showAlert(res.message, res.success ? 'success' : 'danger');
+                if (res.success) { editModal.hide(); reloadDetail(); }
+            });
+        });
+        $('counted-filter').addEventListener('input', renderCounted);
+
+        // ---------- session actions ----------
+        const newModal = new bootstrap.Modal($('newModal'));
+        $('btn-new').addEventListener('click', function () {
+            const fc = $('factory-select').value;
+            if (!fc) { showAlert('Select a factory first.', 'warning'); return; }
+            $('new-factory').textContent = fc; $('new-remarks').value = '';
+            newModal.show();
+        });
+        $('new-start').addEventListener('click', function () {
+            post('/StockTaking/StartSession', { type: TYPE, factoryCode: $('factory-select').value, remarks: $('new-remarks').value }).then(res => {
+                showAlert(res.message, res.success ? 'success' : 'warning');
+                newModal.hide();
+                if (res.success) loadSessions(res.id);
+                else if (res.existingId) loadSessions(res.existingId);
+            });
+        });
+        function sessionAction(url, promptText, doneMsgType) {
+            const note = promptText ? prompt(promptText, '') : '';
+            if (note === null) return;
+            post(url, { id: session.id, note }).then(res => {
+                showAlert(res.message, res.success ? (doneMsgType || 'success') : 'danger');
+                loadSessions(session.id);
+            });
+        }
+        $('btn-pause').addEventListener('click', () => sessionAction('/StockTaking/Pause', 'Pause reason (optional) - e.g. end of day, continue tomorrow:', 'warning'));
+        $('btn-resume').addEventListener('click', () => sessionAction('/StockTaking/Resume', null));
+        $('btn-complete').addEventListener('click', function () {
+            if (!confirm('Complete stock take ' + session.stockTakeNo + '? No more counting will be allowed and the system qty will be frozen for the report.')) return;
+            sessionAction('/StockTaking/Complete', null);
+        });
+        $('factory-select').addEventListener('change', () => {
+            loadSessions();
+            if ($('tab-history').classList.contains('active')) loadHistory();
+        });
+        $('session-select').addEventListener('change', function () {
+            openSession(this.value).then(() => {
+                if (session) bootstrap.Tab.getOrCreateInstance($('tabbtn-count')).show();
+            });
+        });
+
+        // ---------- issuing tracking ----------
+        function loadIssuing() {
+            if (!session) return;
+            get('/StockTaking/IssuingTracking?sessionId=' + session.id).then(res => {
+                if (!res.success) return;
+                $('issue-count-badge').textContent = res.rows.length;
+                $('issue-count-badge').className = 'badge ' + (res.rows.length ? 'bg-danger' : 'bg-secondary');
+                $('issue-info').textContent = 'Issues from ' + session.factoryCode + ' between ' + dt(res.from) + ' and ' + (res.to ? dt(res.to) : 'now');
+                $('is-lines').textContent = res.rows.length;
+                $('is-qty').textContent = num(res.totalQty);
+                $('is-before').textContent = res.rows.filter(r => r.countState === 'Counted before issue').length;
+                $('is-adjust').textContent = num(res.adjustQty);
+                const cls = { 'Counted before issue': 'bg-danger', 'Counted after issue': 'bg-success', 'Not counted yet': 'bg-secondary' };
+                $('issue-body').innerHTML = res.rows.length ? res.rows.map(r =>
+                    '<tr><td class="small">' + dt(r.issuedOn) + '<\/td><td>' + esc(r.refNo) + '<\/td><td>' + esc(r.issueType) + '<\/td>' +
+                    '<td class="fw-semibold">' + esc(r.barcode) + '<\/td><td>' + esc(r.itemCode) + '<\/td><td>' + esc(r.itemName) + '<\/td>' +
+                    '<td class="text-end">' + num(r.qty) + '<\/td><td>' + esc(r.toFactory) + '<\/td><td>' + esc(r.issuedBy) + '<\/td>' +
+                    '<td><span class="badge ' + (cls[r.countState] || 'bg-secondary') + '">' + esc(r.countState) + '<\/span>' +
+                    (r.countedOn ? '<div class="small text-muted">counted ' + dt(r.countedOn) + '<\/div>' : '') + '<\/td>' +
+                    '<td class="text-end ' + (r.adjustQty > 0 ? 'var-neg' : '') + '">' + (r.adjustQty > 0 ? '-' + num(r.adjustQty) : '') + '<\/td><\/tr>').join('')
+                    : '<tr><td colspan="11" class="text-center text-muted py-3">No issuing during this stock take.<\/td><\/tr>';
+            });
+        }
+        function stopIssueTimer() { if (issueTimer) { clearInterval(issueTimer); issueTimer = null; } }
+        $('btn-issue-refresh').addEventListener('click', loadIssuing);
+
+        // ---------- item-wise ----------
+        let iwRows = [];
+        function loadItemWise() {
+            if (!session) return;
+            $('iw-body').innerHTML = '<tr><td colspan="14" class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin me-1"><\/i>Loading...<\/td><\/tr>';
+            get('/StockTaking/ItemWise?sessionId=' + session.id).then(res => {
+                if (!res.success) return;
+                iwRows = res.rows;
+                $('iw-info').textContent = res.snapshot ? 'System Qty is frozen as at completion.' : 'System Qty is the live balance for ' + session.factoryCode + '. Adjusted Count = Total Counted - Issued After Count. Variance = Adjusted Count - System Qty.';
+                renderItemWise();
+            });
+        }
+        function renderItemWise() {
+            const f = $('iw-filter').value.trim().toLowerCase();
+            const st = $('iw-status').value;
+            const rows = iwRows.filter(r => (!st || r.status === st) && (!f || (r.itemCode || '').toLowerCase().includes(f) || (r.itemName || '').toLowerCase().includes(f)));
+            const badge = { Match: 'bg-success', Short: 'bg-danger', Excess: 'bg-warning text-dark', 'Not Counted': 'bg-secondary' };
+            $('iw-body').innerHTML = rows.length ? rows.map(r =>
+                '<tr><td class="fw-semibold">' + esc(r.itemCode) + '<\/td><td>' + esc(r.itemName) + '<\/td><td>' + esc(r.uom) + '<\/td>' +
+                '<td class="text-end">' + r.systemBarcodes + '<\/td><td class="text-end">' + num(r.systemQty) + '<\/td>' +
+                '<td class="text-end">' + r.scannedBarcodes + '<\/td><td class="text-end">' + num(r.scannedQty) + '<\/td><td class="text-end">' + num(r.manualQty) + '<\/td>' +
+                '<td class="text-end fw-semibold">' + num(r.countedQty) + '<\/td><td class="text-end">' + num(r.issuedQty) + '<\/td>' +
+                '<td class="text-end">' + num(r.issuedAfterCountQty) + '<\/td><td class="text-end fw-semibold">' + num(r.adjustedQty) + '<\/td>' +
+                '<td class="text-end ' + (r.variance < 0 ? 'var-neg' : r.variance > 0 ? 'var-pos' : '') + '">' + num(r.variance) + '<\/td>' +
+                '<td><span class="badge ' + (badge[r.status] || 'bg-light text-dark') + '">' + esc(r.status) + '<\/span><\/td><\/tr>').join('')
+                : '<tr><td colspan="14" class="text-center text-muted py-3">No items.<\/td><\/tr>';
+            const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
+            $('iw-foot').innerHTML = rows.length ? '<tr><td colspan="3">TOTAL (' + rows.length + ' items)<\/td>' +
+                '<td class="text-end">' + sum('systemBarcodes') + '<\/td><td class="text-end">' + num(sum('systemQty')) + '<\/td>' +
+                '<td class="text-end">' + sum('scannedBarcodes') + '<\/td><td class="text-end">' + num(sum('scannedQty')) + '<\/td><td class="text-end">' + num(sum('manualQty')) + '<\/td>' +
+                '<td class="text-end">' + num(sum('countedQty')) + '<\/td><td class="text-end">' + num(sum('issuedQty')) + '<\/td><td class="text-end">' + num(sum('issuedAfterCountQty')) + '<\/td>' +
+                '<td class="text-end">' + num(sum('adjustedQty')) + '<\/td><td class="text-end">' + num(sum('variance')) + '<\/td><td><\/td><\/tr>' : '';
+        }
+        $('iw-filter').addEventListener('input', renderItemWise);
+        $('iw-status').addEventListener('change', renderItemWise);
+        $('btn-iw-refresh').addEventListener('click', loadItemWise);
+
+        // ---------- history (completed stock takes) ----------
+        let historyPage = 1;
+        function loadHistory(page) {
+            historyPage = page || 1;
+            const qs = new URLSearchParams({ type: TYPE, factoryCode: $('factory-select').value || '',
+                from: $('h-from').value, to: $('h-to').value, q: $('h-q').value.trim(), page: historyPage });
+            $('h-body').innerHTML = '<tr><td colspan="11" class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin me-1"><\/i>Loading...<\/td><\/tr>';
+            get('/StockTaking/History?' + qs).then(res => {
+                // Page past the end (e.g. after a filter change) -> go back to page 1.
+                if (!res.rows.length && historyPage > 1) { loadHistory(1); return; }
+                const list = res.rows;
+                $('h-info').textContent = res.total + ' completed stock take(s)' + ($('factory-select').value ? ' for ' + $('factory-select').value : '') + '.';
+                renderHistoryPager(res.total, res.page, res.pageSize);
+                $('h-body').innerHTML = list.length ? list.map(h =>
+                    '<tr><td class="fw-semibold">' + esc(h.stockTakeNo) + '<\/td><td>' + esc(h.factoryCode) + '<\/td>' +
+                    '<td class="small">' + dt(h.startedOn) + '<br>' + esc(h.startedBy) + '<\/td>' +
+                    '<td class="small">' + dt(h.completedOn) + '<br>' + esc(h.completedBy) + '<\/td>' +
+                    '<td class="text-end">' + h.counted + '<\/td><td class="text-end">' + h.scanned + '<\/td><td class="text-end">' + h.manual + '<\/td>' +
+                    '<td class="text-end fw-semibold">' + num(h.totalQty) + '<\/td><td class="text-end">' + h.pauses + '<\/td>' +
+                    '<td>' + esc(h.remarks) + '<\/td>' +
+                    '<td class="text-nowrap">' +
+                        '<button class="btn btn-sm btn-outline-primary me-1 h-view" data-id="' + h.id + '" data-no="' + esc(h.stockTakeNo) + '"><i class="fas fa-eye me-1"><\/i>View<\/button>' +
+                        '<a class="btn btn-sm btn-success" href="/StockTaking/ExportExcel?sessionId=' + h.id + '"><i class="fas fa-file-excel me-1"><\/i>Excel<\/a>' +
+                    '<\/td><\/tr>').join('')
+                    : '<tr><td colspan="11" class="text-center text-muted py-3">No completed stock takes found.<\/td><\/tr>';
+            }).catch(err => { console.error(err); showAlert('Could not load history.', 'danger'); });
+        }
+        function renderHistoryPager(total, page, size) {
+            const pages = Math.max(1, Math.ceil(total / size));
+            $('h-pageinfo').textContent = total ? 'Showing ' + ((page - 1) * size + 1) + '-' + Math.min(page * size, total) + ' of ' + total + ' · Page ' + page + ' of ' + pages : '';
+            if (pages <= 1) { $('h-pager').innerHTML = ''; return; }
+            const item = (p, label, disabled, active) =>
+                '<li class="page-item' + (disabled ? ' disabled' : '') + (active ? ' active' : '') + '">' +
+                '<a class="page-link" href="#" data-page="' + p + '">' + label + '<\/a><\/li>';
+            // Up to 5 page numbers around the current page.
+            let start = Math.max(1, page - 2), end = Math.min(pages, start + 4);
+            start = Math.max(1, end - 4);
+            let html = item(page - 1, '&laquo; Prev', page === 1, false);
+            if (start > 1) html += item(1, '1', false, false) + (start > 2 ? '<li class="page-item disabled"><span class="page-link">…<\/span><\/li>' : '');
+            for (let p = start; p <= end; p++) html += item(p, p, false, p === page);
+            if (end < pages) html += (end < pages - 1 ? '<li class="page-item disabled"><span class="page-link">…<\/span><\/li>' : '') + item(pages, pages, false, false);
+            html += item(page + 1, 'Next &raquo;', page === pages, false);
+            $('h-pager').innerHTML = html;
+        }
+        $('h-pager').addEventListener('click', function (e) {
+            const a = e.target.closest('a[data-page]'); if (!a) return;
+            e.preventDefault();
+            if (a.parentElement.classList.contains('disabled') || a.parentElement.classList.contains('active')) return;
+            loadHistory(parseInt(a.dataset.page, 10));
+        });
+        $('btn-h-search').addEventListener('click', () => loadHistory(1));
+        $('h-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadHistory(1); } });
+        $('btn-h-clear').addEventListener('click', () => { $('h-from').value = ''; $('h-to').value = ''; $('h-q').value = ''; loadHistory(1); });
+        $('tabbtn-history').addEventListener('shown.bs.tab', () => loadHistory(historyPage));
+        // View = open that stock take and show its Item-wise report.
+        $('h-body').addEventListener('click', function (e) {
+            const btn = e.target.closest('.h-view'); if (!btn) return;
+            const sel = $('session-select');
+            if (!sel.querySelector('option[value="' + btn.dataset.id + '"]')) {
+                const o = document.createElement('option'); o.value = btn.dataset.id; o.textContent = btn.dataset.no + ' | Completed';
+                sel.appendChild(o);
+            }
+            sel.value = btn.dataset.id;
+            openSession(btn.dataset.id).then(() => bootstrap.Tab.getOrCreateInstance($('tabbtn-itemwise')).show());
+        });
+
+        // ---------- tab switching ----------
+        function refreshActiveTab() {
+            loadIssuing(); // keeps the tab badge current
+            if ($('tab-itemwise').classList.contains('active')) loadItemWise();
+            stopIssueTimer();
+            if (isOpen()) issueTimer = setInterval(loadIssuing, 60000);
+        }
+        $('tabbtn-issuing').addEventListener('shown.bs.tab', loadIssuing);
+        $('tabbtn-itemwise').addEventListener('shown.bs.tab', loadItemWise);
+
+        // ---------- init ----------
+        loadFactories().then(() => loadSessions());
+    })();
+    </script>
+}

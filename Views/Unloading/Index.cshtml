@@ -1,0 +1,1214 @@
+﻿@model IEnumerable<StoresManagementSystem.Models.Unloading>
+@{
+    ViewData["Title"] = "Unloading Management";
+}
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background - Matching Style Screen -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-truck-loading me-2"></i>Unloading Management</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+     
+    </div>
+
+    <div id="alertContainer"></div>
+
+    <!-- Status Cards -->
+    <div class="row mb-4">
+        <div class="col-xl-4 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Inspection</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="inspectionCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-search fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-4 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Stored</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="storedCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-warehouse fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-4 col-md-6 mb-4">
+            <div class="card border-left-danger shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Mismatch</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="mismatchCount">0</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-exclamation-triangle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <div>
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-cogs me-2"></i>Unloading Process
+                </h6>
+            </div>
+            <div class="d-flex">
+                <button class="btn btn-sm btn-outline-primary me-2" onclick="loadStatusCounts()">
+                    <i class="fas fa-sync-alt me-1"></i>Refresh Counts
+                </button>
+                <div class="dropdown no-arrow">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="unloadingDropdownMenu"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow animated--fade-in" aria-labelledby="unloadingDropdownMenu">
+                        <li><h6 class="dropdown-header">Quick Actions</h6></li>
+                        <li><a class="dropdown-item" href="#" onclick="switchTab('storing')"><i class="fas fa-warehouse me-2"></i>Go to Storing</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="switchTab('inspection')"><i class="fas fa-search me-2"></i>Go to Inspection</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="switchTab('mismatch')"><i class="fas fa-exclamation-triangle me-2"></i>Go to Mismatch</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="switchTab('status')"><i class="fas fa-chart-bar me-2"></i>View Status</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="/Home/Index"><i class="fas fa-home me-2"></i>Back to Home</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <ul class="nav nav-tabs" id="unloadingTabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" id="storing-tab" data-bs-toggle="tab" data-bs-target="#storing" type="button">
+                        <i class="fas fa-warehouse me-2"></i>Storing
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="inspection-tab" data-bs-toggle="tab" data-bs-target="#inspection" type="button">
+                        <i class="fas fa-search me-2"></i>Inspection
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="mismatch-tab" data-bs-toggle="tab" data-bs-target="#mismatch" type="button">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Mismatch
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="status-tab" data-bs-toggle="tab" data-bs-target="#status" type="button">
+                        <i class="fas fa-chart-bar me-2"></i>Status
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="unloadingTabContent">
+                
+                <!-- STORING TAB -->
+                <div class="tab-pane fade show active p-4" id="storing" role="tabpanel">
+                    <div class="card border-info mb-4 location-mode-card">
+                        <div class="card-body py-2">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="storingMode" id="storModeScan" value="scan" checked>
+                                <label class="form-check-label" for="storModeScan"><i class="fas fa-barcode me-1"></i>Scan / Type</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="storingMode" id="storModeManual" value="manual">
+                                <label class="form-check-label" for="storModeManual"><i class="fas fa-list-alt me-1"></i>Manual Select</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="fw-bold">Roll Count</label>
+                            <input type="number" class="form-control" id="storingRollCount" readonly>
+                        </div>
+                    </div>
+                    <div id="storingContainer">
+                        <div class="card mb-3 storing-group" data-idx="0">
+                            <div class="card-header bg-light d-flex justify-content-between">
+                                <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-success"></i>Location Group 1</h6>
+                                <button type="button" class="btn btn-outline-danger btn-sm btn-remove-stor-group d-none">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="stor-scan-mode">
+                                    <div class="mb-3">
+                                        <label class="fw-bold">Location</label>
+                                        <input type="text" class="form-control form-control-lg location-input" id="storingLocation_0" placeholder="Scan barcode...">
+                                    </div>
+                                </div>
+                                <div class="stor-manual-mode d-none">
+                                    <div class="row mb-3">
+                                        <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="storFactory_0" data-tab="storing" data-idx="0" data-type="factory"><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="storWarehouse_0" data-tab="storing" data-idx="0" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="storRack_0" data-tab="storing" data-idx="0" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="storShell_0" data-tab="storing" data-idx="0" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="storBin_0" data-tab="storing" data-idx="0" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                                    </div>
+                                    <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="storingLocation_0" readonly></div>
+                                </div>
+                                <div class="refno-container" id="storRef_0">
+                                    <div class="row mb-2 refno-row">
+                                        <div class="col-md-10"><input type="text" class="form-control refno-input" id="storRefNo_0_0" placeholder="Scan Ref No..."></div>
+                                        <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-tab="storing" data-group="0">
+                                    <i class="fas fa-plus"></i> Add Ref
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary mb-3" id="btnAddStorGroup">
+                        <i class="fas fa-plus me-2"></i>Add Location
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="saveData('storing')">
+                        <i class="fas fa-save me-2"></i>Save Storing
+                    </button>
+                </div>
+
+                <!-- INSPECTION TAB -->
+                <div class="tab-pane fade p-4" id="inspection" role="tabpanel">
+                    <div class="card border-info mb-4 location-mode-card">
+                        <div class="card-body py-2">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="inspectionMode" id="inspModeScan" value="scan" checked>
+                                <label class="form-check-label" for="inspModeScan"><i class="fas fa-barcode me-1"></i>Scan / Type</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="inspectionMode" id="inspModeManual" value="manual">
+                                <label class="form-check-label" for="inspModeManual"><i class="fas fa-list-alt me-1"></i>Manual Select</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="fw-bold">Roll Count</label>
+                            <input type="number" class="form-control" id="inspectionRollCount" readonly>
+                        </div>
+                    </div>
+                    <div id="inspectionContainer">
+                        <div class="card mb-3 inspection-group" data-idx="0">
+                            <div class="card-header bg-light d-flex justify-content-between">
+                                <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-primary"></i>Location Group 1</h6>
+                                <button type="button" class="btn btn-outline-danger btn-sm btn-remove-insp-group d-none">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="insp-scan-mode">
+                                    <div class="mb-3">
+                                        <label class="fw-bold">Location</label>
+                                        <input type="text" class="form-control form-control-lg location-input" id="location_0" placeholder="Scan barcode...">
+                                    </div>
+                                </div>
+                                <div class="insp-manual-mode d-none">
+                                    <div class="row mb-3">
+                                        <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="inspFactory_0" data-tab="inspection" data-idx="0" data-type="factory"><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="inspWarehouse_0" data-tab="inspection" data-idx="0" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="inspRack_0" data-tab="inspection" data-idx="0" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="inspShell_0" data-tab="inspection" data-idx="0" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="inspBin_0" data-tab="inspection" data-idx="0" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                                    </div>
+                                    <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="location_0" readonly></div>
+                                </div>
+                                <div class="refno-container" id="inspRef_0">
+                                    <div class="row mb-2 refno-row">
+                                        <div class="col-md-10"><input type="text" class="form-control refno-input" id="inspRefNo_0_0" placeholder="Scan Ref No..."></div>
+                                        <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-tab="inspection" data-group="0">
+                                    <i class="fas fa-plus"></i> Add Ref
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary mb-3" id="btnAddInspGroup">
+                        <i class="fas fa-plus me-2"></i>Add Location
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="saveData('inspection')">
+                        <i class="fas fa-save me-2"></i>Save Inspection
+                    </button>
+                </div>
+
+                <!-- MISMATCH TAB -->
+                <div class="tab-pane fade p-4" id="mismatch" role="tabpanel">
+                    <div class="card border-info mb-4 location-mode-card">
+                        <div class="card-body py-2">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="mismatchMode" id="mismModeScan" value="scan" checked>
+                                <label class="form-check-label" for="mismModeScan"><i class="fas fa-barcode me-1"></i>Scan / Type</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="mismatchMode" id="mismModeManual" value="manual">
+                                <label class="form-check-label" for="mismModeManual"><i class="fas fa-list-alt me-1"></i>Manual Select</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="fw-bold">Roll Count</label>
+                            <input type="number" class="form-control" id="mismatchRollCount" readonly>
+                        </div>
+                    </div>
+                    <div id="mismatchContainer">
+                        <div class="card mb-3 mismatch-group" data-idx="0">
+                            <div class="card-header bg-light d-flex justify-content-between">
+                                <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-danger"></i>Location Group 1</h6>
+                                <button type="button" class="btn btn-outline-danger btn-sm btn-remove-mism-group d-none">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="mism-scan-mode">
+                                    <div class="mb-3">
+                                        <label class="fw-bold">Location</label>
+                                        <input type="text" class="form-control form-control-lg location-input" id="mismatchLocation_0" placeholder="Scan barcode...">
+                                    </div>
+                                </div>
+                                <div class="mism-manual-mode d-none">
+                                    <div class="row mb-3">
+                                        <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="mismFactory_0" data-tab="mismatch" data-idx="0" data-type="factory"><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="mismWarehouse_0" data-tab="mismatch" data-idx="0" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="mismRack_0" data-tab="mismatch" data-idx="0" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="mismShell_0" data-tab="mismatch" data-idx="0" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                                        <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="mismBin_0" data-tab="mismatch" data-idx="0" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                                    </div>
+                                    <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="mismatchLocation_0" readonly></div>
+                                </div>
+                                <div class="refno-container" id="mismRef_0">
+                                    <div class="row mb-2 refno-row">
+                                        <div class="col-md-5"><input type="text" class="form-control refno-input" id="mismRefNo_0_0" placeholder="Scan Ref No..."></div>
+                                        <div class="col-md-5"><input type="text" class="form-control comment-input" id="mismComment_0_0" placeholder="Comment..."></div>
+                                        <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-tab="mismatch" data-group="0">
+                                    <i class="fas fa-plus"></i> Add Ref
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary mb-3" id="btnAddMismGroup">
+                        <i class="fas fa-plus me-2"></i>Add Location
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="saveData('mismatch')">
+                        <i class="fas fa-save me-2"></i>Save Mismatch
+                    </button>
+                </div>
+
+                <!-- STATUS TAB -->
+                <div class="tab-pane fade p-4" id="status" role="tabpanel">
+                    <button class="btn btn-sm btn-primary mb-3" onclick="loadStatus()">
+                        <i class="fas fa-sync-alt me-1"></i>Refresh
+                    </button>
+                    <div id="statusReportContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .border-left-info { border-left: 0.25rem solid #36b9cc !important; }
+        .border-left-success { border-left: 0.25rem solid #1cc88a !important; }
+        .border-left-danger { border-left: 0.25rem solid #e74a3b !important; }
+        .location-mode-card { border-left: 4px solid #36b9cc; }
+
+        .form-check-input:checked + .form-check-label {
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .manual-dd:disabled {
+            background-color: #f8f9fc;
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+
+        .dropdown-menu {
+            border: none;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            border-radius: 0.5rem;
+        }
+
+        .dropdown-item {
+            padding: 0.5rem 1.25rem;
+        }
+
+        .dropdown-item:hover {
+            background-color: rgba(78, 115, 223, 0.1);
+        }
+
+        .nav-tabs .nav-link {
+            border: none;
+            padding: 0.75rem 1.25rem;
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--primary-color);
+            background-color: transparent;
+        }
+
+        .nav-tabs .nav-link:hover {
+            color: var(--primary-color);
+            border-color: transparent;
+            border-bottom: 3px solid rgba(78, 115, 223, 0.3);
+        }
+
+        .btn-icon-split {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .btn-icon-split .icon {
+            width: 2rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-right: 1px solid rgba(255, 255, 255, 0.3);
+            margin-right: 0.5rem;
+        }
+
+        .inspection-group .card-header,
+        .storing-group .card-header,
+        .mismatch-group .card-header {
+            border-radius: 0;
+        }
+
+        /* ============================================
+           CENTERED NOTIFICATION STYLES
+           ============================================ */
+        .notification-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .notification-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .notification-card {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 0;
+            width: 420px;
+            max-width: 90vw;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.3);
+            transform: scale(0.7) translateY(30px);
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            overflow: hidden;
+        }
+
+        .notification-overlay.show .notification-card {
+            transform: scale(1) translateY(0);
+        }
+
+        .notification-icon-wrapper {
+            padding: 35px 35px 15px 35px;
+            text-align: center;
+        }
+
+        .notification-icon {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            position: relative;
+            animation: iconPop 0.5s ease 0.3s both;
+        }
+
+        @@keyframes iconPop {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .notification-icon.success {
+            background: linear-gradient(135deg, #1cc88a 0%, #28a745 100%);
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(28, 200, 138, 0.4);
+        }
+
+        .notification-icon.danger {
+            background: linear-gradient(135deg, #e74a3b 0%, #c0392b 100%);
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(231, 74, 59, 0.4);
+        }
+
+        .notification-icon.warning {
+            background: linear-gradient(135deg, #f6c23e 0%, #e67e22 100%);
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(246, 194, 62, 0.4);
+        }
+
+        .notification-icon.info {
+            background: linear-gradient(135deg, #4e73df 0%, #36b9cc 100%);
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(78, 115, 223, 0.4);
+        }
+
+        .notification-icon .checkmark-circle {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            animation: pulseRing 1.5s ease-in-out infinite;
+        }
+
+        @@keyframes pulseRing {
+            0% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0; }
+            100% { transform: scale(1); opacity: 0; }
+        }
+
+        .notification-body {
+            padding: 10px 35px 10px 35px;
+            text-align: center;
+        }
+
+        .notification-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #2d3436;
+        }
+
+        .notification-message {
+            font-size: 15px;
+            color: #636e72;
+            line-height: 1.5;
+            margin-bottom: 0;
+        }
+
+        .notification-footer {
+            padding: 20px 35px 30px 35px;
+            text-align: center;
+        }
+
+        .notification-btn {
+            min-width: 140px;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-size: 15px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .notification-btn.success {
+            background: linear-gradient(135deg, #1cc88a 0%, #28a745 100%);
+            color: #ffffff;
+            box-shadow: 0 5px 20px rgba(28, 200, 138, 0.4);
+        }
+
+        .notification-btn.success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(28, 200, 138, 0.5);
+        }
+
+        .notification-btn.danger {
+            background: linear-gradient(135deg, #e74a3b 0%, #c0392b 100%);
+            color: #ffffff;
+            box-shadow: 0 5px 20px rgba(231, 74, 59, 0.4);
+        }
+
+        .notification-btn.danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(231, 74, 59, 0.5);
+        }
+
+        .notification-btn.warning {
+            background: linear-gradient(135deg, #f6c23e 0%, #e67e22 100%);
+            color: #ffffff;
+            box-shadow: 0 5px 20px rgba(246, 194, 62, 0.4);
+        }
+
+        .notification-btn.warning:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(246, 194, 62, 0.5);
+        }
+
+        .notification-btn.info {
+            background: linear-gradient(135deg, #4e73df 0%, #36b9cc 100%);
+            color: #ffffff;
+            box-shadow: 0 5px 20px rgba(78, 115, 223, 0.4);
+        }
+
+        .notification-btn.info:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(78, 115, 223, 0.5);
+        }
+
+        .notification-progress {
+            height: 4px;
+            background: #f1f2f6;
+            border-radius: 0 0 20px 20px;
+            overflow: hidden;
+        }
+
+        .notification-progress-bar {
+            height: 100%;
+            border-radius: 0 0 20px 20px;
+            transition: width linear;
+        }
+
+        .notification-progress-bar.success { background: linear-gradient(90deg, #1cc88a, #28a745); }
+        .notification-progress-bar.danger { background: linear-gradient(90deg, #e74a3b, #c0392b); }
+        .notification-progress-bar.warning { background: linear-gradient(90deg, #f6c23e, #e67e22); }
+        .notification-progress-bar.info { background: linear-gradient(90deg, #4e73df, #36b9cc); }
+
+        /* Confetti animation for success */
+        .confetti-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            animation: confettiFall 3s ease-in forwards;
+        }
+
+        @@keyframes confettiFall {
+            0% { transform: translateY(-100px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(400px) rotate(720deg); opacity: 0; }
+        }
+
+        /* Shake animation for error */
+        @@keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+
+        .notification-overlay.show.shake .notification-card {
+            animation: shake 0.6s ease;
+        }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let cachedFactories = null;
+        let scanTimer = null;
+        let notificationTimer = null;
+        const SCAN_DELAY = 200;
+        const PREFIXES = { inspection: 'insp', storing: 'stor', mismatch: 'mism' };
+
+        $(document).ready(function () {
+            loadStatusCounts();
+            initModeToggles();
+            initCascadingDropdowns();
+            initDynamicButtons();
+            initBarcodeScanning();
+            $('#status-tab').on('shown.bs.tab', loadStatus);
+        });
+
+        // Function to switch tabs programmatically
+        function switchTab(tabName) {
+            $(`#${tabName}-tab`).tab('show');
+        }
+
+        function initModeToggles() {
+            $('input[name="inspectionMode"], input[name="storingMode"], input[name="mismatchMode"]').change(function() {
+                const tab = $(this).attr('name').replace('Mode', '');
+                const isScan = $(this).val() === 'scan';
+                $(`#${tab} .${PREFIXES[tab]}-scan-mode`).toggleClass('d-none', !isScan);
+                $(`#${tab} .${PREFIXES[tab]}-manual-mode`).toggleClass('d-none', isScan);
+                if (!isScan) { 
+                    loadFactories(tab); 
+                    $(`#${tab} .${PREFIXES[tab]}-manual-mode .manual-dd`).first().focus(); 
+                } else { 
+                    $(`#${tab} .${PREFIXES[tab]}-scan-mode input`).first().focus(); 
+                }
+            });
+        }
+
+        function initCascadingDropdowns() {
+            $(document).on('change', '.manual-dd', function () {
+                handleDropdownChange($(this).data('tab'), $(this).data('idx'), $(this).data('type'));
+            });
+        }
+
+        function handleDropdownChange(tab, idx, type) {
+            const p = PREFIXES[tab];
+            const vals = { 
+                factory: $(`#${p}Factory_${idx}`).val(), 
+                warehouse: $(`#${p}Warehouse_${idx}`).val(), 
+                rack: $(`#${p}Rack_${idx}`).val(), 
+                shell: $(`#${p}Shell_${idx}`).val() 
+            };
+            const types = ['warehouse', 'rack', 'shell', 'bin'];
+            types.slice(types.indexOf(type) + 1).forEach(t => { 
+                $(`#${p}${t.charAt(0).toUpperCase() + t.slice(1)}_${idx}`).html('<option value="">-- Select --</option>').prop('disabled', true); 
+            });
+            
+            fetchLocationSequence(tab, idx);
+
+            if (type === 'factory' && vals.factory) fetchDropdown(tab, idx, 'warehouse', { factoryCode: vals.factory });
+            else if (type === 'warehouse' && vals.warehouse) fetchDropdown(tab, idx, 'rack', { factoryCode: vals.factory, warehouseCode: vals.warehouse });
+            else if (type === 'rack' && vals.rack) fetchDropdown(tab, idx, 'shell', { factoryCode: vals.factory, warehouseCode: vals.warehouse, rackName: vals.rack });
+            else if (type === 'shell' && vals.shell) fetchDropdown(tab, idx, 'bin', { factoryCode: vals.factory, warehouseCode: vals.warehouse, rackName: vals.rack, shellName: vals.shell });
+        }
+
+        function fetchDropdown(tab, idx, type, params) {
+            const p = PREFIXES[tab];
+            const capType = type.charAt(0).toUpperCase() + type.slice(1);
+            const $target = $(`#${p}${capType}_${idx}`);
+            const urls = { 
+                warehouse: '/Unloading/GetWarehousesForDropdown', 
+                rack: '/Unloading/GetRacksByWarehouse', 
+                shell: '/Unloading/GetShellsByRack', 
+                bin: '/Unloading/GetBinsByShell' 
+            };
+            $target.html('<option value="">Loading...</option>').prop('disabled', false);
+            $.get(urls[type], params, function(res) {
+                if (res.success && res.data.length > 0) {
+                    $target.html('<option value="">-- Select --</option>');
+                    res.data.forEach(item => {
+                        const val = item.wareHouseCode || item.rackName || item.shellName || item.binName || item;
+                        const txt = item.wareHouseName ? `${item.wareHouseCode} - ${item.wareHouseName}` : val;
+                        $target.append(`<option value="${val}">${txt}</option>`);
+                    });
+                    $target.prop('disabled', false).focus();
+                } else { 
+                    $target.html('<option value="">None Available</option>').prop('disabled', true); 
+                }
+            }).fail(function() { 
+                $target.html('<option value="">Error</option>').prop('disabled', true); 
+            });
+        }
+
+        function fetchLocationSequence(tab, idx) {
+            const p = PREFIXES[tab];
+            const locInputId = tab === 'inspection' ? `location_${idx}` : `${tab}Location_${idx}`;
+            const $locInput = $(`#${locInputId}`);
+            
+            const factoryCode = $(`#${p}Factory_${idx}`).val();
+            const warehouseCode = $(`#${p}Warehouse_${idx}`).val();
+            const rackName = $(`#${p}Rack_${idx}`).val() || "";
+            const shellName = $(`#${p}Shell_${idx}`).val() || "";
+            const binName = $(`#${p}Bin_${idx}`).val() || "";
+
+            if (!factoryCode || !warehouseCode) {
+                $locInput.val('').removeClass('is-valid is-invalid');
+                return;
+            }
+
+            $locInput.val('Looking up...').removeClass('is-valid is-invalid');
+
+            $.get('/Unloading/GetLocationSequence', { factoryCode, warehouseCode, rackName, shellName, binName }, function(res) {
+                if (res.success) {
+                    $locInput.val(res.sequenceNumber).addClass('is-valid');
+                } else {
+                    $locInput.val('Not Found').addClass('is-invalid');
+                }
+            }).fail(function() {
+                $locInput.val('Error').addClass('is-invalid');
+            });
+        }
+
+        function loadFactories(tab) {
+            if (cachedFactories) return populateFactories(tab);
+            $.get('/Unloading/GetFactories', function(res) { 
+                cachedFactories = res.data; 
+                populateFactories(tab); 
+            });
+        }
+
+        function populateFactories(tab) {
+            const p = PREFIXES[tab];
+            $(`#${tab} .${p}-manual-mode .manual-dd[data-type="factory"]`).each(function() {
+                const $f = $(this); 
+                $f.find('option:not(:first)').remove();
+                cachedFactories.forEach(f => $f.append(`<option value="${f.factoryCode}">${f.factoryCode} - ${f.factoryName}</option>`));
+            });
+        }
+
+        function initDynamicButtons() {
+            $('#btnAddInspGroup').click(() => addGroup('inspection'));
+            $('#btnAddStorGroup').click(() => addGroup('storing'));
+            $('#btnAddMismGroup').click(() => addGroup('mismatch'));
+            $(document).on('click', '.btn-remove-insp-group', function() { 
+                $(this).closest('.inspection-group').remove(); 
+                updateRollCount('inspection'); 
+            });
+            $(document).on('click', '.btn-remove-stor-group', function() { 
+                $(this).closest('.storing-group').remove(); 
+                updateRollCount('storing'); 
+            });
+            $(document).on('click', '.btn-remove-mism-group', function() { 
+                $(this).closest('.mismatch-group').remove(); 
+                updateRollCount('mismatch'); 
+            });
+            $(document).on('click', '.btn-add-ref', function() { 
+                addRefRow($(this).data('tab'), $(this).data('group')); 
+            });
+            $(document).on('click', '.btn-remove-ref', function() { 
+                $(this).closest('.refno-row').remove(); 
+                updateRollCount($(this).closest('.tab-pane').attr('id')); 
+            });
+        }
+
+        let groupCounters = { inspection: 1, storing: 1, mismatch: 1 };
+        let refCounters = {};
+
+        function addGroup(tab) {
+            const idx = groupCounters[tab]++;
+            refCounters[`${tab}_${idx}`] = 1;
+            const p = PREFIXES[tab];
+            const isScan = $(`input[name="${p}Mode"]:checked`).val() === 'scan';
+            const locId = tab === 'inspection' ? `location_${idx}` : `${tab}Location_${idx}`;
+            let html = `<div class="card mb-3 ${tab}-group" data-idx="${idx}">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-primary"></i>Location Group ${idx + 1}</h6>
+                    <button type="button" class="btn btn-outline-danger btn-sm btn-remove-${p}-group"><i class="fas fa-trash"></i></button>
+                </div>
+                <div class="card-body">
+                    <div class="${p}-scan-mode ${isScan ? '' : 'd-none'}">
+                        <div class="mb-3">
+                            <label class="fw-bold">Location</label>
+                            <input type="text" class="form-control form-control-lg location-input" id="${locId}" placeholder="Scan barcode...">
+                        </div>
+                    </div>
+                    <div class="${p}-manual-mode ${isScan ? 'd-none' : ''}">
+                        <div class="row mb-3">
+                            <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="${p}Factory_${idx}" data-tab="${tab}" data-idx="${idx}" data-type="factory"><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="${p}Warehouse_${idx}" data-tab="${tab}" data-idx="${idx}" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="${p}Rack_${idx}" data-tab="${tab}" data-idx="${idx}" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="${p}Shell_${idx}" data-tab="${tab}" data-idx="${idx}" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="${p}Bin_${idx}" data-tab="${tab}" data-idx="${idx}" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                        </div>
+                        <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="${locId}" readonly></div>
+                    </div>
+                    <div class="refno-container" id="${p}Ref_${idx}">
+                        <div class="row mb-2 refno-row">
+                            <div class="col-md-10"><input type="text" class="form-control refno-input" id="${p}RefNo_${idx}_0" placeholder="Scan Ref No..."></div>
+                            <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-tab="${tab}" data-group="${idx}"><i class="fas fa-plus"></i> Add Ref</button>
+                </div>
+            </div>`;
+            $(`#${tab}Container`).append(html);
+            if (!isScan) populateFactories(tab);
+            $(`#${locId}`).focus();
+        }
+
+        function addRefRow(tab, groupIdx) {
+            const p = PREFIXES[tab];
+            const key = `${tab}_${groupIdx}`;
+            if(!refCounters[key]) refCounters[key] = 1;
+            const rIdx = refCounters[key]++;
+            const isMismatch = tab === 'mismatch';
+            let row = `<div class="row mb-2 refno-row">
+                <div class="col-md-${isMismatch ? 5 : 10}">
+                    <input type="text" class="form-control refno-input" id="${p}RefNo_${groupIdx}_${rIdx}" placeholder="Scan Ref No...">
+                </div>`;
+            if(isMismatch) row += `<div class="col-md-5"><input type="text" class="form-control comment-input" id="${p}Comment_${groupIdx}_${rIdx}" placeholder="Comment..."></div>`;
+            row += `<div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref"><i class="fas fa-times"></i></button></div></div>`;
+            $(`#${p}Ref_${groupIdx}`).append(row);
+            $(`#${p}RefNo_${groupIdx}_${rIdx}`).focus();
+        }
+
+        function initBarcodeScanning() {
+            $(document).on('input', '.location-input:not([readonly])', function() {
+                clearTimeout(scanTimer);
+                const $inp = $(this);
+                scanTimer = setTimeout(function() {
+                    const scannedValue = $inp.val().trim();
+                    if (scannedValue.length > 0) {
+                        $inp.removeClass('is-invalid').addClass('is-valid');
+                        const tab = $inp.closest('.tab-pane').attr('id');
+                        const groupIdx = $inp.closest('.card').data('idx');
+                        const firstRefInput = $(`#${PREFIXES[tab]}RefNo_${groupIdx}_0`);
+                        if (firstRefInput.length) {
+                            firstRefInput.focus();
+                        }
+                    } else {
+                        $inp.removeClass('is-valid').addClass('is-invalid');
+                    }
+                }, SCAN_DELAY);
+            });
+
+            $(document).on('input', '.refno-input', function() {
+                clearTimeout(scanTimer);
+                const $inp = $(this);
+                scanTimer = setTimeout(function() {
+                    const val = $inp.val().trim();
+                    if (val.length >= 5) validateRefNo(val, $inp);
+                    updateRollCount($inp.closest('.tab-pane').attr('id'));
+                    const $container = $inp.closest('.refno-container');
+                    if ($inp.closest('.refno-row').index() === $container.find('.refno-row').length - 1 && val !== '') {
+                        addRefRow($inp.closest('.tab-pane').attr('id'), $inp.closest('.card').data('idx'));
+                    }
+                }, SCAN_DELAY);
+            });
+
+            $(document).on('keydown', '.location-input:not([readonly])', function(e) {
+                if (e.key === 'Enter') {
+                    clearTimeout(scanTimer);
+                    const $inp = $(this);
+                    const scannedValue = $inp.val().trim();
+                    if (scannedValue.length > 0) {
+                        $inp.removeClass('is-invalid').addClass('is-valid');
+                        const tab = $inp.closest('.tab-pane').attr('id');
+                        const groupIdx = $inp.closest('.card').data('idx');
+                        $(`#${PREFIXES[tab]}RefNo_${groupIdx}_0`).focus();
+                    } else {
+                        $inp.addClass('is-invalid');
+                    }
+                }
+            });
+
+            $(document).on('keydown', '.refno-input', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    clearTimeout(scanTimer);
+                    const val = $(this).val().trim();
+                    if (val.length >= 5) validateRefNo(val, $(this));
+                    updateRollCount($(this).closest('.tab-pane').attr('id'));
+                    const $nextRow = $(this).closest('.refno-row').next('.refno-row');
+                    if ($nextRow.length) $nextRow.find('.refno-input').focus();
+                    else addRefRow($(this).closest('.tab-pane').attr('id'), $(this).closest('.card').data('idx'));
+                }
+            });
+        }
+
+        function validateRefNo(seq, $el) {
+            $el.next('.validation-icon').remove();
+            $.get('/Unloading/CheckItemStatus', { sequenceNumber: seq }, function(res) {
+                if (res.success) {
+                    if (res.canProcess) { 
+                        $el.removeClass('is-invalid').addClass('is-valid'); 
+                        $el.after('<span class="validation-icon text-success ms-2"><i class="fas fa-check-circle"></i></span>'); 
+                    }
+                    else { 
+                        $el.removeClass('is-valid').addClass('is-invalid'); 
+                        $el.after('<span class="validation-icon text-danger ms-2"><i class="fas fa-times-circle"></i></span>'); 
+                        showAlert(res.message, 'warning'); 
+                    }
+                } else { 
+                    $el.addClass('is-invalid'); 
+                }
+            });
+        }
+
+        function updateRollCount(tabId) {
+            let count = 0;
+            $(`#${tabId} .refno-input`).each(function() { 
+                if ($(this).val().trim() !== '') count++; 
+            });
+            $(`#${tabId} [id$="RollCount"]`).val(count);
+        }
+
+        function saveData(tab) {
+            const p = PREFIXES[tab];
+            const pairs = [];
+            let valid = true;
+
+            $(`#${tab} .${tab}-group`).each(function() {
+                const idx = $(this).data('idx');
+                const locId = tab === 'inspection' ? `location_${idx}` : `${tab}Location_${idx}`;
+                const loc = $(`#${locId}`).val().trim();
+                
+                if (!loc || loc === 'Not Found' || loc === 'Error' || loc === 'Looking up...') { 
+                    valid = false; 
+                    $(`#${locId}`).addClass('is-invalid');
+                    return; 
+                }
+
+                $(`#${p}Ref_${idx} .refno-row`).each(function() {
+                    const refNo = $(this).find('.refno-input').val().trim();
+                    if (refNo) {
+                        if ($(this).find('.refno-input').hasClass('is-invalid')) { valid = false; return; }
+                        let pair = { Location: loc, ReferenceNumber: refNo };
+                        if (tab === 'mismatch') pair.Comment = $(this).find('.comment-input').val().trim() || "No comment";
+                        pairs.push(pair);
+                    }
+                });
+            });
+
+            if (!valid || pairs.length === 0) return showAlert('Please fix invalid items or add data.', 'danger');
+            const urls = { 
+                inspection: '/Unloading/AddInspection', 
+                storing: '/Unloading/BulkUpdateStoring', 
+                mismatch: '/Unloading/BulkUpdateMismatch' 
+            };
+            const payload = { RollCount: pairs.length };
+            payload[tab === 'mismatch' ? 'LocationRefNoCommentPairs' : 'LocationRefNoPairs'] = pairs;
+
+            showAlert('Processing...', 'info');
+            $.ajax({ 
+                url: urls[tab], 
+                type: 'POST', 
+                contentType: 'application/json', 
+                data: JSON.stringify(payload),
+                success: res => { 
+                    if(res.success) { 
+                        showAlert(res.message, 'success'); 
+                        resetTab(tab); 
+                        loadStatusCounts(); 
+                    } else showAlert(res.message, 'danger'); 
+                },
+                error: () => showAlert('Server error occurred.', 'danger')
+            });
+        }
+
+        function resetTab(tab) {
+            const p = PREFIXES[tab];
+            $(`#${tab} .${tab}-group:not(:first)`).remove();
+            const $first = $(`#${tab} .${tab}-group:first`);
+            $first.find('.location-input').val('').removeClass('is-valid is-invalid');
+            $first.find('.refno-container .refno-row:not(:first)').remove();
+            $first.find('.refno-input').val('').removeClass('is-valid is-invalid');
+            $first.find('.comment-input').val('');
+            $first.find('.validation-icon').remove();
+            $first.find('.manual-dd[data-type="factory"]').val('');
+            updateRollCount(tab);
+            groupCounters[tab] = 1; 
+            refCounters[`${tab}_0`] = 1;
+        }
+
+        function loadStatusCounts() { 
+            $.get('/Unloading/GetStatusCounts', res => { 
+                if(res.success) { 
+                    $('#inspectionCount').text(res.inspectionCount); 
+                    $('#storedCount').text(res.storedCount); 
+                    $('#mismatchCount').text(res.mismatchCount); 
+                } 
+            }); 
+        }
+        
+        function loadStatus() {
+            $('#statusReportContent').html('<div class="text-center p-5"><div class="spinner-border"></div></div>');
+            $.get('/Unloading/GetStatusReport', res => {
+                if(!res.success) return;
+                let html = '';
+                res.data.forEach(s => {
+                    const badge = s.Status === 'Inspection' ? 'info' : s.Status === 'Stored' ? 'success' : 'danger';
+                    html += `<div class="card mb-3">
+                        <div class="card-header bg-light">
+                            <span class="badge bg-${badge} me-2">${s.Status}</span> Total: ${s.Count}
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered table-hover">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Seq No</th>
+                                            <th>Roll</th>
+                                            <th>Item</th>
+                                            <th>Location</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>`;
+                    s.Items.forEach(i => { 
+                        html += `<tr>
+                            <td>${i.SequenceNumber}</td>
+                            <td>${i.RollNumber||'-'}</td>
+                            <td>${i.ItemCode}</td>
+                            <td>${i.LocationRefNo||'-'}</td>
+                        </tr>`; 
+                    });
+                    html += '</tbody></table></div></div></div>';
+                });
+                $('#statusReportContent').html(html);
+            });
+        }
+
+        // ============================================
+        // CENTERED NOTIFICATION FUNCTION
+        // ============================================
+        function showAlert(msg, type) {
+            // Clear any existing timer and notification
+            if (notificationTimer) {
+                clearTimeout(notificationTimer);
+            }
+            
+            // Remove existing notification
+            $('#notificationOverlay').remove();
+
+            const titles = {
+                success: 'Success!',
+                danger: 'Error!',
+                warning: 'Warning!',
+                info: 'Processing...'
+            };
+
+            const icons = {
+                success: 'fa-check',
+                danger: 'fa-times',
+                warning: 'fa-exclamation',
+                info: 'fa-spinner fa-spin'
+            };
+
+            const autoCloseDelay = (type === 'success') ? 4000 : 
+                                   (type === 'info') ? 10000 : 
+                                   0; // No auto-close for danger/warning
+
+            // Create confetti HTML for success
+            let confettiHtml = '';
+            if (type === 'success') {
+                const colors = ['#1cc88a', '#4e73df', '#f6c23e', '#e74a3b', '#36b9cc', '#ff6b6b', '#48dbfb'];
+                for (let i = 0; i < 30; i++) {
+                    const color = colors[Math.floor(Math.random() * colors.length)];
+                    const left = Math.random() * 100;
+                    const delay = Math.random() * 0.5;
+                    const size = Math.random() * 8 + 5;
+                    confettiHtml += `<div class="confetti" style="left:${left}%;background:${color};width:${size}px;height:${size}px;animation-delay:${delay}s;"></div>`;
+                }
+            }
+
+            const notificationHtml = `
+                <div class="notification-overlay" id="notificationOverlay">
+                    <div class="notification-card">
+                        <div class="confetti-container">
+                            ${confettiHtml}
+                        </div>
+                        <div class="notification-icon-wrapper">
+                            <div class="notification-icon ${type}">
+                                <span class="checkmark-circle"></span>
+                                <i class="fas ${icons[type]}"></i>
+                            </div>
+                        </div>
+                        <div class="notification-body">
+                            <div class="notification-title">${titles[type]}</div>
+                            <div class="notification-message">${msg}</div>
+                        </div>
+                        <div class="notification-footer">
+                            <button class="notification-btn ${type}" onclick="closeNotification()">
+                                ${type === 'info' ? 'Working...' : 'OK'}
+                            </button>
+                        </div>
+                        <div class="notification-progress">
+                            <div class="notification-progress-bar ${type}" id="notificationProgressBar"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            $('body').append(notificationHtml);
+
+            // Add shake class for error
+            if (type === 'danger') {
+                setTimeout(() => {
+                    $('#notificationOverlay').addClass('shake');
+                }, 100);
+            }
+
+            // Show with animation
+            setTimeout(() => {
+                $('#notificationOverlay').addClass('show');
+            }, 50);
+
+            // Auto-close with progress bar
+            if (autoCloseDelay > 0) {
+                const progressBar = document.getElementById('notificationProgressBar');
+                progressBar.style.width = '100%';
+                setTimeout(() => {
+                    progressBar.style.transitionDuration = autoCloseDelay + 'ms';
+                    progressBar.style.width = '0%';
+                }, 100);
+
+                notificationTimer = setTimeout(() => {
+                    closeNotification();
+                }, autoCloseDelay);
+            }
+        }
+
+        function closeNotification() {
+            if (notificationTimer) {
+                clearTimeout(notificationTimer);
+                notificationTimer = null;
+            }
+            $('#notificationOverlay').removeClass('show shake');
+            setTimeout(() => {
+                $('#notificationOverlay').remove();
+            }, 400);
+        }
+
+        // Close on overlay click
+        $(document).on('click', '.notification-overlay', function(e) {
+            if ($(e.target).hasClass('notification-overlay')) {
+                closeNotification();
+            }
+        });
+
+        // Close on Escape key
+        $(document).on('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeNotification();
+            }
+        });
+    </script>
+}

@@ -1,0 +1,903 @@
+﻿@model IEnumerable<StoresManagementSystem.Models.Issuing>
+@{
+    ViewData["Title"] = "Inter-Factory Fabric Issue";
+    var userFactoryCode = ViewBag.UserFactoryCode as string ?? "";
+}
+
+<div class="container-fluid px-4">
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Inter-Factory Fabric Issue</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home"><i class="fas fa-home"></i></a>
+        </div>
+    </div>
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <ul class="nav nav-tabs nav-fill mb-0" id="mainTab" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active fw-bold" id="mrn-tab" data-bs-toggle="tab" data-bs-target="#mrnTabContent" type="button" role="tab"><i class="fas fa-file-alt me-2"></i>MRN</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link fw-bold" id="bulk-tab" data-bs-toggle="tab" data-bs-target="#bulkTabContent" type="button" role="tab"><i class="fas fa-truck-loading me-2"></i>Bulk Transfer</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link fw-bold" id="manual-tab" data-bs-toggle="tab" data-bs-target="#manualTabContent" type="button" role="tab"><i class="fas fa-edit me-2"></i>Manual Transfer</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link fw-bold" id="history-tab" data-bs-toggle="tab" data-bs-target="#historyTabContent" type="button" role="tab"><i class="fas fa-history me-2"></i>History</button></li>
+    </ul>
+
+    <div class="tab-content border border-top-0 rounded-bottom shadow-lg bg-white p-4">
+        <!-- TAB 1: MRN -->
+        <div class="tab-pane fade show active" id="mrnTabContent" role="tabpanel" aria-labelledby="mrn-tab">
+            <form id="issuingForm">
+                @Html.AntiForgeryToken()
+                <div class="row">
+                    <div class="col-md-6 mb-3"><label for="FromFactoryCode" class="form-label fw-bold">From Factory <span class="text-danger">*</span></label><select class="form-select" id="FromFactoryCode" name="FromFactoryCode" required disabled><option value="">-- Select Factory --</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode" selected="@(factory.FactoryCode == userFactoryCode)">@factory.FactoryName</option> } }</select></div>
+                    <div class="col-md-6 mb-3"><label for="ToFactoryCode" class="form-label fw-bold">To Factory <span class="text-danger">*</span></label><select class="form-select" id="ToFactoryCode" name="ToFactoryCode" required><option value="">-- Select Factory --</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode">@factory.FactoryName</option> } }</select><input type="hidden" name="ToWarehouseCode" id="ToWarehouseCode" value="0" /></div>
+                    <div class="col-md-6 mb-3"><label for="TransactionOrderId" class="form-label fw-bold">Transaction Order ID</label><input type="text" class="form-control" id="TransactionOrderId" name="TransactionOrderId" value="@ViewBag.NextTransactionId" readonly></div>
+                    <div class="col-md-6 mb-3"><label for="TransactionDate" class="form-label fw-bold">Transaction Date <span class="text-danger">*</span></label><input type="datetime-local" class="form-control" id="TransactionDate" name="TransactionDate" value="@ViewBag.TodayDate" required></div>
+                </div>
+                <div class="d-flex justify-content-end">
+                    <button type="button" class="btn btn-outline-secondary me-2" onclick="resetForm()"><i class="fas fa-times me-1"></i> Cancel</button>
+                </div>
+            </form>
+            <div class="card border-0 shadow-lg overflow-hidden mt-4">
+                <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+                    <div><h6 class="m-0 font-weight-bold text-info"><i class="fas fa-filter me-2"></i>MRN Filter</h6></div>
+                    <div class="d-flex">
+                        <div class="col-md-3 me-2"><label for="mrnFilterFactory" class="form-label form-label-sm">Factory</label><select class="form-select form-select-sm" id="mrnFilterFactory"><option value="">-- All Factories --</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode">@factory.FactoryName</option> } }</select></div>
+                        <div class="col-md-3 me-2"><label for="mrnFilterFromDate" class="form-label form-label-sm">From Date</label><input type="date" id="mrnFilterFromDate" class="form-control form-control-sm"></div>
+                        <div class="col-md-3 me-2"><label for="mrnFilterToDate" class="form-label form-label-sm">To Date</label><input type="date" id="mrnFilterToDate" class="form-control form-control-sm"></div>
+                        <div class="col-md-3 d-flex align-items-end"><button type="button" class="btn btn-sm btn-info w-100" onclick="applyMRNFilter()"><i class="fas fa-search me-1"></i> Filter MRN</button></div>
+                    </div>
+                </div>
+                <div class="card-body p-0"><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="mrnTable" width="100%" cellspacing="0"><thead class="table-light"><tr><th class="ps-4">MRN No</th><th>MRN Date</th><th>Factory</th><th class="text-end pe-4">Actions</th></tr></thead><tbody><tr><td colspan="4" class="text-center text-muted py-3"><i class="fas fa-info-circle me-2"></i>Please select a factory and/or date range and click "Filter MRN" to load records</td></tr></tbody></table></div></div>
+            </div>
+        </div>
+
+        <!-- TAB 2: BULK TRANSFER -->
+        <div class="tab-pane fade" id="bulkTabContent" role="tabpanel" aria-labelledby="bulk-tab">
+            <form id="bulkTransferForm">
+                @Html.AntiForgeryToken()
+                <div class="card border-0 bg-light mb-4"><div class="card-body py-3"><div class="d-flex justify-content-between align-items-center"><div class="text-center flex-fill" id="bulkStep1Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-primary text-white" style="width:36px;height:36px;font-weight:bold;">1</div><small class="d-block mt-1 fw-bold text-primary">Scan Rolls</small></div><div class="flex-fill"><hr class="mx-2" id="bulkStepLine1" style="border-top:2px dashed #ccc;"></div><div class="text-center flex-fill" id="bulkStep2Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-secondary text-white" style="width:36px;height:36px;font-weight:bold;">2</div><small class="d-block mt-1 text-muted">Move In Transit</small></div><div class="flex-fill"><hr class="mx-2" id="bulkStepLine2" style="border-top:2px dashed #ccc;"></div><div class="text-center flex-fill" id="bulkStep3Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-secondary text-white" style="width:36px;height:36px;font-weight:bold;">3</div><small class="d-block mt-1 text-muted">Process Transfer</small></div><div class="flex-fill"><hr class="mx-2" id="bulkStepLine3" style="border-top:2px dashed #ccc;"></div><div class="text-center flex-fill" id="bulkStep4Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-secondary text-white" style="width:36px;height:36px;font-weight:bold;">4</div><small class="d-block mt-1 text-muted">Print Docs</small></div></div></div></div>
+                <div class="row">
+                    <div class="col-md-6 mb-3"><label for="BulkFromFactoryCode" class="form-label fw-bold">From Factory <span class="text-danger">*</span></label><select class="form-select" id="BulkFromFactoryCode" required disabled><option value="">-- Select Factory --</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode" selected="@(factory.FactoryCode == userFactoryCode)">@factory.FactoryName</option> } }</select></div>
+                    <div class="col-md-6 mb-3"><label for="BulkToFactoryCode" class="form-label fw-bold">To Factory <span class="text-danger">*</span></label><select class="form-select" id="BulkToFactoryCode" required><option value="">-- Select Factory --</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode">@factory.FactoryName</option> } }</select></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3 mb-3"><label for="BulkTransactionOrderId" class="form-label fw-bold">Transaction Order ID</label><input type="text" class="form-control" id="BulkTransactionOrderId" value="@ViewBag.NextTransactionId" readonly></div>
+                    <div class="col-md-3 mb-3"><label for="BulkTransactionDate" class="form-label fw-bold">Transaction Date <span class="text-danger">*</span></label><input type="datetime-local" class="form-control" id="BulkTransactionDate" value="@ViewBag.TodayDate" required></div>
+                    <div class="col-md-3 mb-3"><label for="BulkItemCode" class="form-label fw-bold">Item Code</label><input type="text" class="form-control bg-light" id="BulkItemCode" placeholder="Auto-filled when a roll is scanned" readonly tabindex="-1"><small class="text-muted" id="bulkItemNameDisplay"></small></div>
+                    <div class="col-md-3 mb-3"><label for="BulkRollBarcode" class="form-label fw-bold">Roll No / Barcode <span class="text-danger">*</span></label><div class="input-group"><input type="text" class="form-control" id="BulkRollBarcode" placeholder="Scan or type roll barcode..."><button class="btn btn-outline-secondary" type="button" onclick="$('#BulkRollBarcode').focus()"><i class="fas fa-barcode"></i></button></div></div>
+                </div>
+                <div id="bulkRollStatus" class="mb-3" style="display: none;"><div class="alert alert-info d-flex align-items-center py-2"><div class="spinner-border spinner-border-sm me-2" role="status" id="bulkRollSpinner"><span class="visually-hidden">Loading...</span></div><span id="bulkRollStatusText">Validating roll...</span></div></div>
+                <div id="bulkInTransitBanner" class="mb-3" style="display: none;"><div class="alert alert-warning d-flex align-items-center py-2 mb-0"><i class="fas fa-truck fa-flip-horizontal me-2"></i><strong>In Transit:</strong>&nbsp;<span id="bulkInTransitBannerText"></span></div></div>
+                <div id="bulkCompletedBanner" class="mb-3" style="display: none;"><div class="alert alert-success d-flex align-items-center py-2 mb-0"><i class="fas fa-check-circle me-2"></i><strong>Transfer Completed!</strong>&nbsp;<span id="bulkCompletedBannerText"></span></div></div>
+                <div class="card border-0 shadow-sm overflow-hidden mt-2">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center"><h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-list me-2"></i>Scanned Rolls <span class="badge bg-primary ms-2" id="bulkRollCount">0</span></h6><div class="d-flex"><span class="badge bg-success me-2 py-2 px-3" id="bulkTotalQty">Total Qty: 0.00</span><button type="button" class="btn btn-sm btn-outline-danger" id="bulkClearAllBtn" onclick="clearBulkTable()"><i class="fas fa-trash me-1"></i> Clear All</button></div></div>
+                    <div class="card-body p-0"><div class="table-responsive"><table class="table table-hover table-sm align-middle mb-0" id="bulkRollsTable" width="100%" cellspacing="0"><thead class="table-light"><tr><th width="40px">#</th><th>Item Code</th><th>Sequence Number</th><th>Supplier</th><th>PO</th><th>Invoice</th><th>Roll No</th><th>Lot</th><th>Qty</th><th>UOM</th><th>Status</th><th width="60px" class="text-center">Actions</th></tr></thead><tbody id="bulkRollsTableBody"><tr id="bulkEmptyRow"><td colspan="12" class="text-center text-muted py-4"><i class="fas fa-barcode fa-2x mb-2 d-block text-secondary"></i>Scan roll barcodes - item details are filled in automatically</td></tr></tbody><tfoot class="table-light" id="bulkTableFoot" style="display: none;"><tr class="fw-bold"><td colspan="8" class="text-end">Total:</td><td id="bulkFootTotalQty">0.00</td><td colspan="3"></td></tr></tfoot></table></div></div>
+                </div>
+                <div class="d-flex justify-content-end mt-4 gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-secondary" onclick="resetBulkForm()"><i class="fas fa-times me-1"></i> Cancel</button>
+                    <button type="button" class="btn btn-warning" id="moveInTransitBtn" onclick="moveInTransit()" disabled><i class="fas fa-truck fa-flip-horizontal me-1"></i><span id="moveInTransitText">Move In Transit</span><span id="moveInTransitSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span></button>
+                    <button type="button" class="btn btn-primary" id="bulkSubmitBtn" onclick="submitBulkTransfer()" style="display: none;"><i class="fas fa-paper-plane me-1"></i><span id="bulkSubmitText">Process Bulk Transfer</span><span id="bulkSubmitSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span></button>
+                    <button type="button" class="btn btn-success" id="bulkDownloadPKListBtn" style="display: none;" onclick="downloadBulkPKList()"><i class="fas fa-file-pdf me-1"></i> PKList</button>
+                    <button type="button" class="btn btn-warning" id="bulkDownloadDispatchBtn" style="display: none;" onclick="downloadBulkDispatchNote()"><i class="fas fa-file-pdf me-1"></i> Dispatch Note</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- TAB 3: MANUAL TRANSFER -->
+        <div class="tab-pane fade" id="manualTabContent" role="tabpanel" aria-labelledby="manual-tab">
+            <form id="manualTransferForm">
+                @Html.AntiForgeryToken()
+                <div class="row">
+                    <div class="col-md-3 mb-3"><label for="ManualFromFactoryCode" class="form-label fw-bold">From Factory <span class="text-danger">*</span></label><select class="form-select" id="ManualFromFactoryCode" required disabled><option value="">-- Select Factory --</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode" selected="@(factory.FactoryCode == userFactoryCode)">@factory.FactoryName</option> } }</select></div>
+                    <div class="col-md-3 mb-3"><label for="ManualToFactoryCode" class="form-label fw-bold">To Factory <span class="text-danger">*</span></label><select class="form-select" id="ManualToFactoryCode" required><option value="">-- Select Factory --</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode">@factory.FactoryName</option> } }</select></div>
+                    <div class="col-md-3 mb-3"><label for="ManualAddress" class="form-label fw-bold">Address</label><textarea class="form-control" id="ManualAddress" rows="1" placeholder="Enter address..."></textarea></div>
+                    <div class="col-md-3 mb-3"><label for="ManualTransferDate" class="form-label fw-bold">Date <span class="text-danger">*</span></label><input type="datetime-local" class="form-control" id="ManualTransferDate" value="@ViewBag.TodayDate" required></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3 mb-3"><label for="ManualVehicleNo" class="form-label fw-bold">Vehicle No</label><input type="text" class="form-control" id="ManualVehicleNo" placeholder="Enter vehicle number"></div>
+                    <div class="col-md-3 mb-3"><label for="ManualTransferNo" class="form-label fw-bold">Transfer No</label><input type="text" class="form-control" id="ManualTransferNo" value="@(ViewBag.NextManualTransferNo ?? "")" readonly></div>
+                </div>
+                <div class="card border-0 shadow-sm overflow-hidden mt-2">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center"><h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-list me-2"></i>Items <span class="badge bg-primary ms-2" id="manualRowCount">0</span></h6><button type="button" class="btn btn-sm btn-outline-primary" onclick="addManualRow()"><i class="fas fa-plus me-1"></i> Add Row</button></div>
+                    <div class="card-body p-0"><div class="table-responsive"><table class="table table-hover table-sm align-middle mb-0" id="manualItemsTable" width="100%" cellspacing="0"><thead class="table-light"><tr><th width="40px">#</th><th style="min-width:120px;">PO</th><th style="min-width:180px;">Item Code <span class="text-danger">*</span></th><th style="min-width:180px;">Description</th><th style="min-width:80px;">UOM</th><th style="min-width:100px;">Qty <span class="text-danger">*</span></th><th style="min-width:110px;">No. of Rolls <span class="text-danger">*</span></th><th width="60px" class="text-center">Actions</th></tr></thead><tbody id="manualItemsBody"><tr id="manualEmptyRow"><td colspan="8" class="text-center text-muted py-4"><i class="fas fa-plus-circle fa-2x mb-2 d-block text-secondary"></i>Click "Add Row" to add items</td></tr></tbody><tfoot class="table-light" id="manualTableFoot" style="display: none;"><tr class="fw-bold"><td colspan="5" class="text-end pe-3">Total:</td><td id="manualTotalQty" class="text-end">0.00</td><td id="manualTotalRolls" class="text-center">0</td><td></td></tr></tfoot></table></div></div>
+                </div>
+                <div id="manualItemSuggestions" class="dropdown-menu w-100 show" style="display:none; max-height:250px; overflow-y:auto; z-index:1060; position:absolute;"></div>
+                <div class="card border-0 shadow-sm mt-4">
+                    <div class="card-header bg-white py-2"><h6 class="m-0 font-weight-bold text-secondary"><i class="fas fa-signature me-2"></i>Signatures</h6></div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4 mb-3"><label for="ManualRecipientName" class="form-label fw-bold">Recipient Name</label><input type="text" class="form-control" id="ManualRecipientName" placeholder="Enter recipient name"><div class="mt-3 border-bottom border-dark" style="height:40px;"></div><small class="text-muted">Signature</small></div>
+                            <div class="col-md-4 mb-3"><label for="ManualPreparedBy" class="form-label fw-bold">Prepared By</label><input type="text" class="form-control" id="ManualPreparedBy" placeholder="Enter name"><div class="mt-3 border-bottom border-dark" style="height:40px;"></div><small class="text-muted">Signature</small></div>
+                            <div class="col-md-4 mb-3"><label for="ManualAuthorizedBy" class="form-label fw-bold">Authorized Signature</label><input type="text" class="form-control" id="ManualAuthorizedBy" placeholder="Enter name"><div class="mt-3 border-bottom border-dark" style="height:40px;"></div><small class="text-muted">Signature</small></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="manualSavedBanner" class="mt-3" style="display: none;"><div class="alert alert-success d-flex align-items-center py-2 mb-0"><i class="fas fa-check-circle me-2"></i><strong>Saved!</strong>&nbsp;<span id="manualSavedBannerText"></span></div></div>
+                <div class="d-flex justify-content-end mt-4 gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-secondary" id="manualResetBtn" onclick="resetManualForm()"><i class="fas fa-times me-1"></i> Cancel</button>
+                    <button type="button" class="btn btn-primary" id="manualSubmitBtn" onclick="submitManualTransfer()"><i class="fas fa-paper-plane me-1"></i><span id="manualSubmitText">Submit Manual Transfer</span><span id="manualSubmitSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span></button>
+                    <button type="button" class="btn btn-success" id="manualDownloadPdfBtn" style="display: none;" onclick="downloadManualTransferPdf()"><i class="fas fa-file-pdf me-1"></i> Download PDF</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- TAB 4: HISTORY (MRN / Bulk / Manual) -->
+        <div class="tab-pane fade" id="historyTabContent" role="tabpanel" aria-labelledby="history-tab">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-2"><label for="ifhSection" class="form-label form-label-sm fw-bold">Section</label><select class="form-select form-select-sm" id="ifhSection"><option value="">All</option><option value="mrn">MRN</option><option value="bulk">Bulk Transfer</option><option value="manual">Manual Transfer</option></select></div>
+                <div class="col-md-2"><label for="ifhFromFactory" class="form-label form-label-sm fw-bold">From Factory</label><select class="form-select form-select-sm" id="ifhFromFactory"><option value="">All</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode">@factory.FactoryName</option> } }</select></div>
+                <div class="col-md-2"><label for="ifhToFactory" class="form-label form-label-sm fw-bold">To Factory</label><select class="form-select form-select-sm" id="ifhToFactory"><option value="">All</option>@if (ViewBag.Factories != null) { @foreach (var factory in ViewBag.Factories) { <option value="@factory.FactoryCode">@factory.FactoryName</option> } }</select></div>
+                <div class="col-md-2"><label for="ifhFromDate" class="form-label form-label-sm fw-bold">From Date</label><input type="date" class="form-control form-control-sm" id="ifhFromDate"></div>
+                <div class="col-md-2"><label for="ifhToDate" class="form-label form-label-sm fw-bold">To Date</label><input type="date" class="form-control form-control-sm" id="ifhToDate"></div>
+                <div class="col-md-2"><label for="ifhSearch" class="form-label form-label-sm fw-bold">Transfer No</label><div class="input-group input-group-sm"><input type="text" class="form-control" id="ifhSearch" placeholder="TRN... / MT-..."><button type="button" class="btn btn-primary" id="ifhFilterBtn"><i class="fas fa-search"></i></button></div></div>
+            </div>
+            <div class="table-responsive"><table class="table table-hover align-middle mb-0" id="ifhTable"><thead class="table-light"><tr><th>Section</th><th>Transfer No</th><th>Date</th><th>From Factory</th><th>To Factory</th><th class="text-end">Rolls</th><th class="text-end">Qty</th><th>Created By</th><th class="text-end">Details</th></tr></thead><tbody><tr><td colspan="9" class="text-center text-muted py-3">Loading...</td></tr></tbody></table></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="ifhDetailsModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-primary text-white"><h5 class="modal-title">Transfer Details - <span id="ifhDetailsTitle"></span></h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="ifhDetailsTable"><thead class="table-light"></thead><tbody></tbody></table></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+
+<!-- MODALS -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="issuingDetailsModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-primary text-white"><h5 class="modal-title">Issuing Details</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="issuingDetailsTable"><thead class="table-light"><tr><th>Location Barcode</th><th>Roll Barcode</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Colour</th><th>Quantity</th><th>Created Date</th></tr></thead><tbody></tbody></table></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+
+<!-- MRN DETAILS MODAL -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="mrnDetailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">MRN Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="card border-0 bg-light mb-4">
+                    <div class="card-body py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="text-center flex-fill" id="mrnStep1Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-primary text-white" style="width:36px;height:36px;font-weight:bold;">1</div><small class="d-block mt-1 fw-bold text-primary">Select Items</small></div>
+                            <div class="flex-fill"><hr class="mx-2" id="mrnStepLine1" style="border-top:2px dashed #ccc;"></div>
+                            <div class="text-center flex-fill" id="mrnStep2Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-secondary text-white" style="width:36px;height:36px;font-weight:bold;">2</div><small class="d-block mt-1 text-muted">Scan Rolls</small></div>
+                            <div class="flex-fill"><hr class="mx-2" id="mrnStepLine2" style="border-top:2px dashed #ccc;"></div>
+                            <div class="text-center flex-fill" id="mrnStep3Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-secondary text-white" style="width:36px;height:36px;font-weight:bold;">3</div><small class="d-block mt-1 text-muted">Move In Transit</small></div>
+                            <div class="flex-fill"><hr class="mx-2" id="mrnStepLine3" style="border-top:2px dashed #ccc;"></div>
+                            <div class="text-center flex-fill" id="mrnStep4Indicator"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center bg-secondary text-white" style="width:36px;height:36px;font-weight:bold;">4</div><small class="d-block mt-1 text-muted">Process & Print</small></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="mrnInTransitBanner" class="mb-3" style="display: none;"><div class="alert alert-warning d-flex align-items-center py-2 mb-0"><i class="fas fa-truck fa-flip-horizontal me-2"></i><strong>In Transit:</strong>&nbsp;<span id="mrnInTransitBannerText"></span></div></div>
+                <div id="mrnCompletedBanner" class="mb-3" style="display: none;"><div class="alert alert-success d-flex align-items-center py-2 mb-0"><i class="fas fa-check-circle me-2"></i><strong>Transfer Completed!</strong>&nbsp;<span id="mrnCompletedBannerText"></span></div></div>
+                <div class="card mb-4 border-primary">
+                    <div class="card-header bg-light-primary d-flex justify-content-between align-items-center"><h6 class="mb-0"><i class="fas fa-list-check me-2"></i>Select Items to Issue</h6><button type="button" class="btn btn-sm btn-primary" onclick="validateAndShowScanning()"><i class="fas fa-arrow-right me-1"></i> Continue to Scanning</button></div>
+                    <div class="card-body p-0"><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="mrnItemsTable"><thead class="table-light"><tr><th width="50px"><input type="checkbox" id="selectAllItemsCheckbox" onchange="toggleSelectAllItems()"></th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Color</th><th>Order Qty</th><th>Balance Received</th><th>Requested Qty</th><th>Scanned Qty</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table></div></div>
+                </div>
+                <div class="card mb-4 border-info" id="scanningCard" style="display: none;">
+                    <div class="card-header bg-light-info d-flex justify-content-between align-items-center"><h6 class="mb-0"><i class="fas fa-barcode me-2"></i>Roll Scanning</h6></div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-4 mb-2 d-flex align-items-end"><span class="badge bg-success py-2 px-3" id="scanTotalBadge">Total Scanned: 0 roll(s) | 0.00 MTS</span></div>
+                        </div>
+                        <div id="scanningSections"></div>
+                        <div class="mt-3 d-flex justify-content-end gap-2 flex-wrap">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-warning" id="mrnMoveInTransitBtn" onclick="moveMRNInTransit()" disabled><i class="fas fa-truck fa-flip-horizontal me-1"></i><span id="mrnMoveInTransitText">Move In Transit</span><span id="mrnMoveInTransitSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span></button>
+                            <button type="button" class="btn btn-primary" id="mrnProcessBtn" onclick="processScannedItems()" style="display: none;"><i class="fas fa-paper-plane me-1"></i><span id="processButtonText">Process Scanned Items</span><span id="processButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span></button>
+                            <button type="button" class="btn btn-success" id="downloadPKListBtn" style="display: none;" onclick="downloadPKList()"><i class="fas fa-file-pdf me-1"></i> PKList</button>
+                            <button type="button" class="btn btn-warning" id="downloadDispatchBtn" style="display: none;" onclick="downloadDispatchNote()"><i class="fas fa-file-pdf me-1"></i> Dispatch Note</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="rollDetailsModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-secondary text-white"><h5 class="modal-title"><i class="fas fa-barcode me-2"></i>Roll Details</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="rollDetailsTable"><thead class="table-light"><tr><th>Roll Barcode</th><th>Lot No</th><th>Quantity</th><th>Status</th></tr></thead><tbody></tbody></table></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="pkListModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-success text-white"><h5 class="modal-title"><i class="fas fa-file-pdf me-2"></i>PKList Preview</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div id="pkListContent"></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-success" onclick="printPKList()"><i class="fas fa-print me-1"></i> Print / Save PDF</button></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="dispatchModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-warning text-dark"><h5 class="modal-title"><i class="fas fa-file-pdf me-2"></i>Dispatch Note Preview</h5><button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div id="dispatchContent"></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-warning" onclick="printDispatchNote()"><i class="fas fa-print me-1"></i> Print / Save PDF</button></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitFabricModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-warning text-dark"><h5 class="modal-title"><i class="fas fa-cut me-2"></i>Split Fabric</h5><button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>Scan fabric roll barcodes to split fabric quantities.</div><div class="mb-3"><label for="splitBarcode" class="form-label fw-bold">Fabric Roll Barcode</label><div class="input-group"><input type="text" class="form-control" id="splitBarcode" placeholder="Scan fabric roll barcode"><button class="btn btn-outline-secondary" type="button" onclick="focusSplitBarcode()"><i class="fas fa-barcode"></i></button></div></div><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="splitFabricTable"><thead class="table-light"><tr><th>Barcode</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Color</th><th>QtyMTS</th><th>NoCount</th><th>Split Qty</th><th class="text-end">Actions</th></tr></thead><tbody></tbody></table></div><div class="mt-4" id="splitResultsSection" style="display: none;"><div class="card border-success"><div class="card-header bg-light-success"><h6 class="mb-0"><i class="fas fa-check-circle me-2"></i>Split Results</h6></div><div class="card-body"><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="splitResultsTable"><thead class="table-light"><tr><th>Parent Barcode</th><th>Child Barcode</th><th>Split Qty</th><th>Remaining Qty</th></tr></thead><tbody></tbody></table></div></div></div></div><div class="mt-3 d-flex justify-content-end"><button type="button" class="btn btn-outline-secondary me-2" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-warning" onclick="processSplitFabric()"><span id="splitButtonText">Process Split</span><span id="splitButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span></button><button type="button" class="btn btn-success ms-2" id="printBarcodesBtn" style="display: none;" onclick="printSplitFabricBarcodes()"><i class="fas fa-print me-1"></i> Print Barcodes</button></div></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitFabricBarcodeModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-xl"><div class="modal-content border-0 shadow"><div class="modal-header bg-primary text-white"><h5 class="modal-title"><i class="fas fa-barcode me-2"></i>Split Fabric Barcodes</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="mb-3 text-end"><button type="button" class="btn btn-primary" onclick="printSplitFabricBarcodes()"><i class="fas fa-print me-1"></i> Print All Barcodes</button></div><div id="splitFabricBarcodeContainer" class="d-flex flex-wrap justify-content-center gap-4"></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitAccessoryModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-warning text-dark"><h5 class="modal-title"><i class="fas fa-cut me-2"></i>Split Accessories</h5><button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>Scan the accessory Ref No, enter the Split Qty, then click <strong>+</strong> to add it below.</div><div class="row g-2 align-items-end mb-3"><div class="col-md-2"><label class="form-label fw-bold">Ref No</label><input type="text" class="form-control" id="splitAccRefNo" placeholder="Scan Ref No"></div><div class="col-md-2"><label class="form-label fw-bold">Item Code</label><input type="text" class="form-control" id="splitAccItemCode" readonly></div><div class="col-md-2"><label class="form-label fw-bold">Item Name</label><input type="text" class="form-control" id="splitAccItemName" readonly></div><div class="col-md-1"><label class="form-label fw-bold">Color</label><input type="text" class="form-control" id="splitAccColor" readonly></div><div class="col-md-1"><label class="form-label fw-bold">Size</label><input type="text" class="form-control" id="splitAccSize" readonly></div><div class="col-md-1"><label class="form-label fw-bold">Avail Qty</label><input type="text" class="form-control" id="splitAccAvailQty" readonly></div><div class="col-md-2"><label class="form-label fw-bold">Split Qty</label><div class="input-group"><input type="number" class="form-control" id="splitAccSplitQty" min="0" step="0.01" placeholder="0.00"><button class="btn btn-success" type="button" onclick="addSplitAccessoryEntry()" title="Add"><i class="fas fa-plus"></i></button></div></div></div><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="splitAccessoryTable"><thead class="table-light"><tr><th>Ref No</th><th>Item Code</th><th>Item Name</th><th>Color</th><th>Size</th><th>Avail Qty</th><th>Split Qty</th><th class="text-end">Actions</th></tr></thead><tbody><tr id="splitAccEmptyRow"><td colspan="8" class="text-center text-muted py-3">No accessories added yet</td></tr></tbody></table></div><div class="mt-4" id="splitAccResultsSection" style="display: none;"><div class="card border-success"><div class="card-header bg-light-success"><h6 class="mb-0"><i class="fas fa-check-circle me-2"></i>Split Results</h6></div><div class="card-body"><div class="table-responsive"><table class="table table-hover align-middle mb-0" id="splitAccResultsTable"><thead class="table-light"><tr><th>Parent Ref No</th><th>Child Ref No</th><th>Split Qty</th><th>Remaining Qty</th></tr></thead><tbody></tbody></table></div></div></div></div><div class="mt-4"><button type="button" class="btn btn-link p-0" onclick="toggleSplitAccessoryHistory()"><i class="fas fa-history me-1"></i> <span id="splitAccHistoryToggleText">Split History</span></button><div id="splitAccHistorySection" style="display: none;" class="mt-2"><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0" id="splitAccHistoryTable"><thead class="table-light"><tr><th>Date</th><th>Parent Ref No</th><th>Child Ref No</th><th>Item Code</th><th>Split Qty</th><th>Remaining Qty</th><th>By</th></tr></thead><tbody></tbody></table></div></div></div><div class="mt-3 d-flex justify-content-end"><button type="button" class="btn btn-outline-secondary me-2" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-warning" onclick="processSplitAccessories()"><span id="splitAccButtonText">Confirm</span><span id="splitAccButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span></button><button type="button" class="btn btn-success ms-2" id="printAccBarcodesBtn" style="display: none;" onclick="printSplitAccessoryBarcodes()"><i class="fas fa-print me-1"></i> Print</button></div></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitAccessoryBarcodeModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-xl"><div class="modal-content border-0 shadow"><div class="modal-header bg-primary text-white"><h5 class="modal-title"><i class="fas fa-barcode me-2"></i>Split Accessories Barcodes</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="mb-3 text-end"><button type="button" class="btn btn-primary" onclick="printSplitAccessoryBarcodes()"><i class="fas fa-print me-1"></i> Print All Barcodes</button></div><div id="splitAccessoryBarcodeContainer" class="d-flex flex-wrap justify-content-center gap-4"></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="overScanningWarningModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-warning text-dark"><h5 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>Over-scanning Warning</h5><button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2"></i><strong>Over-scanning Detected!</strong></div><p>You are about to scan more quantity than requested.</p><div id="overScanningDetails"></div><div class="mt-3"><button type="button" class="btn btn-warning" onclick="confirmOverScanning()"><i class="fas fa-check me-1"></i> Allow Over-scanning</button><button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times me-1"></i> Cancel</button></div></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="bulkPKListModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-success text-white"><h5 class="modal-title"><i class="fas fa-file-pdf me-2"></i>Bulk Transfer PKList</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div id="bulkPKListContent"></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-success" onclick="printBulkPKList()"><i class="fas fa-print me-1"></i> Print / Save PDF</button></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="bulkDispatchModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-warning text-dark"><h5 class="modal-title"><i class="fas fa-file-pdf me-2"></i>Bulk Transfer Dispatch Note</h5><button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div id="bulkDispatchContent"></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-warning" onclick="printBulkDispatchNote()"><i class="fas fa-print me-1"></i> Print / Save PDF</button></div></div></div></div>
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="manualTransferPdfModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-info text-white"><h5 class="modal-title"><i class="fas fa-file-pdf me-2"></i>Manual Transfer Note</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div id="manualTransferPdfContent"></div></div><div class="modal-footer border-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-info" onclick="printManualTransferPdf()"><i class="fas fa-print me-1"></i> Print / Save PDF</button></div></div></div></div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --primary-color: #4e73df; --secondary-color: #1cc88a; --danger-color: #e74a3b; --info-color: #36b9cc; --warning-color: #f6c23e; --success-color: #1cc88a; }
+        .bg-gradient-primary { background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%); }
+        .bg-light-info { background-color: rgba(54, 185, 204, 0.1) !important; } .bg-light-primary { background-color: rgba(78, 115, 223, 0.1) !important; } .bg-light-success { background-color: rgba(28, 200, 138, 0.1) !important; }
+        .table-hover tbody tr:hover { background-color: rgba(78, 115, 223, 0.05); }
+        .form-control:focus, .form-select:focus { border-color: var(--primary-color); box-shadow: 0 0 0 0.25rem rgba(78, 115, 223, 0.25); }
+        .nav-tabs .nav-link.active { background-color: #fff; border-bottom-color: #fff; color: var(--primary-color); font-weight: bold; }
+        .nav-tabs .nav-link { color: #6c757d; border: 1px solid #dee2e6; border-bottom: none; border-radius: 0.5rem 0.5rem 0 0; padding: 0.75rem 1rem; }
+        .nav-tabs .nav-link:hover:not(.active) { color: var(--primary-color); background-color: rgba(78, 115, 223, 0.05); }
+        .alert-notification { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.8); z-index: 1100; min-width: 400px; max-width: 80%; border-radius: 0.75rem; border-left: 4px solid; box-shadow: 0 0.5rem 2rem rgba(0,0,0,0.2); padding: 1.5rem; opacity: 0; transition: all 0.3s ease; display: flex; align-items: center; }
+        .alert-notification.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .alert-notification .alert-icon { font-size: 2rem; margin-right: 1.25rem; flex-shrink: 0; } .alert-notification .alert-content { flex-grow: 1; } .alert-notification .alert-title { font-weight: bold; margin-bottom: 0.5rem; font-size: 1.25rem; } .alert-notification .alert-message { font-size: 1rem; line-height: 1.5; } .alert-notification .btn-close { margin-left: 1rem; flex-shrink: 0; align-self: flex-start; }
+        .alert-notification.alert-success { border-left-color: var(--secondary-color); background-color: white; color: #155724; } .alert-notification.alert-danger { border-left-color: var(--danger-color); background-color: white; color: #721c24; } .alert-notification.alert-warning { border-left-color: var(--warning-color); background-color: white; color: #856404; } .alert-notification.alert-info { border-left-color: var(--info-color); background-color: white; color: #0c5460; }
+        .alert-notification.alert-success .alert-icon { color: var(--secondary-color); } .alert-notification.alert-danger .alert-icon { color: var(--danger-color); } .alert-notification.alert-warning .alert-icon { color: var(--warning-color); } .alert-notification.alert-info .alert-icon { color: var(--info-color); }
+        .alert-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1099; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; } .alert-overlay.show { opacity: 1; pointer-events: auto; }
+        .location-section { animation: fadeIn 0.3s ease-in; } @@keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .roll-scanning-area { min-height: 150px; } .scanned-rolls .list-group-item { transition: all 0.2s ease; } .scanned-rolls .list-group-item:hover { background-color: rgba(54, 185, 204, 0.1); }
+        .location-barcode.is-valid { background-color: rgba(28, 200, 138, 0.1); border-color: var(--secondary-color); } .roll-barcode.is-valid { background-color: rgba(54, 185, 204, 0.1); border-color: var(--info-color); } .roll-barcode.is-invalid { border-color: var(--danger-color); background-image: none; }
+        .selected-item-row { background-color: rgba(78, 115, 223, 0.1); } .scanning-pending { background-color: rgba(255, 193, 7, 0.1); border-color: var(--warning-color); }
+        .badge-exact { background-color: var(--success-color) !important; } .badge-under { background-color: var(--warning-color) !important; } .badge-over { background-color: var(--info-color) !important; }
+        .item-suggestion-item { padding: 8px 16px; cursor: pointer; border-bottom: 1px solid #eee; } .item-suggestion-item:hover { background-color: rgba(78, 115, 223, 0.1); } .item-suggestion-item:last-child { border-bottom: none; }
+        .bulk-row-intransit { background-color: rgba(255, 193, 7, 0.12) !important; }
+        .pklist-container, .dispatch-container, .manual-pdf-container { font-family: Arial, sans-serif; padding: 20px; }
+        .pklist-header h3, .dispatch-header h3, .manual-pdf-header h3 { font-weight: bold; margin-bottom: 20px; }
+        .pklist-table, .dispatch-table, .manual-pdf-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .pklist-table th, .pklist-table td, .dispatch-table th, .dispatch-table td, .manual-pdf-table th, .manual-pdf-table td { border: 1px solid #000; padding: 8px; text-align: left; }
+        .pklist-table th, .dispatch-table th, .manual-pdf-table th { background-color: #f2f2f2; font-weight: bold; }
+        .doc-letterhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+        .doc-letterhead img { height: 40px; width: auto; }
+        .doc-letterhead h3, .doc-letterhead h4 { margin: 0; flex: 1; text-align: center; }
+        .doc-logo-right { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .doc-powered-by { text-align: center; font-size: 9px; font-style: italic; color: #888; }
+        /* Fabric split barcode - mirrors the fixed Fabric layout used in
+           Views/Invoice/Index.cshtml and Views/Issuing/Split.cshtml: item
+           code+name on top, barcode alone, factory/ref-no/date row, then
+           details grid with Invoice/Buyer/PO/Supplier full-width and wrapping
+           up to 2 lines instead of being cut off. */
+        .barcode-item { width: 60mm; height: 40mm; border: 1px solid #ccc; border-radius: 2px; padding: 1mm; margin-bottom: 5mm; background-color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; font-family: Arial, sans-serif; font-size: 8pt; line-height: 1.1; box-sizing: border-box; overflow: hidden; position: relative; }
+        .fabric-top-section { display: flex; align-items: center; justify-content: center; padding: 0.8mm 0; border-bottom: 0.5px solid #333; height: 9.5mm; flex-shrink: 0; overflow: hidden; box-sizing: border-box; }
+        .fabric-item-header { display: flex; align-items: center; justify-content: center; gap: 1mm; width: 100%; font-weight: 700; flex-wrap: nowrap; }
+        .fabric-item-code { background: #f0f0f0; padding: 0.15mm 0.9mm; border-radius: 1mm; font-weight: 800; font-size: 6.5pt; color: #000; white-space: nowrap; flex-shrink: 0; }
+        .fabric-item-name { font-weight: 700; font-size: 6pt; color: #1a1a1a; flex: 1 1 auto; min-width: 0; line-height: 1.15; white-space: normal; word-break: break-word; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.3em; }
+        .sequence-number { font-weight: 800; color: #000; font-size: 7.5pt; flex-shrink: 0; }
+        .barcode-content { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 7.5mm; flex-shrink: 0; margin: 0.15mm 0; } .barcode-container { width: 54mm; height: 7mm; display: flex; justify-content: center; align-items: center; flex-shrink: 0; overflow: hidden; box-sizing: border-box; } .barcode-container canvas { width: 100%; height: 100%; }
+        .fabric-footer-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.1mm 0 0.15mm 0; border-top: 0.5px solid #333; border-bottom: 0.5px solid #333; height: 2.5mm; flex-shrink: 0; font-size: 7pt; font-weight: 600; }
+        .fabric-factory-code { font-weight: 800; color: #000; font-size: 7.5pt; } .fabric-invoice-date { font-weight: 600; color: #333; font-size: 6.5pt; }
+        .item-details { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0; font-size: 7pt; text-align: left; flex: 1; min-height: 0; overflow: hidden; padding-top: 0.15mm; } .detail-row { display: flex; padding: 0.05mm 0.3mm; line-height: 1.0; overflow: hidden; white-space: nowrap; } .detail-row:nth-child(odd) { padding-right: 0.6mm; } .detail-row-full { grid-column: 1 / -1; display: flex; padding: 0.05mm 0.3mm; white-space: normal; align-items: flex-start; } .detail-label { font-weight: normal; min-width: 4.5mm; color: #000; flex-shrink: 0; font-size: 6.5pt; } .detail-value { flex: 1; color: #000; overflow: hidden; text-overflow: ellipsis; font-size: 7pt; font-weight: 700; } .detail-value-full { flex: 1; color: #000; font-size: 7pt; font-weight: 700; line-height: 1.15; white-space: normal; word-break: break-word; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.3em; }
+
+        /* Split Accessories barcode - mirrors the full Accessories barcode
+           (Views/Accessories/Index.cshtml): Invoice/Buyer/PO/Supplier full-width,
+           Colour/Size/Batch/Cont/Qty in a 6-column grid. Scoped so it doesn't
+           collide with the bare Fabric classes above, which share this page. */
+        .accessory-barcode-scope .barcode-item { width: 60mm; height: 48mm; overflow: hidden; border: 1px solid #ccc; border-radius: 2px; padding: 1.5mm 1.5mm 1mm 1.5mm; margin-bottom: 5mm; background-color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; font-family: Arial, sans-serif; font-size: 8.5pt; line-height: 1.15; box-sizing: border-box; position: relative; }
+        .accessory-barcode-scope .barcode-top-section { display: flex; align-items: center; justify-content: center; padding-bottom: 0.5mm; border-bottom: 0.5px solid #333; min-height: 6.5mm; flex-shrink: 0; }
+        .accessory-barcode-scope .item-header { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; font-weight: 700; font-size: 10pt; flex-wrap: nowrap; }
+        .accessory-barcode-scope .item-code { background: #f0f0f0; padding: 0.3mm 1.5mm; border-radius: 1mm; font-weight: 800; font-size: 10.5pt; color: #000; white-space: nowrap; flex-shrink: 0; }
+        .accessory-barcode-scope .item-name { font-weight: 700; font-size: 9.5pt; color: #1a1a1a; max-width: 38mm; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; max-height: 2.4em; word-wrap: break-word; white-space: normal; }
+        .accessory-barcode-scope .barcode-section { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 10mm; flex-shrink: 0; padding: 0.3mm 0; }
+        .accessory-barcode-scope .barcode-svg-container { width: 54mm; height: 8.5mm; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .accessory-barcode-scope .barcode-svg-container svg, .accessory-barcode-scope .barcode-svg-container canvas { width: 100%; height: 100%; }
+        .accessory-barcode-scope .barcode-footer-section { display: flex; align-items: center; justify-content: center; padding: 0.3mm 0 0.5mm 0; border-top: 0.5px solid #333; border-bottom: 0.5px solid #333; height: 4.5mm; flex-shrink: 0; }
+        .accessory-barcode-scope .invoice-info-row { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 8.5pt; font-weight: 600; }
+        .accessory-barcode-scope .factory-code { font-weight: 800; color: #000; font-size: 9pt; }
+        .accessory-barcode-scope .sequence-number { font-weight: 800; color: #000; font-size: 9pt; background-color: transparent; padding: 0; border-radius: 0; min-width: 0; }
+        .accessory-barcode-scope .invoice-date { font-weight: 600; color: #333; font-size: 8pt; }
+        .accessory-barcode-scope .item-details-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; font-size: 7.5pt; flex: 1; min-height: 0; overflow: hidden; padding-top: 0.5mm; }
+        .accessory-barcode-scope .detail-cell-full { grid-column: 1 / -1; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; white-space: normal; align-items: flex-start; }
+        .accessory-barcode-scope .detail-cell-third { grid-column: span 2; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; overflow: hidden; white-space: nowrap; }
+        .accessory-barcode-scope .detail-cell-supplier { grid-column: 1 / -1; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; white-space: normal; align-items: flex-start; }
+        .accessory-barcode-scope .detail-cell-label { font-weight: 600; color: #333; min-width: 6mm; flex-shrink: 0; font-size: 7pt; }
+        .accessory-barcode-scope .detail-cell-value { flex: 1; color: #000; overflow: hidden; text-overflow: ellipsis; font-size: 7.5pt; font-weight: 600; }
+        .accessory-barcode-scope .detail-cell-value-compact { flex: 1; color: #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 5.5pt; font-weight: 600; }
+        .accessory-barcode-scope .detail-cell-value-full { flex: 1; color: #000; font-size: 7.5pt; font-weight: 600; line-height: 1.2; white-space: normal; word-break: break-word; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.4em; }
+        .accessory-barcode-scope .detail-cell-supplier .detail-cell-value, .accessory-barcode-scope .detail-cell-supplier .detail-cell-value-full { font-weight: 700; font-size: 8pt; color: #000; }
+        .signature-block { text-align: center; } .signature-line { border-top: 1px solid #000; margin-top: 60px; padding-top: 5px; font-size: 12px; }
+        .pklist-container .row.mt-5, .dispatch-container .row.mt-5, .manual-pdf-container .row.mt-5 { background: #fff; }
+        /* Signature boxes always sit side by side on one row. Bootstrap's col-md-3 / col-md-4 only
+           do that at >= 768px wide, and a printed page is narrower, so they stacked one under
+           another. */
+        .pklist-container .row.mt-5, .dispatch-container .row.mt-5, .manual-pdf-container .row.mt-5 { display: flex !important; flex-wrap: nowrap !important; justify-content: space-between; }
+        .pklist-container .row.mt-5 > div, .dispatch-container .row.mt-5 > div, .manual-pdf-container .row.mt-5 > div { flex: 1 1 0 !important; width: auto !important; max-width: none !important; min-width: 0; padding: 0 8px; }
+
+        @@media print {
+            body * { visibility: hidden; }
+            #bulkPKListModal, #bulkPKListModal *, #bulkDispatchModal, #bulkDispatchModal *, #splitFabricBarcodeModal, #splitFabricBarcodeModal *, #splitAccessoryBarcodeModal, #splitAccessoryBarcodeModal *, #pkListModal, #pkListModal *, #dispatchModal, #dispatchModal *, #manualTransferPdfModal, #manualTransferPdfModal * { visibility: visible; }
+            #bulkPKListModal, #bulkDispatchModal, #splitFabricBarcodeModal, #splitAccessoryBarcodeModal, #pkListModal, #dispatchModal, #manualTransferPdfModal { position: absolute; left: 0; top: 0; width: 100%; background-color: white; margin: 0; padding: 0; }
+            .modal-header, .modal-footer, .btn { display: none !important; }
+            .pklist-container, .dispatch-container, .manual-pdf-container { line-height: 1.2 !important; padding: 10px; }
+            .pklist-table, .dispatch-table, .manual-pdf-table { font-size: 10px !important; margin-bottom: 10px !important; }
+            .pklist-table th, .pklist-table td, .dispatch-table th, .dispatch-table td, .manual-pdf-table th, .manual-pdf-table td { padding: 3px !important; border: 1px solid #000 !important; }
+            .barcode-item {
+                width: 60mm !important; height: 40mm !important; margin: 0 !important;
+                padding: 1mm 1.2mm 0.8mm 1.2mm !important; border: none !important;
+                box-shadow: none !important; background-color: white !important;
+                display: flex !important; flex-direction: column !important;
+                font-family: Arial, Helvetica, sans-serif !important; font-size: 7pt !important;
+                line-height: 1.0 !important; flex-shrink: 0 !important; overflow: hidden !important;
+                box-sizing: border-box !important; break-inside: avoid !important;
+                page-break-inside: avoid !important; page-break-after: always !important;
+            }
+            .barcode-item:last-child { page-break-after: auto !important; }
+            .fabric-top-section { padding: 0.7mm 0 !important; border-bottom: 0.4mm solid #000 !important; height: 8.5mm !important; overflow: hidden !important; box-sizing: border-box !important; }
+            .fabric-item-header { flex-wrap: nowrap !important; }
+            .fabric-item-code { font-size: 6.5pt !important; padding: 0.1mm 0.9mm !important; }
+            .fabric-item-name { font-size: 6pt !important; line-height: 1.15 !important; max-height: 2.3em !important; }
+            .sequence-number { font-size: 7.5pt !important; }
+            .barcode-content { height: 7.5mm !important; margin: 0.1mm 0 !important; }
+            .barcode-container { width: 54mm !important; height: 6.8mm !important; }
+            .fabric-footer-row { padding: 0.08mm 0 0.1mm 0 !important; border-top: 0.4mm solid #000 !important; border-bottom: 0.4mm solid #000 !important; height: 2.7mm !important; font-size: 6.5pt !important; }
+            .fabric-factory-code { font-size: 7pt !important; } .fabric-invoice-date { font-size: 6pt !important; }
+            .item-details { font-size: 6.5pt !important; padding-top: 0.1mm !important; }
+            .detail-row { padding: 0.02mm 0.2mm !important; } .detail-row:nth-child(odd) { padding-right: 0.45mm !important; }
+            .detail-row-full { padding: 0.02mm 0.2mm !important; }
+            .detail-label { min-width: 4mm !important; font-size: 5.5pt !important; } .detail-value { font-size: 6.5pt !important; }
+            .detail-value-full { font-size: 6.5pt !important; line-height: 1.1 !important; max-height: 2.2em !important; }
+            .accessory-barcode-scope .barcode-item {
+                width: 60mm !important; height: 48mm !important; margin: 0 !important;
+                padding: 1.5mm 1.5mm 1mm 1.5mm !important; border: none !important;
+                box-shadow: none !important; background-color: white !important;
+                display: flex !important; flex-direction: column !important;
+                font-family: Arial, Helvetica, sans-serif !important; font-size: 8pt !important; line-height: 1.1 !important;
+                flex-shrink: 0 !important; overflow: hidden !important; box-sizing: border-box !important;
+                break-inside: avoid !important; page-break-inside: avoid !important; page-break-after: always !important;
+            }
+            .accessory-barcode-scope .barcode-item:last-child { page-break-after: auto !important; }
+            .accessory-barcode-scope .barcode-top-section { display: flex !important; align-items: center !important; justify-content: center !important; padding-bottom: 0.5mm !important; border-bottom: 0.4mm solid #000 !important; min-height: 6mm !important; flex-shrink: 0 !important; }
+            .accessory-barcode-scope .item-header { display: flex !important; align-items: center !important; justify-content: center !important; gap: 2mm !important; width: 100% !important; font-weight: 700 !important; font-size: 9.5pt !important; flex-wrap: nowrap !important; }
+            .accessory-barcode-scope .item-code { background: #f0f0f0 !important; padding: 0.2mm 1.5mm !important; border-radius: 1mm !important; font-weight: 800 !important; font-size: 10pt !important; color: #000 !important; white-space: nowrap !important; flex-shrink: 0 !important; }
+            .accessory-barcode-scope .item-name { font-weight: 700 !important; font-size: 9pt !important; color: #1a1a1a !important; max-width: 38mm !important; overflow: hidden !important; text-overflow: ellipsis !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; line-height: 1.2 !important; max-height: 2.4em !important; word-wrap: break-word !important; white-space: normal !important; }
+            .accessory-barcode-scope .barcode-section { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; height: 9.5mm !important; flex-shrink: 0 !important; padding: 0.2mm 0 !important; }
+            .accessory-barcode-scope .barcode-svg-container { width: 54mm !important; height: 8mm !important; display: flex !important; justify-content: center !important; align-items: center !important; overflow: hidden !important; }
+            .accessory-barcode-scope .barcode-svg-container svg, .accessory-barcode-scope .barcode-svg-container canvas { width: 100% !important; height: 100% !important; }
+            .accessory-barcode-scope .barcode-footer-section { display: flex !important; align-items: center !important; justify-content: center !important; padding: 0.2mm 0 0.5mm 0 !important; border-top: 0.4mm solid #000 !important; border-bottom: 0.4mm solid #000 !important; height: 4mm !important; flex-shrink: 0 !important; }
+            .accessory-barcode-scope .invoice-info-row { display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; font-size: 8pt !important; font-weight: 600 !important; }
+            .accessory-barcode-scope .factory-code { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+            .accessory-barcode-scope .sequence-number { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+            .accessory-barcode-scope .invoice-date { font-weight: 600 !important; color: #333 !important; font-size: 7.5pt !important; }
+            .accessory-barcode-scope .item-details-grid { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; gap: 0 !important; font-size: 7pt !important; flex: 1 !important; min-height: 0 !important; overflow: hidden !important; padding-top: 0.5mm !important; }
+            .accessory-barcode-scope .detail-cell-full { grid-column: 1 / -1 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; white-space: normal !important; align-items: flex-start !important; }
+            .accessory-barcode-scope .detail-cell-third { grid-column: span 2 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; overflow: hidden !important; white-space: nowrap !important; }
+            .accessory-barcode-scope .detail-cell-supplier { grid-column: 1 / -1 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; white-space: normal !important; align-items: flex-start !important; }
+            .accessory-barcode-scope .detail-cell-label { font-weight: 600 !important; color: #333 !important; min-width: 6mm !important; flex-shrink: 0 !important; font-size: 6.5pt !important; }
+            .accessory-barcode-scope .detail-cell-value { flex: 1 !important; color: #000 !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 7pt !important; font-weight: 600 !important; }
+            .accessory-barcode-scope .detail-cell-value-compact { flex: 1 !important; color: #000 !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; font-size: 5pt !important; font-weight: 600 !important; }
+            .accessory-barcode-scope .detail-cell-value-full { flex: 1 !important; color: #000 !important; font-size: 7pt !important; font-weight: 600 !important; line-height: 1.2 !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: break-word !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; overflow: hidden !important; text-overflow: ellipsis !important; max-height: 2.4em !important; }
+            .accessory-barcode-scope .detail-cell-supplier .detail-cell-value, .accessory-barcode-scope .detail-cell-supplier .detail-cell-value-full { font-weight: 700 !important; font-size: 7.5pt !important; color: #000 !important; }
+            @@page { margin: 0.5cm 0.5cm 1cm 0.5cm !important; size: auto !important; } .modal-dialog, .modal-dialog-centered { margin: 0; max-width: 100%; display: block !important; min-height: 0 !important; height: auto !important; transform: none !important; align-items: flex-start !important; } .modal-content { border: none; box-shadow: none; background-color: white; } .modal-body { padding: 0; margin: 0; }
+            #splitFabricBarcodeContainer, #splitAccessoryBarcodeContainer { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.5cm; padding: 0.5cm; margin: 0; } .signature-line { margin-top: 40px !important; }
+            /* Signature footer follows the tables in normal flow - it used to be position:fixed,
+               which sat on top of the last table rows and hid them. */
+            .pklist-container .row.mt-5, .dispatch-container .row.mt-5, .manual-pdf-container .row.mt-5 {
+                position: static !important; margin-top: 24px !important;
+                page-break-inside: avoid !important; break-inside: avoid !important;
+            }
+            .pklist-table tr, .dispatch-table tr, .manual-pdf-table tr { page-break-inside: avoid !important; break-inside: avoid !important; }
+            .pklist-table thead, .dispatch-table thead, .manual-pdf-table thead { display: table-header-group !important; }
+            .pklist-table tfoot, .dispatch-table tfoot, .manual-pdf-table tfoot { display: table-row-group !important; }
+            .pklist-container h5, .dispatch-container h5, .manual-pdf-container h5 { page-break-after: avoid !important; break-after: avoid !important; }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/vendor/jquery/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="~/js/paused-work.js" asp-append-version="true"></script>
+    <script>
+        let locationIndex=0,scannedData={},selectedItems=new Set(),mrnDetailsData=[],splitFabricData=[],currentTransactionData=null,allowOverScanning=false,pendingRollScan=null;
+        let bulkScannedRolls=[],bulkSelectedItemCode='',itemCodeSearchTimeout=null,isMovedInTransit=false,bulkTransferResult=null,isBulkTransferCompleted=false;
+        let manualRowIndex=0,manualSearchTimeout=null,manualActiveRow=null,manualSavedResult=null;
+        let mrnIsMovedInTransit=false;
+        let splitAccessoryData=[],splitAccLookup=null;
+
+        // Auto-add a scanned roll without pressing Enter: a scanner types the whole barcode in a
+        // few milliseconds, so once typing pauses with text in the box it is treated as scanned
+        // (Enter still works and just goes first).
+        const AUTO_SCAN_DELAY = 350;
+        $(document).on('input', '.roll-barcode', function () {
+            const i = this;
+            clearTimeout(i._autoScan);
+            i._autoScan = setTimeout(function () {
+                if (!i.isConnected || i.disabled || !i.value.trim()) return;
+                handleRollScan({ which: 13, preventDefault: function () {} }, i);
+            }, AUTO_SCAN_DELAY);
+        });
+        // Bulk Transfer tab: same idea for the single roll box.
+        let bulkAutoScanTimer=null;
+        $(document).on('input','#BulkRollBarcode',function(){
+            const $i=$(this);
+            clearTimeout(bulkAutoScanTimer);
+            bulkAutoScanTimer=setTimeout(function(){if($i.val().trim())$i.trigger($.Event('keypress',{which:13}));},AUTO_SCAN_DELAY);
+        });
+
+        $(document).ready(function(){
+            const now=new Date();
+            $('#mrnFilterFromDate').val(formatDate(new Date(now.getFullYear(),now.getMonth(),1)));
+            $('#mrnFilterToDate').val(formatDate(now));
+            populateMRNTable([]);
+            $('#splitBarcode').on('keypress',function(e){if(e.which===13){e.preventDefault();const b=$(this).val().trim();if(b){addSplitFabricEntry(b);$(this).val('');}}});
+            $('#splitAccRefNo').on('keypress',function(e){if(e.which===13){e.preventDefault();const r=$(this).val().trim();if(r)lookupSplitAccRefNo(r);}});
+            $(document).on('click','.item-suggestion-item',function(){if($(this).closest('#manualItemSuggestions').length){if(!manualActiveRow)return;const c=$(this).data('item-code'),n=$(this).data('item-name'),u=$(this).data('uom');manualActiveRow.find('.manual-item-code').val(c);manualActiveRow.find('.manual-description').val(n||'');manualActiveRow.find('.manual-uom').val(u||'');$('#manualItemSuggestions').hide();manualActiveRow.find('.manual-qty').focus();}});
+            $(document).on('click',function(e){if(!$(e.target).closest('.manual-item-code, #manualItemSuggestions').length)$('#manualItemSuggestions').hide();});
+            $('#BulkRollBarcode').on('keypress',function(e){if(e.which===13){e.preventDefault();if(isMovedInTransit){showAlert('Rolls already In Transit.','warning');return;}if(isBulkTransferCompleted){showAlert('Transfer already completed.','info');return;}const b=$(this).val().trim();if(b){validateAndAddBulkRoll(b);$(this).val('');}}});
+            $(document).on('focus input','.manual-item-code',function(){const $i=$(this);manualActiveRow=$i.closest('tr');const s=$i.val().trim();clearTimeout(manualSearchTimeout);if(s.length<1){$('#manualItemSuggestions').hide();return;}manualSearchTimeout=setTimeout(function(){$.ajax({url:`/Issuing/GetItemMasterSuggestions?searchTerm=${encodeURIComponent(s)}`,type:'GET',success:function(r){if(r.success&&r.items.length>0){let h='';r.items.forEach(i=>{h+=`<div class="item-suggestion-item" data-item-code="${i.itemCode}" data-item-name="${i.itemName||''}" data-uom="${i.uom||''}"><strong>${i.itemCode}</strong><small class="text-muted ms-2">${i.itemName||''}</small><small class="text-info ms-2">${i.uom||''}</small></div>`;});const o=$i.offset();$('#manualItemSuggestions').html(h).css({top:o.top+$i.outerHeight()+2,left:o.left,width:Math.max($i.outerWidth()*2.5,400)}).show();}else{const o=$i.offset();$('#manualItemSuggestions').html('<div class="item-suggestion-item text-muted">No items found</div>').css({top:o.top+$i.outerHeight()+2,left:o.left,width:Math.max($i.outerWidth()*2.5,400)}).show();}},error:function(){$('#manualItemSuggestions').hide();}});},300);});
+            $(document).on('input change','.manual-qty, .manual-rolls',function(){updateManualTotals();});
+            updateBulkStepIndicator(1);
+            if($('#BulkFromFactoryCode').val())$('#BulkFromFactoryCode').trigger('change');
+
+            // Pause / Resume - e.g. user goes for lunch with an MRN half scanned.
+            // Saves the factories, MRN, ticked items and every scanned roll; Resume
+            // rebuilds the MRN popup from them. Rolls are not re-validated on resume.
+            PausedWork.init({
+                screen: 'issue-fabric-inter',
+                getState: function(){
+                    if(!window.currentMrnId||selectedItems.size===0||currentTransactionData)return null;
+                    const locations=[];
+                    Object.keys(scannedData).forEach(function(l){const d=scannedData[l];if(d&&d.rolls.length)locations.push({rolls:d.rolls});});
+                    return {fromFactory:$('#FromFactoryCode').val(),toFactory:$('#ToFactoryCode').val(),mrnId:window.currentMrnId,items:Array.from(selectedItems),allowOver:allowOverScanning,inTransit:mrnIsMovedInTransit,locations:locations};
+                },
+                titleOf: function(s){
+                    const rolls=s.locations.reduce(function(n,l){return n+l.rolls.length;},0);
+                    return 'MRN #'+s.mrnId+' - '+s.items.length+' item(s), '+rolls+' roll(s) scanned'+(s.inTransit?' (In Transit)':'');
+                },
+                clear: clearMRNWork,
+                applyState: restoreMRNWork
+            });
+        });
+
+        // Empty the MRN issue screen (after Pause, or before Resume).
+        function clearMRNWork(){
+            resetForm();selectedItems.clear();scannedData={};locationIndex=0;mrnDetailsData=[];allowOverScanning=false;pendingRollScan=null;
+            window.currentMrnId=null;window.mrnProcessing=false;mrnIsMovedInTransit=false;currentTransactionData=null;window.scannedQuantitiesByItem={};
+            $('#mrnItemsTable tbody').empty();$('#scanningSections').empty();$('#scanningCard').hide();$('#selectAllItemsCheckbox').prop('checked',false);
+            $('#mrnInTransitBanner,#mrnCompletedBanner').hide();$('#mrnMoveInTransitBtn').show().prop('disabled',true);$('#mrnProcessBtn,#downloadPKListBtn,#downloadDispatchBtn').hide();
+            updateScanTotals();updateMRNStepIndicator(1);$('#mrnDetailsModal').modal('hide');
+        }
+
+        // Rebuild the MRN popup from a paused state (see PausedWork.init above).
+        async function restoreMRNWork(s){
+            clearMRNWork();
+            $('#FromFactoryCode').val(s.fromFactory);$('#ToFactoryCode').val(s.toFactory);
+            const mrn=await $.get('/Issuing/GetMRNDetails',{mrnId:s.mrnId});
+            if(!mrn.success)throw new Error(mrn.message||'Could not load the MRN');
+            window.currentMrnId=s.mrnId;mrnDetailsData=mrn.data;populateMRNItemsTable(mrn.data);allowOverScanning=!!s.allowOver;
+            s.items.forEach(code=>{const cb=$('.item-checkbox').filter(function(){return $(this).data('item-code')===code;});if(cb.length){cb.prop('checked',true);handleItemSelection(cb[0]);}});
+            $('#scanningCard').show();updateMRNStepIndicator(2);
+            const locs=s.locations.length?s.locations:[{rolls:[]}];
+            locs.forEach(l=>{
+                addLocationSection();
+                const sec=document.querySelector('#scanningSections .location-section:last-child');
+                const idx=sec.getAttribute('data-location-index');
+                scannedData[idx]={location:'',rolls:l.rolls};
+                l.rolls.forEach(r=>updateScannedQuantity(r.itemCode,r.qty));
+                updateScannedRollsDisplay(idx,sec.querySelector('.scanned-rolls'));
+            });
+            if(s.inTransit){
+                mrnIsMovedInTransit=true;
+                $('#mrnInTransitBannerText').text(`${getTotalMRNScannedRolls()} roll(s) moved to In Transit`);$('#mrnInTransitBanner').show();
+                $('#mrnMoveInTransitBtn').hide();$('#mrnProcessBtn').show();
+                $('.roll-barcode').prop('disabled',true);$('.location-section .btn-outline-danger, .location-section .btn-outline-primary').prop('disabled',true);
+                updateMRNStepIndicator(3);
+            }
+            updateMRNMoveInTransitButton();
+            $('#mrnDetailsModal').modal('show');
+        }
+
+        function formatDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+        function formatDateTimeLocal(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+        function showAlert(m,t,s=''){const id='alert-'+Date.now();let ic;switch(t){case'success':ic='fas fa-check-circle';s=s||'Success!';break;case'danger':ic='fas fa-times-circle';s=s||'Error!';break;case'warning':ic='fas fa-exclamation-triangle';s=s||'Warning!';break;default:ic='fas fa-info-circle';s=s||'Info';}if($('.alert-overlay').length===0)$('body').append('<div class="alert-overlay"></div>');$('body').append(`<div id="${id}" class="alert-notification alert-${t}"><div class="alert-icon"><i class="${ic}"></i></div><div class="alert-content"><div class="alert-title">${s}</div><div class="alert-message">${m}</div></div><button type="button" class="btn-close" onclick="removeAlert('${id}')"></button></div>`);$('.alert-overlay').addClass('show');setTimeout(()=>{$(`#${id}`).addClass('show');},10);if(t==='success')setTimeout(()=>{removeAlert(id);},5000);}
+        function removeAlert(id){const e=$(`#${id}`);if(e.length){e.removeClass('show');$('.alert-overlay').removeClass('show');setTimeout(()=>{e.remove();if($('.alert-notification').length===0)$('.alert-overlay').remove();},300);}}
+
+        function updateBulkStepIndicator(step){const steps=[{id:'bulkStep1Indicator'},{id:'bulkStep2Indicator'},{id:'bulkStep3Indicator'},{id:'bulkStep4Indicator'}];steps.forEach((s,idx)=>{const $e=$(`#${s.id}`),c=$e.find('.rounded-circle'),l=$e.find('small');if(idx+1<step){c.removeClass('bg-secondary bg-primary').addClass('bg-success');l.removeClass('text-muted').addClass('text-success fw-bold');}else if(idx+1===step){c.removeClass('bg-secondary bg-success').addClass('bg-primary');l.removeClass('text-muted text-success').addClass('text-primary fw-bold');}else{c.removeClass('bg-primary bg-success').addClass('bg-secondary');l.removeClass('text-primary text-success fw-bold').addClass('text-muted');}});for(let i=1;i<=3;i++)$(`#bulkStepLine${i}`).css('border-top',i<step?'2px solid #1cc88a':'2px dashed #ccc');}
+        function updateMRNStepIndicator(step){const steps=[{id:'mrnStep1Indicator'},{id:'mrnStep2Indicator'},{id:'mrnStep3Indicator'},{id:'mrnStep4Indicator'}];steps.forEach((s,idx)=>{const $e=$(`#${s.id}`),c=$e.find('.rounded-circle'),l=$e.find('small');if(idx+1<step){c.removeClass('bg-secondary bg-primary').addClass('bg-success');l.removeClass('text-muted').addClass('text-success fw-bold');}else if(idx+1===step){c.removeClass('bg-secondary bg-success').addClass('bg-primary');l.removeClass('text-muted text-success').addClass('text-primary fw-bold');}else{c.removeClass('bg-primary bg-success').addClass('bg-secondary');l.removeClass('text-primary text-success fw-bold').addClass('text-muted');}});for(let i=1;i<=3;i++)$(`#mrnStepLine${i}`).css('border-top',i<step?'2px solid #1cc88a':'2px dashed #ccc');}
+
+        function updateScanTotals(){let rolls=0,qty=0;Object.keys(scannedData).forEach(l=>{if(scannedData[l]&&scannedData[l].rolls){rolls+=scannedData[l].rolls.length;scannedData[l].rolls.forEach(r=>{qty+=(r.qty||0);});}});$('#scanTotalBadge').text(`Total Scanned: ${rolls} roll(s) | ${qty.toFixed(2)} MTS`);}
+        function getTotalMRNScannedRolls(){let count=0;Object.keys(scannedData).forEach(l=>{if(scannedData[l]&&scannedData[l].rolls)count+=scannedData[l].rolls.length;});return count;}
+        function updateMRNMoveInTransitButton(){const hasRolls=getTotalMRNScannedRolls()>0;const hasToFactory=$('#ToFactoryCode').val()!=='';$('#mrnMoveInTransitBtn').prop('disabled',!(hasRolls&&hasToFactory&&!mrnIsMovedInTransit));}
+
+        // MRN Filter & Table
+        function applyMRNFilter(){const f=$('#mrnFilterFactory').val(),fd=$('#mrnFilterFromDate').val(),td=$('#mrnFilterToDate').val();if(fd&&td&&new Date(fd)>new Date(td)){showAlert('From date > To date','warning');return;}let u='/Issuing/GetMRNData?';const p=[];if(f)p.push(`factoryCode=${encodeURIComponent(f)}`);if(fd)p.push(`fromDate=${encodeURIComponent(fd)}`);if(td)p.push(`toDate=${encodeURIComponent(td)}`);u+=p.join('&');$('#mrnTable tbody').html('<tr><td colspan="4" class="text-center py-3"><div class="spinner-border text-primary"></div></td></tr>');$.ajax({url:u,type:'GET',success:function(r){if(r.success)populateMRNTable(r.data);else showAlert(r.message,'danger');},error:function(){showAlert('Failed to load MRN','danger');}});}
+        function populateMRNTable(d){const t=$('#mrnTable tbody');t.empty();if(d.length===0){t.append('<tr><td colspan="4" class="text-center text-muted py-3">No MRN records.</td></tr>');return;}d.forEach(i=>{t.append(`<tr><td class="ps-4"><span class="badge bg-info bg-opacity-10 text-info py-2 px-3 rounded-pill">${i.mrnNo}</span></td><td>${new Date(i.mrnDate).toLocaleDateString()}</td><td>${i.factoryName}</td><td class="text-end pe-4"><button class="btn btn-sm btn-outline-info" onclick="viewMRNDetails(${i.mrnId})"><i class="fas fa-eye"></i></button></td></tr>`);});}
+
+        function viewMRNDetails(id){window.currentMrnId=id;window.mrnProcessing=false;selectedItems.clear();scannedData={};locationIndex=0;mrnDetailsData=[];allowOverScanning=false;pendingRollScan=null;mrnIsMovedInTransit=false;$('#downloadPKListBtn').hide();$('#downloadDispatchBtn').hide();currentTransactionData=null;$('#scanningSections').empty();$('#scanningCard').hide();$('#selectAllItemsCheckbox').prop('checked',false);$('#mrnInTransitBanner').hide();$('#mrnCompletedBanner').hide();$('#mrnMoveInTransitBtn').show().prop('disabled',true);$('#mrnProcessBtn').hide();updateScanTotals();updateMRNStepIndicator(1);$.ajax({url:`/Issuing/GetMRNDetails?mrnId=${id}`,type:'GET',success:function(r){if(r.success){mrnDetailsData=r.data;populateMRNItemsTable(r.data);$('#mrnDetailsModal').modal('show');}else showAlert(r.message,'danger');},error:function(){showAlert('Failed to load MRN details','danger');}});}
+        function populateMRNItemsTable(d){const t=$('#mrnItemsTable tbody');t.empty();if(d.length===0){t.append('<tr><td colspan="11" class="text-center text-muted py-3">No items</td></tr>');return;}window.scannedQuantitiesByItem={};d.forEach(i=>{window.scannedQuantitiesByItem[i.itemCode]=0;let s=i.requestLength>0?'<span class="badge bg-warning">Pending</span>':'<span class="badge bg-info">No Request</span>';t.append(`<tr data-item-code="${i.itemCode}" data-requested-qty="${i.requestLength||0}"><td><input type="checkbox" class="item-checkbox" data-item-code="${i.itemCode}" onchange="handleItemSelection(this)"></td><td>${i.itemCode||''}</td><td>${i.itemName||''}</td><td>${i.quality||''}</td><td>${i.color||''}</td><td>${i.orderQty||0}</td><td>${i.balanceReceived||0}</td><td class="requested-qty">${i.requestLength||0}</td><td class="scanned-qty" data-item-code="${i.itemCode}">0</td><td class="scanning-status" data-item-code="${i.itemCode}">${s}</td><td><button class="btn btn-sm btn-outline-info" onclick="viewRollDetails('${i.itemCode}')"><i class="fas fa-eye"></i></button></td></tr>`);});}
+        function handleItemSelection(c){const i=$(c).data('item-code'),r=$(c).closest('tr');if($(c).is(':checked')){selectedItems.add(i);r.addClass('selected-item-row');}else{selectedItems.delete(i);r.removeClass('selected-item-row');}$('#selectAllItemsCheckbox').prop('checked',$('.item-checkbox').length===$('.item-checkbox:checked').length);}
+        function toggleSelectAllItems(){const s=$('#selectAllItemsCheckbox').prop('checked');$('.item-checkbox').prop('checked',s);$('.item-checkbox').each(function(){const i=$(this).data('item-code'),r=$(this).closest('tr');if(s){selectedItems.add(i);r.addClass('selected-item-row');}else{selectedItems.delete(i);r.removeClass('selected-item-row');}});}
+        function viewRollDetails(ic){const rolls=[];Object.keys(scannedData).forEach(l=>{if(scannedData[l]&&scannedData[l].rolls)scannedData[l].rolls.forEach(r=>rolls.push({barcode:r.barcode,lotNo:r.lotNo||'',quantity:r.qty||0}));});const t=$('#rollDetailsTable tbody');t.empty();if(rolls.length===0)t.append('<tr><td colspan="4" class="text-center text-muted py-3">No rolls</td></tr>');else rolls.forEach(r=>t.append(`<tr><td>${r.barcode}</td><td>${r.lotNo}</td><td>${r.quantity}</td><td><span class="badge bg-success">Scanned</span></td></tr>`));$('#rollDetailsModal').modal('show');}
+
+        function validateAndShowScanning(){if(selectedItems.size===0){showAlert('Select at least one item','warning');return;}if(!$('#ToFactoryCode').val()){showAlert('Select To Factory on the main form first','warning');return;}if($('#FromFactoryCode').val()===$('#ToFactoryCode').val()){showAlert('From Factory and To Factory must be different','warning');return;}$('#scanningCard').show();updateMRNStepIndicator(2);if($('#scanningSections').children().length===0)addLocationSection();$('#scanningCard')[0].scrollIntoView({behavior:'smooth'});}
+
+        function addLocationSection(){const c=document.getElementById('scanningSections'),d=document.createElement('div');d.className='location-section mb-3';d.setAttribute('data-location-index',locationIndex);d.innerHTML=`<div class="card border-secondary"><div class="card-header bg-light d-flex justify-content-between align-items-center"><h6 class="mb-0">Scanned Rolls</h6><div class="btn-group"><div class="btn-group"><button type="button" class="btn btn-sm btn-warning" onclick="openSplitFabricModal(${locationIndex})"><i class="fas fa-cut me-1"></i> Split</button><button type="button" class="btn btn-sm btn-warning dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false"><span class="visually-hidden">Split options</span></button><ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="#" onclick="openSplitFabricModal(${locationIndex});return false;"><i class="fas fa-scroll me-2"></i>Fabric</a></li><li><a class="dropdown-item" href="#" onclick="openSplitAccessoryModal();return false;"><i class="fas fa-thumbtack me-2"></i>Accessories</a></li></ul></div></div></div><div class="card-body"><div class="row"><div class="col-12"><label class="form-label fw-bold">Roll Barcodes</label><div class="roll-scanning-area border rounded p-3 bg-light"><div class="d-flex justify-content-between align-items-center mb-2"><span class="text-muted">Scan below</span><button type="button" class="btn btn-sm btn-outline-primary" onclick="addRollScanInput(this)"><i class="fas fa-plus me-1"></i> Add Roll</button></div><div class="roll-inputs"><div class="input-group mb-2"><input type="text" class="form-control roll-barcode" placeholder="Scan roll barcode" data-location-index="${locationIndex}" onkeypress="handleRollScan(event,this)"><button class="btn btn-outline-secondary" type="button" onclick="focusRollScan(this)"><i class="fas fa-barcode"></i></button></div></div><div class="scanned-rolls mt-3"><div class="alert alert-info mb-0"><i class="fas fa-info-circle me-2"></i>No rolls scanned</div></div></div></div></div></div></div>`;c.appendChild(d);locationIndex++;setTimeout(()=>{d.querySelector('.roll-barcode').focus();},100);}
+
+        function handleRollScan(e,i){
+            if(mrnIsMovedInTransit){e.preventDefault();showAlert('Rolls are already In Transit. Cannot scan more rolls.','warning');return;}
+            if(e.which===13){e.preventDefault();const b=i.value.trim();if(!b)return;const l=i.getAttribute('data-location-index'),s=i.closest('.location-section'),sc=s.querySelector('.scanned-rolls'),rc=s.querySelector('.roll-inputs');i.disabled=true;i.classList.add('scanning-pending');const n=document.createElement('div');n.className='input-group mb-2';n.innerHTML=`<input type="text" class="form-control roll-barcode" placeholder="Scan roll barcode" data-location-index="${l}" onkeypress="handleRollScan(event,this)"><button class="btn btn-outline-secondary" type="button" onclick="focusRollScan(this)"><i class="fas fa-barcode"></i></button><button class="btn btn-outline-danger" type="button" onclick="removeRollInput(this)"><i class="fas fa-times"></i></button>`;rc.appendChild(n);setTimeout(()=>{n.querySelector('.roll-barcode').focus();},100);pendingRollScan={input:i,locationIndex:l,barcode:b};validateRollBarcode(b,i,function(){if(!scannedData[l])scannedData[l]={location:'',rolls:[]};if(scannedData[l].rolls.some(r=>r.barcode===b)){i.classList.remove('scanning-pending');i.classList.add('is-invalid');showAlert('Duplicate','warning');pendingRollScan=null;return;}$.ajax({url:`/Issuing/GetRollDetails?barcode=${b}`,type:'GET',success:function(r){if(r.success){const d={barcode:b,lotNo:r.data.lotNo||'',qty:r.data.qtyMTS||0,itemCode:r.data.itemCode||''};if(!allowOverScanning&&!validateRollQuantity(d.itemCode,d.qty)){i.classList.remove('scanning-pending');i.classList.add('is-invalid');pendingRollScan=null;return;}scannedData[l].rolls.push(d);updateScannedQuantity(r.data.itemCode||'',r.data.qtyMTS||0);updateScannedRollsDisplay(l,sc);i.classList.remove('scanning-pending','is-invalid');i.classList.add('is-valid');pendingRollScan=null;updateScanTotals();updateMRNMoveInTransitButton();}else{i.classList.remove('scanning-pending');i.classList.add('is-invalid');showAlert(r.message,'danger');pendingRollScan=null;}},error:function(){i.classList.remove('scanning-pending');i.classList.add('is-invalid');showAlert('Failed','danger');pendingRollScan=null;}});},function(){i.classList.remove('scanning-pending');i.classList.add('is-invalid');pendingRollScan=null;});}
+        }
+
+        function validateRollQuantity(ic,rq){if(!ic||!window.scannedQuantitiesByItem)return true;const cq=window.scannedQuantitiesByItem[ic]||0,req=parseFloat($(`tr[data-item-code="${ic}"] .requested-qty`).text())||0;if(req===0)return true;if(!allowOverScanning&&cq+rq>req){showOverScanningWarning(ic,rq,(cq+rq)-req);return false;}return true;}
+        function showOverScanningWarning(ic,rq,ex){const it=mrnDetailsData.find(i=>i.itemCode===ic),req=parseFloat($(`tr[data-item-code="${ic}"] .requested-qty`).text())||0;$('#overScanningWarningModal .modal-body').html(`<p><strong>Item:</strong> ${it?it.itemName:'Unknown'}</p><p><strong>Requested:</strong> ${req}</p><p><strong>Scanned:</strong> ${window.scannedQuantitiesByItem[ic]||0}</p><p><strong>Excess:</strong> ${ex.toFixed(2)}</p>`);$('#overScanningWarningModal').modal('show');}
+        function confirmOverScanning(){$('#overScanningWarningModal').modal('hide');allowOverScanning=true;if(pendingRollScan){const{input:i,locationIndex:l,barcode:b}=pendingRollScan;i.disabled=false;i.classList.remove('scanning-pending','is-invalid');$.ajax({url:`/Issuing/GetRollDetails?barcode=${b}`,type:'GET',success:function(r){if(r.success){const d={barcode:b,lotNo:r.data.lotNo||'',qty:r.data.qtyMTS||0,itemCode:r.data.itemCode||''};scannedData[l].rolls.push(d);updateScannedQuantity(r.data.itemCode||'',r.data.qtyMTS||0);updateScannedRollsDisplay(l,i.closest('.location-section').querySelector('.scanned-rolls'));i.disabled=true;i.classList.add('is-valid');updateScanTotals();updateMRNMoveInTransitButton();}}});pendingRollScan=null;}}
+        function updateScannedQuantity(ic,q){if(!ic)return;if(!window.scannedQuantitiesByItem[ic])window.scannedQuantitiesByItem[ic]=0;window.scannedQuantitiesByItem[ic]+=q;const c=$(`.scanned-qty[data-item-code="${ic}"]`),s=$(`.scanning-status[data-item-code="${ic}"]`),req=parseFloat($(`tr[data-item-code="${ic}"] .requested-qty`).text())||0;if(c.length){const sq=window.scannedQuantitiesByItem[ic];c.text(sq.toFixed(2));let sb='';if(req===0)sb='<span class="badge bg-info">No Request</span>';else if(sq<req)sb='<span class="badge bg-warning badge-under">Under</span>';else if(sq===req)sb='<span class="badge bg-success badge-exact">Exact</span>';else sb='<span class="badge bg-info badge-over">Over</span>';s.html(sb);}}
+        function addRollScanInput(b){const c=b.closest('.roll-scanning-area').querySelector('.roll-inputs'),l=b.closest('.location-section').getAttribute('data-location-index'),d=document.createElement('div');d.className='input-group mb-2';d.innerHTML=`<input type="text" class="form-control roll-barcode" placeholder="Scan roll barcode" data-location-index="${l}" onkeypress="handleRollScan(event,this)"><button class="btn btn-outline-secondary" type="button" onclick="focusRollScan(this)"><i class="fas fa-barcode"></i></button><button class="btn btn-outline-danger" type="button" onclick="removeRollInput(this)"><i class="fas fa-times"></i></button>`;c.appendChild(d);setTimeout(()=>{d.querySelector('.roll-barcode').focus();},100);}
+        function removeRollInput(b){b.closest('.input-group').remove();}
+        function updateScannedRollsDisplay(l,c){const r=scannedData[l].rolls;updateScanTotals();if(r.length===0){c.innerHTML='<div class="alert alert-info mb-0">No rolls scanned</div>';return;}let h=`<div class="alert alert-success mb-2"><i class="fas fa-check-circle me-2"></i>${r.length} roll(s) scanned - ${r.reduce((t,x)=>t+(x.qty||0),0).toFixed(2)} MTS</div><div class="list-group">`;r.forEach((r,i)=>{h+=`<div class="list-group-item d-flex justify-content-between align-items-center"><span><i class="fas fa-barcode me-2"></i>${r.barcode}<span class="text-muted ms-3">${(r.qty||0).toFixed(2)} MTS</span></span><button class="btn btn-sm btn-outline-danger" onclick="removeScannedRoll('${l}',${i})"><i class="fas fa-trash"></i></button></div>`;});h+='</div>';c.innerHTML=h;}
+        function removeScannedRoll(l,i){if(scannedData[l]){const r=scannedData[l].rolls[i];if(r.itemCode)updateScannedQuantity(r.itemCode,-(r.qty||0));scannedData[l].rolls.splice(i,1);updateScannedRollsDisplay(l,document.querySelector(`[data-location-index="${l}"] .scanned-rolls`));updateScanTotals();updateMRNMoveInTransitButton();}}
+        function focusRollScan(b){b.closest('.input-group').querySelector('.roll-barcode').focus();}
+        function validateRollBarcode(b,i,s,f){const ic=Array.from(selectedItems);if(ic.length===0){showAlert('No items selected','warning');if(f)f();return;}$.ajax({url:`/Issuing/ValidateRollBarcode?barcode=${b}&itemCode=${ic[0]}`,type:'GET',success:function(r){if(r.success){if(s)s();}else{if(f)f();showAlert(r.message,'danger');}},error:function(){if(f)f();showAlert('Validation failed','danger');}});}
+
+        function moveMRNInTransit(){const fromFactory=$('#FromFactoryCode').val(),toFactory=$('#ToFactoryCode').val();if(!fromFactory||!toFactory){showAlert('Select From Factory and To Factory on the main form first','warning');return;}if(fromFactory===toFactory){showAlert('From Factory and To Factory must be different','warning');return;}if(getTotalMRNScannedRolls()===0){showAlert('Scan at least one roll','warning');return;}if(!confirm(`Move ${getTotalMRNScannedRolls()} roll(s) In Transit?`))return;const mb=$('#mrnMoveInTransitText'),sp=$('#mrnMoveInTransitSpinner');mb.hide();sp.show();const rolls=[];Object.keys(scannedData).forEach(l=>{if(scannedData[l]&&scannedData[l].rolls){scannedData[l].rolls.forEach(r=>{rolls.push({sequenceNumber:r.barcode,itemCode:r.itemCode||''});});}});$.ajax({url:'/Issuing/MoveInTransit',type:'POST',contentType:'application/json',data:JSON.stringify({fromFactoryCode:fromFactory,rolls:rolls}),headers:{'RequestVerificationToken':$('input[name="__RequestVerificationToken"]').first().val()},success:function(r){sp.hide();mb.show();if(r.success){mrnIsMovedInTransit=true;showAlert(r.message,'success');$('#mrnInTransitBannerText').text(`${r.updatedCount} roll(s) moved to In Transit`);$('#mrnInTransitBanner').show();$('#mrnMoveInTransitBtn').hide();$('#mrnProcessBtn').show();$('.roll-barcode').prop('disabled',true);$('.location-section .btn-outline-danger, .location-section .btn-outline-primary').prop('disabled',true);$('button[onclick*="addLocationSection"]').prop('disabled',true);$('button[onclick*="addRollScanInput"]').prop('disabled',true);updateMRNStepIndicator(3);}else{showAlert(r.message,'danger');}},error:function(xhr){sp.hide();mb.show();showAlert(xhr.responseJSON?.message||'Failed to move In Transit','danger');}});}
+
+        function processScannedItems(){if(window.mrnProcessing)return;const tf=$('#ToFactoryCode').val();if(!tf){showAlert('Select To Factory','warning');return;}if(!mrnIsMovedInTransit){showAlert('Please move rolls In Transit first','warning');return;}let emptyLocation=false;Object.keys(scannedData).forEach(l=>{if(!scannedData[l]||!scannedData[l].rolls||scannedData[l].rolls.length===0)emptyLocation=true;});if(emptyLocation){showAlert('Scan at least one roll per location','warning');return;}const pb=$('#processButtonText'),sp=$('#processButtonSpinner');window.mrnProcessing=true;$('#mrnProcessBtn').prop('disabled',true);pb.hide();sp.show();const si=[];$('.item-checkbox:checked').each(function(){const ic=$(this).data('item-code'),mi=mrnDetailsData.find(i=>i.itemCode===ic);if(mi)si.push({itemCode:mi.itemCode,itemName:mi.itemName,quality:mi.quality,color:mi.color,makerRefNo:mi.makerRefNo||'',buyerPO:mi.buyerPO||'',lotNo:mi.lotNo||'',requestLength:mi.requestLength||0});});const pd={mrnId:window.currentMrnId||0,fromFactoryCode:$('#FromFactoryCode').val(),locations:Object.keys(scannedData).map(l=>({location:'',toFactoryCode:tf,rolls:scannedData[l].rolls.map(r=>({barcode:r.barcode,itemCode:r.itemCode||'',qty:r.qty||0,lotNo:r.lotNo||''}))})),mrnItems:si};$.ajax({url:'/Issuing/ProcessScannedItems',type:'POST',contentType:'application/json',data:JSON.stringify(pd),headers:{'RequestVerificationToken':$('input[name="__RequestVerificationToken"]').first().val()},success:function(r){sp.hide();pb.show();if(r.success){currentTransactionData=r;showAlert(`Success! Transaction ID: ${r.transactionOrderId||'N/A'}`,'success');$('#downloadPKListBtn').show();$('#downloadDispatchBtn').show();$('#mrnCompletedBannerText').text(`ID: ${r.transactionOrderId||'N/A'} | ${r.processedRolls?.length||0} roll(s) processed`);$('#mrnCompletedBanner').show();$('#mrnInTransitBanner').hide();$('#mrnProcessBtn').hide();updateMRNStepIndicator(4);}else{window.mrnProcessing=false;$('#mrnProcessBtn').prop('disabled',false);showAlert(r.message,'danger');}},error:function(){sp.hide();pb.show();window.mrnProcessing=false;$('#mrnProcessBtn').prop('disabled',false);showAlert('Failed to process','danger');}});}
+
+        function resetForm(){$('#issuingForm')[0].reset();$('#issuingForm').removeClass('was-validated');$('#ToFactoryCode').val('');$('#ToWarehouseCode').val('0');$('#downloadPKListBtn').hide();$('#downloadDispatchBtn').hide();currentTransactionData=null;$.ajax({url:'/Issuing/GetNextTransactionId',type:'GET',success:function(r){if(r.success)$('#TransactionOrderId').val(r.nextId);}});$('#TransactionDate').val(formatDateTimeLocal(new Date()));}
+
+        function downloadPKList(){if(!currentTransactionData)return;generatePKListContent();$('#pkListModal').modal('show');}
+        function downloadDispatchNote(){if(!currentTransactionData)return;generateDispatchNoteContent();$('#dispatchModal').modal('show');}
+        function printPKList(){window.print();}
+        function printDispatchNote(){window.print();}
+        function generatePKListContent(){
+    const r=currentTransactionData;
+    if(!r)return;
+    const d=new Date().toLocaleDateString();
+    const ff=$('#FromFactoryCode option:selected').text()||'-';
+    const tf=$('#ToFactoryCode option:selected').text()||'-';
+    const tid=r.transactionOrderId||'N/A';
+
+    // Group processed rolls by item code
+    const itemGroups={};
+    const allRolls=r.processedRolls||[];
+    allRolls.forEach(roll=>{
+        const key=roll.itemCode||'Unknown';
+        if(!itemGroups[key]){
+            itemGroups[key]={itemCode:roll.itemCode||'',itemName:roll.itemName||'',quality:roll.quality||'',colour:roll.colour||'',makerRefNo:roll.makerRefNo||'',poNumber:roll.poNumber||'',rolls:[],totalQty:0};
+        }
+        itemGroups[key].rolls.push(roll);
+        itemGroups[key].totalQty+=roll.qty||0;
+    });
+
+    let grandTotalQty=0;
+    const grandTotalRolls=allRolls.length;
+
+    let html=`<div class="pklist-container">
+        <div class="pklist-header mb-4"><div class="doc-letterhead"><img src="/images/guston-icon.png" alt="Guston" /><h3>PKList - Inter Factory Transfer</h3><div class="doc-logo-right"><img src="/images/guston-logo.png" alt="Guston Ltd" /><div class="doc-powered-by">Powered by Concord IT</div></div></div></div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <strong>Transaction ID:</strong> ${tid}<br>
+                <strong>From Factory:</strong> ${ff}
+            </div>
+            <div class="col-md-6">
+                <strong>To Factory:</strong> ${tf}<br>
+                <strong>Date:</strong> ${d}<br>
+                <strong>Total Rolls:</strong> ${grandTotalRolls}<br>
+                <strong>Total Qty:</strong> ${allRolls.reduce((s,ro)=>s+(ro.qty||0),0).toFixed(2)}
+            </div>
+        </div>`;
+
+    // Item Summary Table
+    html+=`<h5 class="mt-4 mb-2"><strong>Item Summary</strong></h5>
+        <table class="pklist-table"><thead><tr>
+            <th>#</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Colour</th><th>PO</th><th>No. of Rolls</th><th>Total Qty</th>
+        </tr></thead><tbody>`;
+
+    let idx=1;
+    Object.values(itemGroups).forEach(g=>{
+        html+=`<tr><td>${idx++}</td><td>${g.itemCode}</td><td>${g.itemName}</td><td>${g.quality}</td><td>${g.colour}</td><td>${g.poNumber}</td><td class="text-center">${g.rolls.length}</td><td class="text-end">${g.totalQty.toFixed(2)}</td></tr>`;
+        grandTotalQty+=g.totalQty;
+    });
+
+    html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="6" class="text-end">Grand Total:</td><td class="text-center">${grandTotalRolls}</td><td class="text-end">${grandTotalQty.toFixed(2)}</td></tr></tfoot></table>`;
+
+    // Detailed Roll Table per Item
+    Object.values(itemGroups).forEach(g=>{
+        html+=`<h5 class="mt-4 mb-2"><strong>Roll Details - ${g.itemCode} (${g.itemName})</strong></h5>
+            <table class="pklist-table"><thead><tr>
+                <th>#</th><th>Sequence Number</th><th>Lot No</th><th>Quality</th><th>Colour</th><th>Qty</th>
+            </tr></thead><tbody>`;
+        let itemTotalQty=0;
+        g.rolls.forEach((roll,ri)=>{
+            html+=`<tr><td>${ri+1}</td><td>${roll.sequenceNumber||roll.barcode||''}</td><td>${roll.lotNo||''}</td><td>${roll.quality||g.quality}</td><td>${roll.colour||g.colour}</td><td class="text-end">${(roll.qty||0).toFixed(2)}</td></tr>`;
+            itemTotalQty+=roll.qty||0;
+        });
+        html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Subtotal:</td><td class="text-end">${itemTotalQty.toFixed(2)}</td></tr></tfoot></table>`;
+    });
+
+    // Signature lines
+    html+=`<div class="row mt-5">
+        <div class="col-md-4 text-center"><div class="signature-line">Prepared By</div></div>
+        <div class="col-md-4 text-center"><div class="signature-line">Checked By</div></div>
+        <div class="col-md-4 text-center"><div class="signature-line">Received By</div></div>
+    </div></div>`;
+
+    $('#pkListContent').html(html);
+}
+        function generateDispatchNoteContent(tx){
+    const r=tx||currentTransactionData;
+    if(!r)return;
+    const d=new Date(r.transactionDate||Date.now()).toLocaleDateString();
+    const ff=r.fromFactoryName||$('#FromFactoryCode option:selected').text()||'-';
+    const tf=r.toName||$('#ToFactoryCode option:selected').text()||'-';
+    const tid=r.transactionOrderId||'N/A';
+
+    // Group processed rolls by item code
+    const itemGroups={};
+    const allRolls=r.processedRolls||[];
+    allRolls.forEach(roll=>{
+        const key=roll.itemCode||'Unknown';
+        if(!itemGroups[key]){
+            itemGroups[key]={itemCode:roll.itemCode||'',itemName:roll.itemName||'',quality:roll.quality||'',colour:roll.colour||'',poNumber:roll.poNumber||'',rolls:[],totalQty:0};
+        }
+        itemGroups[key].rolls.push(roll);
+        itemGroups[key].totalQty+=roll.qty||0;
+    });
+
+    let grandTotalQty=0;
+    const grandTotalRolls=allRolls.length;
+
+    let html=`<div class="dispatch-container">
+        <div class="dispatch-header mb-4"><div class="doc-letterhead"><img src="/images/guston-icon.png" alt="Guston" /><h3>Dispatch Note - Inter Factory Transfer</h3><div class="doc-logo-right"><img src="/images/guston-logo.png" alt="Guston Ltd" /><div class="doc-powered-by">Powered by Concord IT</div></div></div></div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <strong>Transaction ID:</strong> ${tid}<br>
+                <strong>From Factory:</strong> ${ff}
+            </div>
+            <div class="col-md-6">
+                <strong>To Factory:</strong> ${tf}<br>
+                <strong>Date:</strong> ${d}<br>
+                <strong>Total Rolls:</strong> ${grandTotalRolls}<br>
+                <strong>Total Qty:</strong> ${allRolls.reduce((s,ro)=>s+(ro.qty||0),0).toFixed(2)}<br>
+                <strong>Vehicle No:</strong>
+                <input type="text" class="form-control form-control-sm d-inline-block ms-2" style="width: 180px;" placeholder="Enter vehicle no"><br>
+                <strong>No. of Packages:</strong>
+                <input type="number" min="0" class="form-control form-control-sm d-inline-block ms-2" style="width: 180px;" placeholder="Enter no. of packages">
+            </div>
+        </div>`;
+
+    // Dispatch Summary Table
+    html+=`<h5 class="mt-4 mb-2"><strong>Dispatch Summary</strong></h5>
+        <table class="dispatch-table"><thead><tr>
+            <th>#</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Colour</th><th>PO</th><th>No. of Rolls</th><th>Total Qty</th>
+        </tr></thead><tbody>`;
+
+    let idx=1;
+    Object.values(itemGroups).forEach(g=>{
+        html+=`<tr><td>${idx++}</td><td>${g.itemCode}</td><td>${g.itemName}</td><td>${g.quality}</td><td>${g.colour}</td><td>${g.poNumber}</td><td class="text-center">${g.rolls.length}</td><td class="text-end">${g.totalQty.toFixed(2)}</td></tr>`;
+        grandTotalQty+=g.totalQty;
+    });
+
+    html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="6" class="text-end">Grand Total:</td><td class="text-center">${grandTotalRolls}</td><td class="text-end">${grandTotalQty.toFixed(2)}</td></tr></tfoot></table>`;
+
+    // Roll details
+    html+=`<h5 class="mt-4 mb-2"><strong>Roll Details</strong></h5>
+        <table class="dispatch-table"><thead><tr>
+            <th>#</th><th>Item Code</th><th>PO</th><th>Lot</th><th>Roll / Sequence No</th><th>Qty</th>
+        </tr></thead><tbody>`;
+    allRolls.forEach((ro,i)=>{
+        html+=`<tr><td>${i+1}</td><td>${ro.itemCode||''}</td><td>${ro.poNumber||''}</td><td>${ro.lotNo||''}</td><td>${ro.sequenceNumber||ro.barcode||''}</td><td class="text-end">${(ro.qty||0).toFixed(2)}</td></tr>`;
+    });
+    html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Total (${allRolls.length} rolls):</td><td class="text-end">${allRolls.reduce((s,ro)=>s+(ro.qty||0),0).toFixed(2)}</td></tr></tfoot></table>`;
+
+    // Signature lines
+    html+=`<div class="row mt-5">
+        <div class="col-md-3 text-center"><div class="signature-line">Prepared By</div></div>
+        <div class="col-md-3 text-center"><div class="signature-line">Warehouse Manager Signature</div></div>
+        <div class="col-md-3 text-center"><div class="signature-line">Authorized Signature<br><small>(FM, GM)</small></div></div>
+        <div class="col-md-3 text-center"><div class="signature-line">Security Officer Signature</div></div>
+    </div></div>`;
+
+    $('#dispatchContent').html(html);
+}
+
+        // HISTORY TAB (MRN / Bulk / Manual transfers)
+        (function(){
+            const esc=v=>$('<div>').text(v==null?'':v).html();
+            function loadHistory(){
+                const $tb=$('#ifhTable tbody');
+                $tb.html('<tr><td colspan="9" class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></td></tr>');
+                $.get('/Issuing/GetInterFactoryHistory',{section:$('#ifhSection').val(),fromFactoryCode:$('#ifhFromFactory').val(),toFactoryCode:$('#ifhToFactory').val(),fromDate:$('#ifhFromDate').val(),toDate:$('#ifhToDate').val(),search:$('#ifhSearch').val()},function(r){
+                    if(!r.success){$tb.html('<tr><td colspan="9" class="text-center text-danger py-3">'+esc(r.message)+'</td></tr>');return;}
+                    if(!r.data.length){$tb.html('<tr><td colspan="9" class="text-center text-muted py-3">No transfers found</td></tr>');return;}
+                    $tb.html(r.data.map(h=>`<tr><td><span class="badge bg-${h.section==='MRN'?'info':h.section==='Bulk'?'warning text-dark':'secondary'}">${esc(h.section)}</span></td><td>${esc(h.no)}</td><td>${new Date(h.date).toLocaleString()}</td><td>${esc(h.fromFactory)}</td><td>${esc(h.toFactory)}</td><td class="text-end">${h.rolls}</td><td class="text-end">${Number(h.qty).toFixed(2)}</td><td>${esc(h.createdBy)}</td><td class="text-end"><button type="button" class="btn btn-sm btn-outline-primary ifh-view" data-section="${esc(h.section)}" data-id="${h.id}" data-no="${esc(h.no)}" title="View"><i class="fas fa-eye"></i></button> <button type="button" class="btn btn-sm btn-outline-success ifh-gatepass" data-section="${esc(h.section)}" data-id="${h.id}" title="Download Gate Pass"><i class="fas fa-file-pdf"></i></button></td></tr>`).join(''));
+                }).fail(function(){$tb.html('<tr><td colspan="9" class="text-center text-danger py-3">Could not load history.</td></tr>');});
+            }
+            $(document).on('click','#ifhFilterBtn',loadHistory);
+            $(document).on('shown.bs.tab','#history-tab',loadHistory);
+            $(document).on('click','.ifh-view',function(){
+                const sec=$(this).data('section'),id=$(this).data('id');
+                $('#ifhDetailsTitle').text($(this).data('no'));
+                const $h=$('#ifhDetailsTable thead').empty(),$b=$('#ifhDetailsTable tbody').empty();
+                if(sec==='Manual'){
+                    $h.html('<tr><th>PO</th><th>Item Code</th><th>Description</th><th>UOM</th><th class="text-end">Qty</th><th class="text-end">Rolls</th></tr>');
+                    $.get('/Issuing/GetManualTransferDetails',{id:id},function(r){if(!r.success)return;$b.html(r.data.map(d=>`<tr><td>${esc(d.po)}</td><td>${esc(d.itemCode)}</td><td>${esc(d.description)}</td><td>${esc(d.uom)}</td><td class="text-end">${d.qty}</td><td class="text-end">${d.numberOfRolls}</td></tr>`).join(''));$('#ifhDetailsModal').modal('show');});
+                }else{
+                    $h.html('<tr><th>Roll Barcode</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Colour</th><th class="text-end">Qty</th></tr>');
+                    $.get('/Issuing/GetIssuingDetails',{issuingId:id},function(r){if(!r.success)return;$b.html(r.data.map(d=>`<tr><td>${esc(d.rollBarcode)}</td><td>${esc(d.itemCode)}</td><td>${esc(d.itemName)}</td><td>${esc(d.quality)}</td><td>${esc(d.colour)}</td><td class="text-end">${d.quantity}</td></tr>`).join(''));$('#ifhDetailsModal').modal('show');});
+                }
+            });
+            $(document).on('click','.ifh-gatepass',function(){
+                const sec=$(this).data('section'),id=$(this).data('id'),$btn=$(this);
+                $btn.prop('disabled',true);
+                if(sec==='Manual'){
+                    $.get('/Issuing/GetManualTransferNoteData',{id:id},function(r){
+                        if(!r.success){showAlert(r.message,'danger');return;}
+                        manualSavedResult=r;generateManualTransferPdfContent();$('#manualTransferPdfModal').modal('show');
+                    }).fail(function(){showAlert('Could not load gate pass','danger');}).always(function(){$btn.prop('disabled',false);});
+                }else{
+                    $.get('/Issuing/GetDispatchNoteData',{issuingId:id},function(r){
+                        if(!r.success){showAlert(r.message,'danger');return;}
+                        generateDispatchNoteContent(r);$('#dispatchModal').modal('show');
+                    }).fail(function(){showAlert('Could not load gate pass','danger');}).always(function(){$btn.prop('disabled',false);});
+                }
+            });
+            $(function(){const n=new Date();$('#ifhFromDate').val(formatDate(new Date(n.getFullYear(),n.getMonth(),1)));$('#ifhToDate').val(formatDate(n));});
+        })();
+
+        // SPLIT FABRIC
+        function openSplitFabricModal(l){splitFabricData=[];$('#splitFabricTable tbody').empty();$('#splitResultsSection').hide();$('#splitFabricModal').modal('show');setTimeout(()=>{$('#splitBarcode').focus();},300);}
+        function addSplitFabricEntry(b){if(splitFabricData.some(i=>i.barcode===b)){showAlert('Duplicate','warning');return;}$.ajax({url:`/Issuing/GetRollDetails?barcode=${b}`,type:'GET',success:function(r){if(r.success){splitFabricData.push({barcode:r.data.barcode,itemCode:r.data.itemCode,itemName:r.data.itemName,quality:r.data.quality,colour:r.data.colour,qtyMTS:r.data.qtyMTS,noCount:r.data.noCount||0,splitQty:0,lotNo:r.data.lotNo||''});updateSplitFabricTable();}else showAlert(r.message,'danger');},error:function(){showAlert('Failed','danger');}});}
+        function updateSplitFabricTable(){const t=$('#splitFabricTable tbody');t.empty();if(splitFabricData.length===0){t.append('<tr><td colspan="9" class="text-center text-muted py-3">No rolls</td></tr>');return;}splitFabricData.forEach((i,idx)=>{t.append(`<tr><td>${i.barcode}</td><td>${i.itemCode}</td><td>${i.itemName}</td><td>${i.quality}</td><td>${i.colour}</td><td>${i.qtyMTS}</td><td>${i.noCount}</td><td><input type="number" class="form-control form-control-sm split-qty-input" data-index="${idx}" value="${i.splitQty}" min="0" max="${i.qtyMTS}" step="0.01"></td><td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="removeSplitFabricEntry(${idx})"><i class="fas fa-trash"></i></button></td></tr>`);});$('.split-qty-input').on('input',function(){splitFabricData[$(this).data('index')].splitQty=parseFloat($(this).val())||0;});}
+        function removeSplitFabricEntry(i){splitFabricData.splice(i,1);updateSplitFabricTable();}
+        function focusSplitBarcode(){$('#splitBarcode').focus();}
+        function processSplitFabric(){let v=true;splitFabricData.forEach(i=>{if(i.splitQty<=0||i.splitQty>i.qtyMTS)v=false;});if(!v){showAlert('Invalid split quantities','warning');return;}const pb=$('#splitButtonText'),sp=$('#splitButtonSpinner');pb.hide();sp.show();$.ajax({url:'/Issuing/ProcessSplitFabric',type:'POST',contentType:'application/json',data:JSON.stringify({entries:splitFabricData}),headers:{'RequestVerificationToken':$('input[name="__RequestVerificationToken"]').val()},success:function(r){sp.hide();pb.show();if(r.success){showAlert('Split processed','success');if(r.processedItems&&r.processedItems.length>0){const t=$('#splitResultsTable tbody');t.empty();r.processedItems.forEach(i=>{t.append(`<tr><td>${i.parentBarcode}</td><td>${i.childBarcode}</td><td>${i.splitQty}</td><td>${i.remainingQty}</td></tr>`);});$('#splitResultsSection').show();}if(r.barcodeData&&r.barcodeData.length>0){generateSplitFabricBarcodes(r.barcodeData);$('#printBarcodesBtn').show();}setTimeout(()=>{splitFabricData=[];updateSplitFabricTable();$('#splitBarcode').val('');},2000);}else showAlert(r.message,'danger');},error:function(){sp.hide();pb.show();showAlert('Failed','danger');}});}
+        function generateSplitFabricBarcodes(d){$('#splitFabricBarcodeContainer').empty();d.forEach((i,idx)=>{const fd=new Date(i.invoiceDate).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});const itemNameValue=i.itemName||i.sequenceNumber;const el=document.createElement('div');el.className='barcode-item';let details=`<div class="detail-row-full"><div class="detail-label">Invoice:</div><div class="detail-value-full">${i.invoiceNumber||'-'}</div></div><div class="detail-row-full"><div class="detail-label">Buyer:</div><div class="detail-value-full">${i.buyerName||'-'}</div></div><div class="detail-row"><div class="detail-label">PO:</div><div class="detail-value">${i.poNumber||'-'}</div></div><div class="detail-row"><div class="detail-label">IMP:</div><div class="detail-value">${i.impNo||'-'}</div></div><div class="detail-row"><div class="detail-label">Quality:</div><div class="detail-value">${i.quality||'-'}</div></div><div class="detail-row"><div class="detail-label">Color:</div><div class="detail-value">${i.colour||'-'}</div></div><div class="detail-row"><div class="detail-label">Roll:</div><div class="detail-value">${i.rollNumber||'-'}</div></div><div class="detail-row"><div class="detail-label">Lot:</div><div class="detail-value">${i.lotNo||'-'}</div></div><div class="detail-row"><div class="detail-label">Qty:</div><div class="detail-value">${i.qtyMTS} MTS</div></div>`;if(i.cutWidth){details+=`<div class="detail-row"><div class="detail-label">Width:</div><div class="detail-value">${i.cutWidth}</div></div>`;}if(i.gsm){details+=`<div class="detail-row"><div class="detail-label">GSM:</div><div class="detail-value">${i.gsm}</div></div>`;}if(i.netWeightKG){details+=`<div class="detail-row"><div class="detail-label">Weight:</div><div class="detail-value">${i.netWeightKG} KG</div></div>`;}details+=`<div class="detail-row-full"><div class="detail-label">Supplier:</div><div class="detail-value-full">${i.supplierName||'-'}</div></div>`;el.innerHTML=`<div class="fabric-top-section"><div class="fabric-item-header"><span class="fabric-item-code">${i.itemCode||'-'}</span><span class="fabric-item-name" title="${itemNameValue}">${itemNameValue}</span></div></div><div class="barcode-content"><div class="barcode-container"><canvas id="split-barcode-${idx}"></canvas></div></div><div class="fabric-footer-row"><span class="fabric-factory-code">${i.factoryCode||'-'}</span><span class="sequence-number">${i.sequenceNumber}</span><span class="fabric-invoice-date">${fd}</span></div><div class="item-details">${details}</div>`;$('#splitFabricBarcodeContainer').append(el);JsBarcode(`#split-barcode-${idx}`,i.sequenceNumber,{format:"CODE128",width:1.5,height:50,displayValue:false,margin:0});});$('#splitFabricBarcodeModal').modal('show');}
+        function printSplitFabricBarcodes(){window.print();}
+
+        // SPLIT ACCESSORIES
+        function openSplitAccessoryModal(){splitAccessoryData=[];splitAccLookup=null;updateSplitAccessoryTable();$('#splitAccResultsSection').hide();$('#printAccBarcodesBtn').hide();$('#splitAccRefNo,#splitAccItemCode,#splitAccItemName,#splitAccColor,#splitAccSize,#splitAccAvailQty,#splitAccSplitQty').val('');$('#splitAccHistorySection').hide();$('#splitAccHistoryToggleText').text('Split History');$('#splitAccessoryModal').modal('show');setTimeout(()=>{$('#splitAccRefNo').focus();},300);}
+        function lookupSplitAccRefNo(refNo){$.ajax({url:`/Issuing/GetAccessoryRefDetails?rNumber=${encodeURIComponent(refNo)}`,type:'GET',success:function(r){if(r.success){const d=r.data;splitAccLookup=d;$('#splitAccRefNo').val(d.rNumber);$('#splitAccItemCode').val(d.itemCode);$('#splitAccItemName').val(d.itemName);$('#splitAccColor').val(d.colorName);$('#splitAccSize').val(d.sizeCode);$('#splitAccAvailQty').val(d.availQty);$('#splitAccSplitQty').val('').focus();}else{splitAccLookup=null;$('#splitAccItemCode,#splitAccItemName,#splitAccColor,#splitAccSize,#splitAccAvailQty').val('');showAlert(r.message,'danger');}},error:function(){splitAccLookup=null;showAlert('Failed to look up Ref No','danger');}});}
+        function addSplitAccessoryEntry(){const refNo=$('#splitAccRefNo').val().trim();const splitQty=parseFloat($('#splitAccSplitQty').val())||0;if(!splitAccLookup||splitAccLookup.rNumber!==refNo){showAlert('Scan a valid Ref No first','warning');return;}if(splitAccessoryData.some(i=>i.rNumber===refNo)){showAlert('This Ref No has already been added','warning');return;}if(splitQty<=0||splitQty>splitAccLookup.availQty){showAlert('Enter a Split Qty greater than 0 and up to the Avail Qty','warning');return;}splitAccessoryData.push({rNumber:splitAccLookup.rNumber,itemCode:splitAccLookup.itemCode,itemName:splitAccLookup.itemName,colorName:splitAccLookup.colorName,sizeCode:splitAccLookup.sizeCode,availQty:splitAccLookup.availQty,splitQty:splitQty});updateSplitAccessoryTable();splitAccLookup=null;$('#splitAccRefNo,#splitAccItemCode,#splitAccItemName,#splitAccColor,#splitAccSize,#splitAccAvailQty,#splitAccSplitQty').val('');$('#splitAccRefNo').focus();}
+        function updateSplitAccessoryTable(){const t=$('#splitAccessoryTable tbody');t.empty();if(splitAccessoryData.length===0){t.append('<tr id="splitAccEmptyRow"><td colspan="8" class="text-center text-muted py-3">No accessories added yet</td></tr>');return;}splitAccessoryData.forEach((i,idx)=>{t.append(`<tr><td>${i.rNumber}</td><td>${i.itemCode||''}</td><td>${i.itemName||''}</td><td>${i.colorName||''}</td><td>${i.sizeCode||''}</td><td>${i.availQty}</td><td>${i.splitQty}</td><td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="removeSplitAccessoryEntry(${idx})"><i class="fas fa-trash"></i></button></td></tr>`);});}
+        function removeSplitAccessoryEntry(i){splitAccessoryData.splice(i,1);updateSplitAccessoryTable();}
+        function processSplitAccessories(){if(splitAccessoryData.length===0){showAlert('Add at least one accessory to split','warning');return;}const pb=$('#splitAccButtonText'),sp=$('#splitAccButtonSpinner');pb.hide();sp.show();const data={entries:splitAccessoryData.map(i=>({RNumber:i.rNumber,SplitQty:i.splitQty}))};$.ajax({url:'/Issuing/ProcessSplitAccessories',type:'POST',contentType:'application/json',data:JSON.stringify(data),headers:{'RequestVerificationToken':$('input[name="__RequestVerificationToken"]').val()},success:function(r){sp.hide();pb.show();if(r.success){showAlert('Split accessories processed','success');if(r.processedItems&&r.processedItems.length>0){const t=$('#splitAccResultsTable tbody');t.empty();r.processedItems.forEach(i=>{t.append(`<tr><td>${i.parentRNumber}</td><td>${i.childRNumber}</td><td>${i.splitQty}</td><td>${i.remainingQty}</td></tr>`);});$('#splitAccResultsSection').show();}if(r.barcodeData&&r.barcodeData.length>0){generateSplitAccessoryBarcodes(r.barcodeData);$('#printAccBarcodesBtn').show();}loadSplitAccessoryHistory();setTimeout(()=>{splitAccessoryData=[];updateSplitAccessoryTable();},2000);}else showAlert(r.message,'danger');},error:function(xhr){sp.hide();pb.show();showAlert((xhr.responseJSON&&xhr.responseJSON.message)||'Failed','danger');}});}
+        function generateSplitAccessoryBarcodes(d){$('#splitAccessoryBarcodeContainer').empty();d.forEach((i,idx)=>{const fd=i.invoiceDate?new Date(i.invoiceDate).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'-';const itemNameValue=i.itemName||i.sequenceNumber;const el=document.createElement('div');el.className='barcode-item';el.innerHTML=`<div class="barcode-top-section"><div class="item-header"><span class="item-code">${i.itemCode||'-'}</span><span class="item-name" title="${itemNameValue}">${itemNameValue}</span></div></div><div class="barcode-section"><div class="barcode-svg-container"><canvas id="split-acc-barcode-${idx}"></canvas></div></div><div class="barcode-footer-section"><div class="invoice-info-row"><span class="factory-code">${i.factoryCode||'-'}</span><span class="sequence-number">${i.sequenceNumber}</span><span class="invoice-date">${fd}</span></div></div><div class="item-details-grid"><div class="detail-cell-full"><span class="detail-cell-label">Invoice:</span><span class="detail-cell-value-full">${i.invoiceNumber||'-'}</span></div><div class="detail-cell-full"><span class="detail-cell-label">IMP No:</span><span class="detail-cell-value-full">${i.impNo||'-'}</span></div><div class="detail-cell-full"><span class="detail-cell-label">Buyer:</span><span class="detail-cell-value-full">${i.buyerName||'-'}</span></div><div class="detail-cell-full"><span class="detail-cell-label">PO:</span><span class="detail-cell-value-full">${i.poNumber||'-'}</span></div><div class="detail-cell-third"><span class="detail-cell-label">Colour:</span><span class="detail-cell-value">${i.colorName||'-'}</span></div><div class="detail-cell-third"><span class="detail-cell-label">Size:</span><span class="detail-cell-value">${i.sizeName||'-'}</span></div><div class="detail-cell-third"><span class="detail-cell-label">Batch:</span><span class="detail-cell-value-compact">${i.batchNo||'-'}</span></div><div class="detail-cell-third"><span class="detail-cell-label">Cont:</span><span class="detail-cell-value">${i.containerNo||'-'}</span></div><div class="detail-cell-third"><span class="detail-cell-label">Qty:</span><span class="detail-cell-value-compact">${i.qty} ${i.uom||''}</span></div><div class="detail-cell-supplier"><span class="detail-cell-label">Supplier:</span><span class="detail-cell-value-full">${i.supplierName||'-'}</span></div></div>`;$('#splitAccessoryBarcodeContainer').addClass('accessory-barcode-scope').append(el);JsBarcode(`#split-acc-barcode-${idx}`,i.sequenceNumber,{format:"CODE128",width:1.5,height:50,displayValue:false,margin:0});});$('#splitAccessoryBarcodeModal').modal('show');}
+        function printSplitAccessoryBarcodes(){window.print();}
+        function toggleSplitAccessoryHistory(){const s=$('#splitAccHistorySection');if(s.is(':visible')){s.hide();$('#splitAccHistoryToggleText').text('Split History');}else{loadSplitAccessoryHistory();s.show();$('#splitAccHistoryToggleText').text('Hide History');}}
+        function loadSplitAccessoryHistory(){$.ajax({url:'/Issuing/GetAccessorySplitHistory',type:'GET',success:function(r){const t=$('#splitAccHistoryTable tbody');t.empty();if(!r.success||!r.data||r.data.length===0){t.append('<tr><td colspan="7" class="text-center text-muted py-3">No split history yet</td></tr>');return;}r.data.forEach(h=>{t.append(`<tr><td>${new Date(h.splitDate).toLocaleString()}</td><td>${h.parentRNumber}</td><td>${h.childRNumber}</td><td>${h.itemCode||''}</td><td>${h.splitQty}</td><td>${h.remainingQty}</td><td>${h.splitBy||''}</td></tr>`);});}});}
+
+        // BULK TRANSFER
+        function validateAndAddBulkRoll(b){if(bulkScannedRolls.some(r=>r.sequenceNumber===b)){showAlert('Duplicate roll','warning');return;}$('#bulkRollStatus').show();$('#bulkRollSpinner').show();$('#bulkRollStatusText').text('Validating...');$.ajax({url:`/Issuing/ValidateBulkRoll?rollBarcode=${encodeURIComponent(b)}`,type:'GET',success:function(r){$('#bulkRollSpinner').hide();if(r.success){const d=r.data;$('#BulkItemCode').val(d.itemCode);$('#bulkItemNameDisplay').text(d.itemName?`→ ${d.itemName}`:'');bulkScannedRolls.push({itemCode:d.itemCode,itemName:d.itemName,sequenceNumber:d.sequenceNumber,supplier:d.supplier,po:d.po,invoice:d.invoice,invoiceId:d.invoiceId,rollNo:d.rollNo,lot:d.lot,qty:d.qty,uom:d.uom,quality:d.quality,colour:d.colour,status:d.currentStatus||'Available'});$('#bulkRollStatusText').html(`<span class="text-success"><i class="fas fa-check-circle me-1"></i>Roll added</span>`);renderBulkRollsTable();updateBulkButtonStates();setTimeout(()=>{$('#bulkRollStatus').hide();},2000);}else{$('#bulkRollStatusText').html(`<span class="text-danger"><i class="fas fa-times-circle me-1"></i>${r.message}</span>`);}},error:function(){$('#bulkRollSpinner').hide();$('#bulkRollStatusText').html(`<span class="text-danger">Server error</span>`);}});}
+        function renderBulkRollsTable(){const t=$('#bulkRollsTableBody');t.empty();if(bulkScannedRolls.length===0){$('#BulkItemCode').val('');$('#bulkItemNameDisplay').text('');t.append('<tr id="bulkEmptyRow"><td colspan="12" class="text-center text-muted py-4">Scan rolls</td></tr>');$('#bulkTableFoot').hide();$('#bulkRollCount').text('0');$('#bulkTotalQty').text('Total Qty: 0.00');return;}let tq=0;bulkScannedRolls.forEach((r,i)=>{tq+=r.qty;let sb='<span class="badge bg-secondary">Available</span>';if(r.status==='Issued-InTransit'||(isBulkTransferCompleted&&isMovedInTransit))sb='<span class="badge bg-info">Issued-InTransit</span>';else if(r.status==='InTransit'||isMovedInTransit)sb='<span class="badge bg-warning">In Transit</span>';const rc=(r.status==='InTransit'||isMovedInTransit)?'bulk-row-intransit':'';t.append(`<tr class="${rc}"><td>${i+1}</td><td>${r.itemCode}</td><td>${r.sequenceNumber}</td><td>${r.supplier}</td><td>${r.po}</td><td>${r.invoice}</td><td>${r.rollNo}</td><td>${r.lot}</td><td class="text-end">${r.qty.toFixed(2)}</td><td>${r.uom}</td><td>${sb}</td><td class="text-center"><button class="btn btn-sm btn-outline-danger" onclick="removeBulkRoll(${i})" ${isMovedInTransit?'disabled':''}><i class="fas fa-times"></i></button></td></tr>`);});$('#bulkRollCount').text(bulkScannedRolls.length);$('#bulkTotalQty').text(`Total Qty: ${tq.toFixed(2)}`);$('#bulkFootTotalQty').text(tq.toFixed(2));$('#bulkTableFoot').show();}
+        function removeBulkRoll(i){if(isMovedInTransit)return;bulkScannedRolls.splice(i,1);renderBulkRollsTable();updateBulkButtonStates();}
+        function clearBulkTable(){if(isMovedInTransit){showAlert('Cannot clear In Transit','warning');return;}if(bulkScannedRolls.length===0)return;if(confirm('Clear all?')){bulkScannedRolls=[];renderBulkRollsTable();updateBulkButtonStates();}}
+        function updateBulkButtonStates(){const hr=bulkScannedRolls.length>0,hf=$('#BulkFromFactoryCode').val()&&$('#BulkToFactoryCode').val();$('#moveInTransitBtn').prop('disabled',!(hr&&hf&&!isMovedInTransit&&!isBulkTransferCompleted));$('#bulkClearAllBtn').prop('disabled',isMovedInTransit||isBulkTransferCompleted);}
+        function moveInTransit(){const ff=$('#BulkFromFactoryCode').val(),tf=$('#BulkToFactoryCode').val();if(!ff||!tf){showAlert('Fill all fields','warning');return;}if(ff===tf){showAlert('Factories must differ','warning');return;}if(bulkScannedRolls.length===0){showAlert('Scan rolls','warning');return;}if(!confirm(`Move ${bulkScannedRolls.length} roll(s) In Transit?`))return;const mb=$('#moveInTransitText'),sp=$('#moveInTransitSpinner');mb.hide();sp.show();$.ajax({url:'/Issuing/MoveInTransit',type:'POST',contentType:'application/json',data:JSON.stringify({fromFactoryCode:ff,rolls:bulkScannedRolls.map(r=>({sequenceNumber:r.sequenceNumber,itemCode:r.itemCode}))}),headers:{'RequestVerificationToken':$('#bulkTransferForm input[name="__RequestVerificationToken"]').val()},success:function(r){sp.hide();mb.show();if(r.success){isMovedInTransit=true;showAlert(r.message,'success');bulkScannedRolls.forEach(roll=>{roll.status='InTransit';});renderBulkRollsTable();$('#bulkInTransitBannerText').text(`${r.updatedCount} roll(s) In Transit`);$('#bulkInTransitBanner').show();$('#moveInTransitBtn').hide();$('#bulkSubmitBtn').show();$('#BulkFromFactoryCode,#BulkWarehouseCode,#BulkLocationSeqNumber,#BulkToFactoryCode,#BulkItemCode,#BulkRollBarcode').prop('disabled',true);updateBulkStepIndicator(3);}else showAlert(r.message,'danger');},error:function(xhr){sp.hide();mb.show();showAlert(xhr.responseJSON?.message||'Failed','danger');}});}
+        function submitBulkTransfer(){const ff=$('#BulkFromFactoryCode').val(),tf=$('#BulkToFactoryCode').val(),td=$('#BulkTransactionDate').val();if(!ff||!tf||ff===tf||!td||bulkScannedRolls.length===0||!isMovedInTransit){showAlert('Validation failed','warning');return;}const sb=$('#bulkSubmitText'),sp=$('#bulkSubmitSpinner');sb.hide();sp.show();$.ajax({url:'/Issuing/ProcessBulkTransfer',type:'POST',contentType:'application/json',data:JSON.stringify({FromFactoryCode:ff,ToFactoryCode:tf,TransactionDate:new Date(td).toISOString(),Rolls:bulkScannedRolls.map(r=>({ItemCode:r.itemCode,SequenceNumber:r.sequenceNumber}))}),headers:{'RequestVerificationToken':$('#bulkTransferForm input[name="__RequestVerificationToken"]').val()},success:function(r){sp.hide();sb.show();if(r.success){isBulkTransferCompleted=true;bulkTransferResult=r;showAlert(r.message,'success');$('#bulkCompletedBannerText').text(`ID: ${r.transactionOrderId} | ${r.processedCount} roll(s)`);$('#bulkCompletedBanner').show();$('#bulkInTransitBanner').hide();$('#bulkSubmitBtn').hide();$('#bulkDownloadPKListBtn').show();$('#bulkDownloadDispatchBtn').show();updateBulkStepIndicator(4);}else showAlert(r.message,'danger');},error:function(xhr){sp.hide();sb.show();showAlert(xhr.responseJSON?.message||'Failed','danger');}});}
+        function downloadBulkPKList(){if(!bulkTransferResult)return;generateBulkPKListContent();$('#bulkPKListModal').modal('show');}
+        function downloadBulkDispatchNote(){if(!bulkTransferResult)return;generateBulkDispatchNoteContent();$('#bulkDispatchModal').modal('show');}
+        function printBulkPKList(){window.print();}
+        function printBulkDispatchNote(){window.print();}
+       function generateBulkPKListContent(){
+    const r=bulkTransferResult;
+    if(!r)return;
+    const d=new Date(r.transactionDate||Date.now()).toLocaleDateString();
+    const ff=r.fromFactoryName||r.fromFactoryCode||'-';
+    const tf=r.toFactoryName||r.toFactoryCode||'-';
+    const tid=r.transactionOrderId||'N/A';
+
+    const itemSummary=r.itemSummary||[];
+    const totalQty=r.totalQty||0;
+    const totalRolls=r.totalRolls||0;
+
+    let html=`<div class="pklist-container">
+        <div class="pklist-header mb-4"><div class="doc-letterhead"><img src="/images/guston-icon.png" alt="Guston" /><h3>Bulk Transfer PKList</h3><div class="doc-logo-right"><img src="/images/guston-logo.png" alt="Guston Ltd" /><div class="doc-powered-by">Powered by Concord IT</div></div></div></div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <strong>Transaction ID:</strong> ${tid}<br>
+                <strong>From Factory:</strong> ${ff}<br>
+            </div>
+            <div class="col-md-6">
+                <strong>To Factory:</strong> ${tf}<br>
+                <strong>Date:</strong> ${d}<br>
+                <strong>Total Rolls:</strong> ${totalRolls}<br>
+                <strong>Total Qty:</strong> ${totalQty.toFixed(2)}
+            </div>
+        </div>`;
+
+    // Item Summary Table
+    html+=`<h5 class="mt-4 mb-2"><strong>Item Summary</strong></h5>
+        <table class="pklist-table"><thead><tr>
+            <th>#</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Colour</th><th>No. of Rolls</th><th>Total Qty</th>
+        </tr></thead><tbody>`;
+
+    let idx=1;
+    let summaryTotalQty=0,summaryTotalRolls=0;
+    itemSummary.forEach(item=>{
+        html+=`<tr><td>${idx++}</td><td>${item.itemCode||''}</td><td>${item.itemName||''}</td><td>${item.quality||''}</td><td>${item.colour||''}</td><td class="text-center">${item.rollCount||0}</td><td class="text-end">${(item.totalQty||0).toFixed(2)}</td></tr>`;
+        summaryTotalQty+=item.totalQty||0;
+        summaryTotalRolls+=item.rollCount||0;
+    });
+
+    html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Grand Total:</td><td class="text-center">${summaryTotalRolls}</td><td class="text-end">${summaryTotalQty.toFixed(2)}</td></tr></tfoot></table>`;
+
+    // Detailed Roll Table per Item
+    itemSummary.forEach(item=>{
+        html+=`<h5 class="mt-4 mb-2"><strong>Roll Details - ${item.itemCode} (${item.itemName})</strong></h5>
+            <table class="pklist-table"><thead><tr>
+                <th>#</th><th>Sequence Number</th><th>Lot No</th><th>Quality</th><th>Colour</th><th>Qty</th>
+            </tr></thead><tbody>`;
+        let itemTotalQty=0;
+        (item.rolls||[]).forEach((roll,ri)=>{
+            html+=`<tr><td>${ri+1}</td><td>${roll.sequenceNumber||''}</td><td>${roll.lotNo||''}</td><td>${item.quality||''}</td><td>${item.colour||''}</td><td class="text-end">${(roll.qty||0).toFixed(2)}</td></tr>`;
+            itemTotalQty+=roll.qty||0;
+        });
+        html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Subtotal:</td><td class="text-end">${itemTotalQty.toFixed(2)}</td></tr></tfoot></table>`;
+    });
+
+    // Signature lines
+    html+=`<div class="row mt-5">
+        <div class="col-md-4 text-center"><div class="signature-line">Prepared By</div></div>
+        <div class="col-md-4 text-center"><div class="signature-line">Checked By</div></div>
+        <div class="col-md-4 text-center"><div class="signature-line">Received By</div></div>
+    </div></div>`;
+
+    $('#bulkPKListContent').html(html);
+}
+      function generateBulkDispatchNoteContent(){
+    const r=bulkTransferResult;
+    if(!r)return;
+    const d=new Date(r.transactionDate||Date.now()).toLocaleDateString();
+    const ff=r.fromFactoryName||r.fromFactoryCode||'-';
+    const tf=r.toFactoryName||r.toFactoryCode||'-';
+    const tid=r.transactionOrderId||'N/A';
+
+    const itemSummary=r.itemSummary||[];
+    const totalQty=r.totalQty||0;
+    const totalRolls=r.totalRolls||0;
+
+    let html=`<div class="dispatch-container">
+        <div class="dispatch-header mb-4"><div class="doc-letterhead"><img src="/images/guston-icon.png" alt="Guston" /><h3>Bulk Transfer Dispatch Note</h3><div class="doc-logo-right"><img src="/images/guston-logo.png" alt="Guston Ltd" /><div class="doc-powered-by">Powered by Concord IT</div></div></div></div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <strong>Transaction ID:</strong> ${tid}<br>
+                <strong>From Factory:</strong> ${ff}<br>
+            </div>
+            <div class="col-md-6">
+                <strong>To Factory:</strong> ${tf}<br>
+                <strong>Date:</strong> ${d}<br>
+                <strong>Total Rolls:</strong> ${totalRolls}<br>
+                <strong>Total Qty:</strong> ${totalQty.toFixed(2)}<br>
+                <strong>Vehicle No:</strong>
+                <input type="text" class="form-control form-control-sm d-inline-block ms-2" style="width: 180px;" placeholder="Enter vehicle no"><br>
+                <strong>No. of Packages:</strong>
+                <input type="number" min="0" class="form-control form-control-sm d-inline-block ms-2" style="width: 180px;" placeholder="Enter no. of packages">
+            </div>
+        </div>`;
+
+    // Dispatch Summary Table
+    html+=`<h5 class="mt-4 mb-2"><strong>Dispatch Summary</strong></h5>
+        <table class="dispatch-table"><thead><tr>
+            <th>#</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Colour</th><th>No. of Rolls</th><th>Total Qty</th>
+        </tr></thead><tbody>`;
+
+    let idx=1;
+    let summaryTotalQty=0,summaryTotalRolls=0;
+    itemSummary.forEach(item=>{
+        html+=`<tr><td>${idx++}</td><td>${item.itemCode||''}</td><td>${item.itemName||''}</td><td>${item.quality||''}</td><td>${item.colour||''}</td><td class="text-center">${item.rollCount||0}</td><td class="text-end">${(item.totalQty||0).toFixed(2)}</td></tr>`;
+        summaryTotalQty+=item.totalQty||0;
+        summaryTotalRolls+=item.rollCount||0;
+    });
+
+    html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Grand Total:</td><td class="text-center">${summaryTotalRolls}</td><td class="text-end">${summaryTotalQty.toFixed(2)}</td></tr></tfoot></table>`;
+
+    // Roll details (every roll issued in this transfer)
+    html+=`<h5 class="mt-4 mb-2"><strong>Roll Details</strong></h5>
+        <table class="dispatch-table"><thead><tr>
+            <th>#</th><th>Item Code</th><th>Lot</th><th>Roll / Sequence No</th><th>Qty</th>
+        </tr></thead><tbody>`;
+    let rn=1,rollSum=0;
+    itemSummary.forEach(item=>{
+        (item.rolls||[]).forEach(rl=>{
+            rollSum+=rl.qty||0;
+            html+=`<tr><td>${rn++}</td><td>${item.itemCode||''}</td><td>${rl.lotNo||''}</td><td>${rl.sequenceNumber||''}</td><td class="text-end">${(rl.qty||0).toFixed(2)}</td></tr>`;
+        });
+    });
+    html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="4" class="text-end">Total (${rn-1} rolls):</td><td class="text-end">${rollSum.toFixed(2)}</td></tr></tfoot></table>`;
+
+    // Signature lines
+    html+=`<div class="row mt-5">
+        <div class="col-md-3 text-center"><div class="signature-line">Prepared By</div></div>
+        <div class="col-md-3 text-center"><div class="signature-line">Warehouse Manager Signature</div></div>
+        <div class="col-md-3 text-center"><div class="signature-line">Authorized Signature<br><small>(FM, GM)</small></div></div>
+        <div class="col-md-3 text-center"><div class="signature-line">Security Officer Signature</div></div>
+    </div></div>`;
+
+    $('#bulkDispatchContent').html(html);
+}
+        function resetBulkForm(){if(isBulkTransferCompleted&&!confirm('Start new?'))return;if(isMovedInTransit&&!isBulkTransferCompleted&&!confirm('Cancel In Transit?'))return;bulkScannedRolls=[];bulkSelectedItemCode='';isMovedInTransit=false;bulkTransferResult=null;isBulkTransferCompleted=false;$('#BulkWarehouseCode').html('<option value="">-- Select Factory First --</option>').prop('disabled',true);$('#BulkLocationSeqNumber').html('<option value="">-- Select Warehouse First --</option>').prop('disabled',true);$('#BulkToFactoryCode').val('').prop('disabled',false);$('#BulkTransactionDate').val(formatDateTimeLocal(new Date())).prop('disabled',false);$('#BulkItemCode').val('').prop('disabled',false);$('#BulkRollBarcode').val('').prop('disabled',false);$('#bulkItemNameDisplay').text('');renderBulkRollsTable();$('#moveInTransitBtn').show().prop('disabled',true);$('#bulkSubmitBtn').hide();$('#bulkDownloadPKListBtn').hide();$('#bulkDownloadDispatchBtn').hide();$('#bulkClearAllBtn').prop('disabled',false);$('#bulkInTransitBanner').hide();$('#bulkCompletedBanner').hide();$('#bulkRollStatus').hide();updateBulkStepIndicator(1);$.ajax({url:'/Issuing/GetNextTransactionId',type:'GET',success:function(r){if(r.success)$('#BulkTransactionOrderId').val(r.nextId);}});if($('#BulkFromFactoryCode').val())$('#BulkFromFactoryCode').trigger('change');}
+
+        // MANUAL TRANSFER
+        function addManualRow(){manualRowIndex++;const $row=$(`<tr data-row-index="${manualRowIndex}"><td class="text-center manual-row-num">${manualRowIndex}</td><td><input type="text" class="form-control form-control-sm manual-po" placeholder="PO"></td><td><input type="text" class="form-control form-control-sm manual-item-code" placeholder="Type to search..." autocomplete="off"></td><td><input type="text" class="form-control form-control-sm manual-description" placeholder="Description" readonly></td><td><input type="text" class="form-control form-control-sm manual-uom" placeholder="UOM" readonly></td><td><input type="number" class="form-control form-control-sm manual-qty" placeholder="0.00" min="0" step="0.01"></td><td><input type="number" class="form-control form-control-sm manual-rolls" placeholder="0" min="0" step="1"></td><td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeManualRow(this)"><i class="fas fa-trash"></i></button></td></tr>`);$('#manualEmptyRow').remove();$('#manualItemsBody').append($row);updateManualTotals();$row.find('.manual-item-code').focus();}
+        function removeManualRow(btn){$(btn).closest('tr').remove();let i=1;$('#manualItemsBody tr').each(function(){$(this).find('.manual-row-num').text(i++);});if($('#manualItemsBody tr').length===0){$('#manualItemsBody').append('<tr id="manualEmptyRow"><td colspan="8" class="text-center text-muted py-4"><i class="fas fa-plus-circle fa-2x mb-2 d-block text-secondary"></i>Click "Add Row" to add items</td></tr>');}updateManualTotals();}
+        function updateManualTotals(){let totalQty=0,totalRolls=0,rowCount=0;$('#manualItemsBody tr:not(#manualEmptyRow)').each(function(){rowCount++;totalQty+=parseFloat($(this).find('.manual-qty').val())||0;totalRolls+=parseInt($(this).find('.manual-rolls').val())||0;});$('#manualRowCount').text(rowCount);$('#manualTotalQty').text(totalQty.toFixed(2));$('#manualTotalRolls').text(totalRolls);if(rowCount>0)$('#manualTableFoot').show();else $('#manualTableFoot').hide();}
+        function submitManualTransfer(){const fromFactory=$('#ManualFromFactoryCode').val(),toFactory=$('#ManualToFactoryCode').val(),transferDate=$('#ManualTransferDate').val();if(!fromFactory||!toFactory){showAlert('Select Factories','warning');return;}if(fromFactory===toFactory){showAlert('Factories must differ','warning');return;}if(!transferDate){showAlert('Select Date','warning');return;}const details=[];let isValid=true;$('#manualItemsBody tr:not(#manualEmptyRow)').each(function(){const itemCode=$(this).find('.manual-item-code').val().trim(),qty=parseFloat($(this).find('.manual-qty').val())||0,rolls=parseInt($(this).find('.manual-rolls').val())||0;if(!itemCode||qty<=0||rolls<=0){isValid=false;return false;}details.push({PO:$(this).find('.manual-po').val().trim(),ItemCode:itemCode,Description:$(this).find('.manual-description').val().trim(),UOM:$(this).find('.manual-uom').val().trim(),Qty:qty,NumberOfRolls:rolls});});if(!isValid){showAlert('Fill all item rows correctly','warning');return;}if(details.length===0){showAlert('Add at least one item','warning');return;}const sb=$('#manualSubmitText'),sp=$('#manualSubmitSpinner');sb.hide();sp.show();$.ajax({url:'/Issuing/SaveManualTransfer',type:'POST',contentType:'application/json',data:JSON.stringify({ManualTransferNo:$('#ManualTransferNo').val(),FromFactoryCode:fromFactory,ToFactoryCode:toFactory,Address:$('#ManualAddress').val(),TransferDate:new Date(transferDate).toISOString(),VehicleNo:$('#ManualVehicleNo').val(),RecipientName:$('#ManualRecipientName').val(),PreparedBy:$('#ManualPreparedBy').val(),AuthorizedBy:$('#ManualAuthorizedBy').val(),Details:details}),headers:{'RequestVerificationToken':$('#manualTransferForm input[name="__RequestVerificationToken"]').val()},success:function(r){sp.hide();sb.show();if(r.success){manualSavedResult=r;showAlert('Manual Transfer saved successfully!','success');$('#manualSavedBannerText').text(`Transfer No: ${r.manualTransferNo}`);$('#manualSavedBanner').show();$('#manualSubmitBtn').hide();$('#manualDownloadPdfBtn').show();$('#manualTransferForm :input').not('#manualDownloadPdfBtn, #manualResetBtn').prop('disabled',true);$('#manualDownloadPdfBtn').prop('disabled',false).show();}else{showAlert(r.message||'Failed','danger');}},error:function(xhr){sp.hide();sb.show();showAlert(xhr.responseJSON?.message||'Failed','danger');}});}
+        function downloadManualTransferPdf(){if(!manualSavedResult)return;generateManualTransferPdfContent();$('#manualTransferPdfModal').modal('show');}
+        function printManualTransferPdf(){window.print();}
+        function generateManualTransferPdfContent(){const r=manualSavedResult;const fromFactoryText=r.fromFactoryName||r.fromFactoryCode||'-';const toFactoryText=r.toFactoryName||r.toFactoryCode||'-';let transferDate='-';try{if(r.transferDate)transferDate=new Date(r.transferDate).toLocaleDateString();}catch(e){transferDate=r.transferDate||'-';}let html=`<div class="manual-pdf-container"><div class="manual-pdf-header mb-4"><div class="doc-letterhead"><img src="/images/guston-icon.png" alt="Guston" /><h3>Manual Transfer Note</h3><div class="doc-logo-right"><img src="/images/guston-logo.png" alt="Guston Ltd" /><div class="doc-powered-by">Powered by Concord IT</div></div></div></div><div class="row mb-4"><div class="col-md-6"><strong>Transfer No:</strong> ${r.manualTransferNo||'N/A'}<br><strong>From Factory:</strong> ${fromFactoryText}<br><strong>Address:</strong> ${r.address||'-'}</div><div class="col-md-6"><strong>To Factory:</strong> ${toFactoryText}<br><strong>Date:</strong> ${transferDate}<br><strong>Vehicle No:</strong> ${r.vehicleNo||'-'}</div></div><div class="mb-4"><table class="table table-bordered manual-pdf-table"><thead><tr><th>PO</th><th>Item Code</th><th>Description</th><th>UOM</th><th>Qty</th><th>No. of Rolls</th></tr></thead><tbody>`;if(r.details&&r.details.length>0){r.details.forEach(item=>{html+=`<tr><td>${item.po||''}</td><td>${item.itemCode||''}</td><td>${item.description||''}</td><td>${item.uom||''}</td><td class="text-end">${(item.qty||0).toFixed(2)}</td><td class="text-center">${item.numberOfRolls||0}</td></tr>`;});}html+=`</tbody><tfoot><tr class="fw-bold"><td colspan="4" class="text-end">Total:</td><td class="text-end">${(r.totalQty||0).toFixed(2)}</td><td class="text-center">${r.totalRolls||0}</td></tr></tfoot></table></div><div class="row mt-5"><div class="col-md-4 text-center"><div class="signature-line">Recipient Name<br><small>${r.recipientName||''}</small></div></div><div class="col-md-4 text-center"><div class="signature-line">Prepared By<br><small>${r.preparedBy||''}</small></div></div><div class="col-md-4 text-center"><div class="signature-line">Authorized Signature<br><small>${r.authorizedBy||''}</small></div></div></div></div>`;$('#manualTransferPdfContent').html(html);}
+        function resetManualForm(){manualRowIndex=0;manualSavedResult=null;$('#manualTransferForm')[0].reset();$('#manualTransferForm :input').prop('disabled',false);$('#ManualFromFactoryCode').prop('disabled',true);$('#manualItemsBody').html('<tr id="manualEmptyRow"><td colspan="8" class="text-center text-muted py-4"><i class="fas fa-plus-circle fa-2x mb-2 d-block text-secondary"></i>Click "Add Row" to add items</td></tr>');$('#manualTableFoot').hide();$('#manualRowCount').text('0');$('#manualTotalQty').text('0.00');$('#manualTotalRolls').text('0');$('#manualSavedBanner').hide();$('#manualSubmitBtn').show();$('#manualDownloadPdfBtn').hide();$.ajax({url:'/Issuing/GetNextManualTransferNo',type:'GET',success:function(r){if(r.success)$('#ManualTransferNo').val(r.nextNo);}});$('#ManualTransferDate').val(formatDateTimeLocal(new Date()));}
+    </script>
+}

@@ -1,0 +1,2617 @@
+﻿@model StoresManagementSystem.Models.AccessoriesIndexViewModel
+@inject StoresManagementSystem.Services.IPermissionService Perms
+
+@{
+    ViewData["Title"] = "Accessories Invoices";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var currentFactoryCode = ViewBag.CurrentFactoryCode as string ?? "";
+    var currentFactoryName = ViewBag.CurrentFactoryName as string ?? "";
+    var currentFactoryText = ViewBag.CurrentFactoryText as string ?? "";
+
+    // Rights of the logged-in user's role on the ACC_INVOICE screen
+    var p = await Perms.GetFlagsAsync(User, "ACC_INVOICE");
+
+    // Logged-in username (shown in the UI and saved by the controller)
+    var currentUser = User?.Identity?.Name ?? "SYSTEM";
+ 
+}
+
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Accessories Invoices</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+            <span class="badge bg-light text-primary ms-3 py-2 px-3 rounded-pill">
+                <i class="fas fa-industry me-1"></i> @currentFactoryName
+            </span>
+        </div>
+        <div>
+            <span class="badge bg-light text-dark me-2" id="totalRecordsBadge">
+                <i class="fas fa-database me-1"></i> @(Model.RecentInvoices?.Count ?? 0) Records
+            </span>
+            @if (p.CanAdd)
+            {
+                <button type="button" class="btn btn-light" onclick="showAccessoriesForm()">
+                    <i class="fas fa-plus me-1"></i> Add Accessories
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Search and Filter Section -->
+    <div class="card border-0 shadow-lg mb-4">
+        <div class="card-body">
+            <form id="accessoriesSearchForm" class="row g-3">
+                <div class="col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" id="accessoriesSearch" class="form-control" placeholder="Search by Factory Name or Invoice Number...">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="searchable-dropdown">
+                        <input type="text" id="filterSupplierInput" class="form-control" placeholder="All Suppliers" autocomplete="off"
+                               onfocus="loadAllSuggestions('filterSupplierInput', 'supplier')"
+                               oninput="filterSuggestions(this, 'filterSupplierInput', 'supplier')"
+                               onkeydown="handleSuggestionKeydown(event, 'filterSupplierInput', 'supplier')">
+                        <div class="suggestions-dropdown" id="filterSupplierInput-suggestions"></div>
+                        <input type="hidden" id="filterSupplier" value="">
+                    </div>
+                </div>
+                <!-- Factory filter removed: only the login factory's records are shown -->
+                <div class="col-md-2">
+                    <input type="text" class="form-control bg-light" value="@currentFactoryText" readonly title="Locked to your logged-in factory">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Filter</button>
+                </div>
+            </form>
+
+            <hr class="my-3">
+
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                        <input type="text" id="barcodeInvoiceSearch" class="form-control" placeholder="Search by Barcode / Sequence Number..." autocomplete="off">
+                        <button type="button" class="btn btn-primary" id="barcodeInvoiceSearchBtn">
+                            <i class="fas fa-search me-1"></i> Find Invoice
+                        </button>
+                    </div>
+                    <small class="text-muted">Scan or type an R-Number to jump straight to the invoice it belongs to.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- All Invoices Table -->
+    <div class="card border-0 shadow-lg">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-list-alt me-2"></i>All Invoices
+                <small class="text-muted fw-normal ms-2">(@currentFactoryName only)</small>
+            </h6>
+            <div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshTable()">
+                    <i class="fas fa-sync-alt me-1"></i> Refresh
+                </button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="accessoriesTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Factory Name</th>
+                            <th>Invoice Date</th>
+                            <th>Supplier</th>
+                            <th>Invoice Number</th>
+                            <th>Buyer</th>
+                            <th>Total Items</th>
+                            <th>Total Quantity</th>
+                            <th>Audit (User)</th>
+                            <th style="width: 120px">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.RecentInvoices != null && Model.RecentInvoices.Any())
+                        {
+                            int counter = 1;
+                            foreach (var invoice in Model.RecentInvoices)
+                            {
+                                <tr data-id="@invoice.Id" data-supplier="@invoice.SupplierCode" data-factory="@invoice.FactoryCode">
+                                    <td>@counter</td>
+                                    <td>
+                                        <strong>@invoice.FactoryName</strong>
+                                        <small class="d-block text-muted" style="font-size: 0.70rem;">Code: @invoice.FactoryCode</small>
+                                    </td>
+                                    <td>@invoice.InvoiceDate.ToString("dd-MM-yyyy")</td>
+                                    <td>
+                                        <strong>@invoice.SupplierName</strong>
+                                        <small class="d-block text-muted" style="font-size: 0.70rem;">Code: @invoice.SupplierCode</small>
+                                    </td>
+                                    <td>
+                                        <a href="#" class="text-primary fw-bold text-decoration-none"
+                                           onclick="showAccessoriesDetails(@invoice.Id); return false;">
+                                            @invoice.InvoiceNumber
+                                            <i class="fas fa-external-link-alt ms-1 small"></i>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(invoice.BuyerName) && invoice.BuyerName != "-")
+                                        {
+                                            <strong>@invoice.BuyerName</strong>
+                                            if (!string.IsNullOrEmpty(invoice.BuyerCode) && invoice.BuyerCode != invoice.BuyerName)
+                                            {
+                                                <small class="d-block text-muted" style="font-size: 0.70rem;">Code: @invoice.BuyerCode</small>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td><span class="badge bg-info">@invoice.TotalItems</span></td>
+                                    <td><span class="badge bg-secondary">@invoice.TotalQuantity.ToString("N2")</span></td>
+                                    <td class="audit-cell">
+                                        <div class="small">
+                                            <div>
+                                                <i class="fas fa-save text-success me-1"></i>
+                                                <span class="text-muted">Saved by:</span>
+                                                <strong>@(string.IsNullOrWhiteSpace(invoice.CreatedBy) ? "-" : invoice.CreatedBy)</strong>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-pencil-alt text-primary me-1"></i>
+                                                <span class="text-muted">Edited by:</span>
+                                                <strong>@(string.IsNullOrWhiteSpace(invoice.ModifiedBy) ? "-" : invoice.ModifiedBy)</strong>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            @if (p.CanEdit)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="editAccessories(@invoice.Id)" title="Edit">
+                                                    <i class="fas fa-edit"></i>
+                                                </button>
+                                            }
+                                            @if (p.CanDelete)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteAccessories(@invoice.Id, '@invoice.InvoiceNumber')" title="Delete">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            }
+                                            <button type="button" class="btn btn-sm btn-outline-info" onclick="showAccessoriesDetails(@invoice.Id)" title="View & Print Barcodes">
+                                                <i class="fas fa-barcode"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-success" onclick="exportInvoiceToExcel(@invoice.Id)" title="Download Excel">
+                                                <i class="fas fa-file-excel"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                counter++;
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="10" class="text-center py-4">
+                                    <i class="fas fa-inbox fa-2x text-muted mb-2 d-block"></i>
+                                    <span class="text-muted">No accessories invoices found for this factory</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="text-muted">
+                    Showing <strong id="visibleCount">@(Model.RecentInvoices?.Count ?? 0)</strong> of <strong id="totalCount">@(Model.RecentInvoices?.Count ?? 0)</strong> records
+                </span>
+                <nav aria-label="Accessories pagination">
+                    <ul class="pagination pagination-sm mb-0" id="accessoriesPagination"></ul>
+                </nav>
+                <span class="text-muted">
+                    <i class="fas fa-clock me-1"></i> Last updated: @DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss")
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Accessories Form Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="accessoriesModal" tabindex="-1" aria-labelledby="accessoriesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow" style="max-height: 95vh; overflow-y: auto;">
+            <div class="modal-header bg-primary text-white sticky-top">
+                <h5 class="modal-title" id="accessoriesModalLabel">
+                    <i class="fas fa-boxes me-2"></i>Add/Edit Accessories
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="accessoriesForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="AccessoriesId" name="Id" value="0" />
+
+                    <!-- Header Section -->
+                    <div class="mb-4">
+                        <h6 class="mb-3 text-primary border-bottom pb-2"><i class="fas fa-file-invoice me-2"></i>Invoice Information</h6>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label for="InvoiceNumber" class="form-label fw-bold">
+                                    Invoice Number <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" class="form-control" id="InvoiceNumber" name="InvoiceNumber" required>
+                                <div class="invalid-feedback">Please provide an invoice number.</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="InvoiceDate" class="form-label fw-bold">
+                                    Invoice Date <span class="text-danger">*</span>
+                                </label>
+                                <input type="date" class="form-control" id="InvoiceDate" name="InvoiceDate" required>
+                                <div class="invalid-feedback">Please provide an invoice date.</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="SupplierCodeInput" class="form-label fw-bold">
+                                    Supplier <span class="text-danger">*</span>
+                                </label>
+                                <div class="searchable-dropdown">
+                                    <input type="text" id="SupplierCodeInput" class="form-control" placeholder="Type to search Supplier..." autocomplete="off"
+                                           onfocus="loadAllSuggestions('SupplierCodeInput', 'supplier')"
+                                           oninput="filterSuggestions(this, 'SupplierCodeInput', 'supplier')"
+                                           onkeydown="handleSuggestionKeydown(event, 'SupplierCodeInput', 'supplier')">
+                                    <div class="suggestions-dropdown" id="SupplierCodeInput-suggestions"></div>
+                                    <input type="hidden" id="SupplierCode" name="SupplierCode" value="">
+                                </div>
+                            </div>
+
+                            <!-- FACTORY: locked to the logged-in user's factory -->
+                            <div class="col-md-3">
+                                <label for="FactoryCodeDisplay" class="form-label fw-bold">Factory</label>
+                                <input type="text" id="FactoryCodeDisplay" class="form-control bg-light"
+                                       value="@currentFactoryText" readonly />
+                                <input type="hidden" id="FactoryCode" name="FactoryCode" value="@currentFactoryCode">
+                                <small class="text-muted"><i class="fas fa-lock me-1"></i>Locked to your logged-in factory</small>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="BuyerCodeInput" class="form-label fw-bold">Buyer</label>
+                                <div class="searchable-dropdown">
+                                    <input type="text" id="BuyerCodeInput" class="form-control" placeholder="Type to search Buyer..." autocomplete="off"
+                                           onfocus="loadAllSuggestions('BuyerCodeInput', 'buyer')"
+                                           oninput="filterSuggestions(this, 'BuyerCodeInput', 'buyer')"
+                                           onkeydown="handleSuggestionKeydown(event, 'BuyerCodeInput', 'buyer')">
+                                    <div class="suggestions-dropdown" id="BuyerCodeInput-suggestions"></div>
+                                    <input type="hidden" id="BuyerCode" name="BuyerCode" value="">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="ImpNo" class="form-label fw-bold">IMP No</label>
+                                <input type="text" class="form-control" id="ImpNo" name="ImpNo">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="CusDecNo" class="form-label fw-bold">CUSDEC No</label>
+                                <input type="text" class="form-control" id="CusDecNo" name="CusDecNo">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Details Entry Section -->
+                    <div class="mb-4">
+                        <h6 class="mb-3 text-primary border-bottom pb-2 d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-list me-2"></i>Accessories Details</span>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="addDetailRow()">
+                                <i class="fas fa-plus me-1"></i> Add Row
+                            </button>
+                        </h6>
+
+                        <!-- Input Fields for New Row -->
+                        <div class="row g-3 mb-4 p-3 bg-light rounded">
+                            <div class="col-md-2">
+                                <label class="form-label text-muted">PO Number</label>
+                                <input type="text" id="input_PONumber" class="form-control" placeholder="PO Number" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label text-muted">Color</label>
+                                <div class="searchable-dropdown">
+                                    <input type="text" id="input_ColorIdInput" class="form-control" placeholder="Type to search Color..." autocomplete="off"
+                                           onfocus="loadAllSuggestions('input_ColorIdInput', 'color')"
+                                           oninput="filterSuggestions(this, 'input_ColorIdInput', 'color')"
+                                           onkeydown="handleSuggestionKeydown(event, 'input_ColorIdInput', 'color')">
+                                    <div class="suggestions-dropdown" id="input_ColorIdInput-suggestions"></div>
+                                    <input type="hidden" id="input_ColorId" name="input_ColorId" value="">
+
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label text-muted">Container Type <span class="text-danger">*</span></label>
+                                <div class="searchable-dropdown">
+                                    <input type="text" id="input_ContainerIdInput" class="form-control" placeholder="Type to search Container..." autocomplete="off"
+                                           onfocus="loadAllSuggestions('input_ContainerIdInput', 'container')"
+                                           oninput="filterSuggestions(this, 'input_ContainerIdInput', 'container')"
+                                           onkeydown="handleSuggestionKeydown(event, 'input_ContainerIdInput', 'container')">
+                                    <div class="suggestions-dropdown" id="input_ContainerIdInput-suggestions"></div>
+                                    <input type="hidden" id="input_ContainerId" name="input_ContainerId" value="">
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label text-muted">Size</label>
+                                <div class="searchable-dropdown">
+                                    <input type="text" id="input_SizeIdInput" class="form-control" placeholder="Type to search Size..." autocomplete="off"
+                                           onfocus="loadAllSuggestions('input_SizeIdInput', 'size')"
+                                           oninput="filterSuggestions(this, 'input_SizeIdInput', 'size')"
+                                           onkeydown="handleSuggestionKeydown(event, 'input_SizeIdInput', 'size')">
+                                    <div class="suggestions-dropdown" id="input_SizeIdInput-suggestions"></div>
+                                    <input type="hidden" id="input_SizeId" name="input_SizeId" value="">
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label text-muted">Batch No</label>
+                                <input type="text" id="input_BatchNo" class="form-control" placeholder="Batch Number (Optional)" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold">
+                                    Container No <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" id="input_ContainerNo" class="form-control" placeholder="Container Number" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold">
+                                    Item Code <span class="text-danger">*</span>
+                                </label>
+                                <div class="searchable-dropdown">
+                                    <input type="text" id="input_ItemCodeInput" class="form-control" placeholder="Type to search Item..." autocomplete="off"
+                                           onfocus="loadAllSuggestions('input_ItemCodeInput', 'item')"
+                                           oninput="filterSuggestions(this, 'input_ItemCodeInput', 'item')"
+                                           onkeydown="handleSuggestionKeydown(event, 'input_ItemCodeInput', 'item')">
+                                    <div class="suggestions-dropdown" id="input_ItemCodeInput-suggestions"></div>
+                                    <input type="hidden" id="input_ItemCode" name="input_ItemCode" value="">
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold">Item Name</label>
+                                <input type="text" id="input_ItemName" class="form-control" readonly placeholder="Auto-filled" />
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label fw-bold">UOM</label>
+                                <input type="text" id="input_UOM" class="form-control" readonly placeholder="Unit" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold">
+                                    Qty <span class="text-danger">*</span>
+                                </label>
+                                <input type="number" id="input_Qty" class="form-control" step="0.01" placeholder="0.00" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold">Count</label>
+                                <div class="input-group">
+                                    <input type="number" id="input_Count" class="form-control" step="1" min="1" placeholder="1"
+                                           title="Number of rows to auto-generate with the same data (Container No will auto-increment)">
+                                    <button type="button" class="btn btn-success" onclick="addDetailRow()">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                                <small class="text-muted">Leave blank for 1 row</small>
+                            </div>
+                        </div>
+
+                        <!-- Live totals: kept right above the table so they're visible without scrolling down -->
+                        <div class="mb-2 d-flex justify-content-end align-items-center flex-wrap gap-1">
+                            <span id="uomSummary" class="me-2"></span>
+                            <span class="badge bg-primary" id="rowCount">0 Items</span>
+                        </div>
+
+                        <!-- Details Table -->
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-hover" id="detailsTable">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Seq. No.</th>
+                                        <th>Batch No</th>
+                                        <th>Container No</th>
+                                        <th>PO Number</th>
+                                        <th>Colour</th>
+                                        <th>Container Type</th>
+                                        <th>Size</th>
+                                        <th>Item Code</th>
+                                        <th>Item Name</th>
+                                        <th>UOM</th>
+                                        <th class="text-end">Quantity</th>
+                                        <th style="width: 60px">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Audit info (read-only, filled by the server) -->
+                    <div class="alert alert-light border d-flex align-items-center py-2 mt-3" role="alert">
+                        <i class="fas fa-user-shield text-primary me-2"></i>
+                        <div class="small">
+                            This record will be saved as user
+                            <strong>@currentUser</strong>
+                            <div id="auditInfo" class="text-muted mt-1"></div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0 sticky-bottom bg-white pt-3">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary px-4" id="saveAccessoriesBtn" onclick="saveAccessories()">
+                    <span id="saveButtonText">Save Accessories</span>
+                    <span id="saveButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invoice Details Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="accessoriesDetailsModal" tabindex="-1" aria-labelledby="accessoriesDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="accessoriesDetailsModalLabel">
+                    <i class="fas fa-file-invoice me-2"></i>Accessories Details
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Actions kept at the top so they stay reachable without scrolling
+                     through hundreds/thousands of items to reach a bottom footer. -->
+                <div class="d-flex flex-wrap align-items-center gap-2 pb-3 mb-3 border-bottom sticky-top bg-white" style="top: -1.5rem; z-index: 5;">
+                    <button type="button" class="btn btn-outline-success btn-sm" onclick="exportInvoiceToExcel(currentAccessoriesData.id)">
+                        <i class="fas fa-file-excel me-1"></i> Download Excel
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="printAllAccessoriesBarcodes()">
+                        <i class="fas fa-barcode me-1"></i> Print All Barcodes
+                    </button>
+                    <div class="d-flex align-items-center gap-1 ms-md-3">
+                        <label class="small text-muted mb-0 me-1">Print Range:</label>
+                        <input type="number" min="1" class="form-control form-control-sm" id="accessoriesBarcodeRangeFrom" placeholder="From" style="width: 75px;">
+                        <span class="text-muted small">to</span>
+                        <input type="number" min="1" class="form-control form-control-sm" id="accessoriesBarcodeRangeTo" placeholder="To" style="width: 75px;">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="printRangeAccessoriesBarcodes()">
+                            <i class="fas fa-print me-1"></i> Print Range
+                        </button>
+                    </div>
+                </div>
+                <div id="accessoriesDetailsContent"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barcode Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="barcodeModal" tabindex="-1" aria-labelledby="barcodeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="barcodeModalLabel">
+                    <i class="fas fa-barcode me-2"></i>Accessories Barcodes
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3 text-end">
+                    <button type="button" class="btn btn-primary" id="printBarcodeBtn" onclick="printBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print All Barcodes
+                    </button>
+                </div>
+                <div id="barcodeContainer" class="d-flex flex-wrap justify-content-center gap-4"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="saveSuccessModal" tabindex="-1" aria-labelledby="saveSuccessModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="saveSuccessModalLabel">
+                    <i class="fas fa-check-circle me-2"></i>Success!
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <div class="mb-4">
+                    <i class="fas fa-save fa-3x text-success"></i>
+                </div>
+                <p class="mb-4" id="successMessage">Accessories saved successfully!</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="printBarcodesBtn" onclick="printAfterSave()">
+                        <i class="fas fa-barcode me-1"></i> Print Barcodes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body p-4 text-center">
+                <div class="icon-shape icon-xl bg-light-danger text-danger rounded-circle mb-4 mx-auto">
+                    <i class="fas fa-exclamation fa-2x"></i>
+                </div>
+                <h5 class="mb-3">Confirm Deletion</h5>
+                <p class="mb-4" id="deleteModalMessage">Are you sure you want to delete this accessories invoice? This action cannot be undone.</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger px-4" id="confirmDeleteBtn">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        .bg-gradient-primary {
+            background: linear-gradient(87deg, #5e72e4 0, #825ee4 100%) !important;
+        }
+
+        .card { border-radius: 0.75rem !important; }
+
+        .card-header {
+            border-bottom: 1px solid #e3e6f0;
+            border-radius: 0.75rem 0.75rem 0 0 !important;
+        }
+
+        .table th {
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            color: #6e707e;
+            border-bottom-width: 1px;
+            white-space: nowrap;
+        }
+
+        .table td { vertical-align: middle; }
+
+        .sticky-top { position: sticky; top: 0; z-index: 100; }
+        .sticky-bottom { position: sticky; bottom: 0; z-index: 100; }
+
+        /* Searchable Dropdown Styles */
+        .searchable-dropdown { position: relative; width: 100%; }
+
+        .searchable-dropdown input {
+            width: 100%;
+            padding: 0.375rem 0.75rem;
+            border: 1px solid #ced4da;
+            border-radius: 0.25rem;
+            background-color: #fff;
+            transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+        }
+
+        .searchable-dropdown input:focus {
+            border-color: #80bdff;
+            outline: 0;
+            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+        }
+
+        .suggestions-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 250px;
+            overflow-y: auto;
+            background: white;
+            border: 1px solid #ced4da;
+            border-top: none;
+            border-radius: 0 0 0.25rem 0.25rem;
+            z-index: 1050;
+            display: none;
+            box-shadow: 0 0.5rem 1rem rgba(0,0,0,.175);
+        }
+
+        .suggestions-dropdown.show { display: block; }
+
+        .suggestions-dropdown .suggestion-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.15s;
+        }
+
+        .suggestions-dropdown .suggestion-item:hover { background-color: #e9ecef; }
+
+        .suggestions-dropdown .suggestion-item.active {
+            background-color: #007bff;
+            color: white;
+        }
+
+        .suggestions-dropdown .suggestion-item .suggestion-code {
+            font-weight: 600;
+            color: #007bff;
+            font-size: 0.85em;
+        }
+
+        .suggestions-dropdown .suggestion-item.active .suggestion-code { color: #fff; }
+        .suggestions-dropdown .suggestion-item .suggestion-text { margin-left: 5px; }
+
+        .suggestions-dropdown .suggestion-item .suggestion-detail {
+            font-size: 0.75em;
+            color: #6c757d;
+            margin-left: 8px;
+        }
+
+        .suggestions-dropdown .suggestion-item.active .suggestion-detail { color: rgba(255,255,255,0.8); }
+        .suggestions-dropdown .no-results { padding: 12px; text-align: center; color: #6c757d; }
+        .suggestions-dropdown .loading-results { padding: 12px; text-align: center; color: #6c757d; }
+
+        /* Barcode Styles */
+        .barcode-item {
+            width: 60mm;
+            height: 48mm;
+            overflow: hidden;
+            border: 1px solid #ccc;
+            border-radius: 2px;
+            padding: 1.5mm 1.5mm 1mm 1.5mm;
+            margin-bottom: 5mm;
+            background-color: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            text-align: left;
+            break-inside: avoid;
+            page-break-inside: avoid;
+            display: flex;
+            flex-direction: column;
+            font-family: Arial, sans-serif;
+            font-size: 8.5pt;
+            line-height: 1.15;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .barcode-top-section {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: 0.5mm;
+            border-bottom: 0.5px solid #333;
+            min-height: 6.5mm;
+            flex-shrink: 0;
+        }
+
+        .item-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2mm;
+            width: 100%;
+            font-weight: 700;
+            font-size: 10pt;
+            flex-wrap: nowrap;
+        }
+
+        .item-code {
+            background: #f0f0f0;
+            padding: 0.3mm 1.5mm;
+            border-radius: 1mm;
+            font-weight: 800;
+            font-size: 10.5pt;
+            color: #000;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .item-name {
+            font-weight: 700;
+            font-size: 9.5pt;
+            color: #1a1a1a;
+            max-width: 38mm;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            line-height: 1.2;
+            max-height: 2.4em;
+            word-wrap: break-word;
+            white-space: normal;
+        }
+
+        .barcode-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 10mm;
+            flex-shrink: 0;
+            padding: 0.3mm 0;
+        }
+
+        .barcode-svg-container {
+            width: 54mm;
+            height: 8.5mm;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .barcode-svg-container svg { width: 100%; height: 100%; }
+
+        .barcode-footer-section {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.3mm 0 0.5mm 0;
+            border-top: 0.5px solid #333;
+            border-bottom: 0.5px solid #333;
+            height: 4.5mm;
+            flex-shrink: 0;
+        }
+
+        .invoice-info-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 8.5pt;
+            font-weight: 600;
+        }
+
+        .factory-code { font-weight: 800; color: #000; font-size: 9pt; }
+        .sequence-number { font-weight: 800; color: #000; font-size: 9pt; }
+        .invoice-date { font-weight: 600; color: #333; font-size: 8pt; }
+
+        .item-details-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 0;
+            font-size: 7pt;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding-top: 0.4mm;
+        }
+
+        /* Invoice, Buyer, PO and IMP No each get their own full-width row so
+           their full value is visible rather than being squeezed and cut off. */
+        .detail-cell-full {
+            grid-column: 1 / -1;
+            display: flex;
+            padding: 0.1mm 0.3mm;
+            line-height: 1.18;
+            white-space: normal;
+            align-items: baseline;
+        }
+
+        .detail-cell-third {
+            grid-column: span 2;
+            display: flex;
+            padding: 0.1mm 0.3mm;
+            line-height: 1.18;
+            overflow: hidden;
+            white-space: nowrap;
+            align-items: baseline;
+        }
+
+        .detail-cell-supplier {
+            grid-column: 1 / -1;
+            display: flex;
+            padding: 0.1mm 0.3mm;
+            line-height: 1.18;
+            white-space: normal;
+            align-items: baseline;
+        }
+
+        .detail-cell-label {
+            font-weight: 600;
+            color: #333;
+            min-width: 6mm;
+            flex-shrink: 0;
+            font-size: 6.5pt;
+        }
+
+        .detail-cell-value {
+            flex: 1;
+            color: #000;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 7pt;
+            font-weight: 600;
+        }
+
+        .detail-cell-value-compact {
+            flex: 1;
+            color: #000;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            font-size: 5.5pt;
+            font-weight: 600;
+        }
+
+        .detail-cell-value-full {
+            flex: 1;
+            color: #000;
+            font-size: 7pt;
+            font-weight: 600;
+            line-height: 1.18;
+            white-space: normal;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-height: 2.4em;
+        }
+
+        .detail-cell-supplier .detail-cell-value,
+        .detail-cell-supplier .detail-cell-value-full {
+            font-weight: 700;
+            font-size: 8pt;
+            color: #000;
+        }
+
+        .toast { border-radius: 0.5rem; box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15); }
+        .toast-header { border-radius: 0.5rem 0.5rem 0 0; }
+
+        .invoice-item {
+            border: 1px solid #e3e6f0;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            background: #f8f9fc;
+        }
+
+        .invoice-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .invoice-item-title { font-weight: 600; color: #5e72e4; }
+
+        .invoice-item-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 0.5rem;
+        }
+
+        .detail-item { display: flex; flex-direction: column; }
+
+        .detail-label {
+            font-size: 0.7rem;
+            color: #6e707e;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .detail-value { font-weight: 500; color: #2d3748; }
+
+        /* Print Styles */
+        @@media print {
+            html { width: 60mm !important; margin: 0 !important; padding: 0 !important; background: white !important; }
+            body { width: 60mm !important; margin: 0 !important; padding: 0 !important; background: white !important; overflow: visible !important; }
+            body > *:not(#print-only-barcode) { display: none !important; }
+            #print-only-barcode { display: flex !important; flex-direction: column !important; width: 60mm !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; }
+
+            .barcode-item {
+                width: 60mm !important;
+                height: 48mm !important;
+                margin: 0 !important;
+                padding: 1.5mm 1.5mm 1mm 1.5mm !important;
+                border: none !important;
+                box-shadow: none !important;
+                background-color: white !important;
+                display: flex !important;
+                flex-direction: column !important;
+                font-family: Arial, Helvetica, sans-serif !important;
+                font-size: 8pt !important;
+                line-height: 1.1 !important;
+                flex-shrink: 0 !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+                page-break-after: always !important;
+            }
+            .barcode-item:last-child { page-break-after: auto !important; }
+
+            .barcode-top-section {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                padding-bottom: 0.5mm !important;
+                border-bottom: 0.4mm solid #000 !important;
+                min-height: 6mm !important;
+                flex-shrink: 0 !important;
+            }
+
+            .item-header {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 2mm !important;
+                width: 100% !important;
+                font-weight: 700 !important;
+                font-size: 9.5pt !important;
+                flex-wrap: nowrap !important;
+            }
+
+            .item-code {
+                background: #f0f0f0 !important;
+                padding: 0.2mm 1.5mm !important;
+                border-radius: 1mm !important;
+                font-weight: 800 !important;
+                font-size: 10pt !important;
+                color: #000 !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+
+            .item-name {
+                font-weight: 700 !important;
+                font-size: 9pt !important;
+                color: #1a1a1a !important;
+                max-width: 38mm !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                display: -webkit-box !important;
+                -webkit-line-clamp: 2 !important;
+                -webkit-box-orient: vertical !important;
+                line-height: 1.2 !important;
+                max-height: 2.4em !important;
+                word-wrap: break-word !important;
+                white-space: normal !important;
+            }
+
+            .barcode-section {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                height: 9.5mm !important;
+                flex-shrink: 0 !important;
+                padding: 0.2mm 0 !important;
+            }
+
+            .barcode-svg-container {
+                width: 54mm !important;
+                height: 8mm !important;
+                display: flex !important;
+                justify-content: center !important;
+                align-items: center !important;
+                overflow: hidden !important;
+            }
+
+            .barcode-svg-container svg { width: 100% !important; height: 100% !important; }
+
+            .barcode-footer-section {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                padding: 0.2mm 0 0.5mm 0 !important;
+                border-top: 0.4mm solid #000 !important;
+                border-bottom: 0.4mm solid #000 !important;
+                height: 4mm !important;
+                flex-shrink: 0 !important;
+            }
+
+            .invoice-info-row {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                width: 100% !important;
+                font-size: 8pt !important;
+                font-weight: 600 !important;
+            }
+
+            .factory-code { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+            .sequence-number { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+            .invoice-date { font-weight: 600 !important; color: #333 !important; font-size: 7.5pt !important; }
+
+            .item-details-grid {
+                display: grid !important;
+                grid-template-columns: repeat(6, 1fr) !important;
+                gap: 0 !important;
+                font-size: 6.5pt !important;
+                flex: 1 !important;
+                min-height: 0 !important;
+                overflow: hidden !important;
+                padding-top: 0.3mm !important;
+            }
+
+            .detail-cell-full {
+                grid-column: 1 / -1 !important;
+                display: flex !important;
+                padding: 0.1mm 0.3mm !important;
+                line-height: 1.15 !important;
+                white-space: normal !important;
+                align-items: baseline !important;
+            }
+
+            .detail-cell-third {
+                grid-column: span 2 !important;
+                display: flex !important;
+                padding: 0.1mm 0.3mm !important;
+                line-height: 1.15 !important;
+                overflow: hidden !important;
+                white-space: nowrap !important;
+                align-items: baseline !important;
+            }
+
+            .detail-cell-supplier {
+                grid-column: 1 / -1 !important;
+                display: flex !important;
+                padding: 0.1mm 0.3mm !important;
+                line-height: 1.15 !important;
+                white-space: normal !important;
+                align-items: baseline !important;
+            }
+
+            .detail-cell-label {
+                font-weight: 600 !important;
+                color: #333 !important;
+                min-width: 6mm !important;
+                flex-shrink: 0 !important;
+                font-size: 6pt !important;
+            }
+
+            .detail-cell-value {
+                flex: 1 !important;
+                color: #000 !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                font-size: 6.5pt !important;
+                font-weight: 600 !important;
+            }
+
+            .detail-cell-value-compact {
+                flex: 1 !important;
+                color: #000 !important;
+                overflow: hidden !important;
+                white-space: nowrap !important;
+                text-overflow: ellipsis !important;
+                font-size: 5pt !important;
+                font-weight: 600 !important;
+            }
+
+            .detail-cell-value-full {
+                flex: 1 !important;
+                color: #000 !important;
+                font-size: 6.5pt !important;
+                font-weight: 600 !important;
+                line-height: 1.15 !important;
+                white-space: normal !important;
+                word-break: break-word !important;
+                overflow-wrap: break-word !important;
+                display: -webkit-box !important;
+                -webkit-line-clamp: 2 !important;
+                -webkit-box-orient: vertical !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                max-height: 2.3em !important;
+            }
+
+            .detail-cell-supplier .detail-cell-value,
+            .detail-cell-supplier .detail-cell-value-full {
+                font-weight: 700 !important;
+                font-size: 7.5pt !important;
+                color: #000 !important;
+            }
+
+            @@page { size: 60mm 48mm; margin: 0mm; }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+    <script>
+        // ---- Logged-in user's factory (server side) ----
+        const CURRENT_FACTORY_CODE = '@currentFactoryCode';
+        const CURRENT_FACTORY_TEXT = '@currentFactoryText';
+
+        // Rights of the current role on this screen
+        const PERM = {
+            canView: @(p.CanView.ToString().ToLower()),
+            canAdd: @(p.CanAdd.ToString().ToLower()),
+            canEdit: @(p.CanEdit.ToString().ToLower()),
+            canDelete: @(p.CanDelete.ToString().ToLower())
+        };
+
+        let rowCounter = 0;
+        let hiddenContainer = null;
+        let currentAccessoriesData = null;
+        let deleteId = 0;
+        let savedAccessoriesId = null;
+        let savedSequenceNumbers = [];
+        let selectedContainerPrefix = '';
+        let activeSuggestionInput = null;
+        let selectedSuggestionIndex = -1;
+
+        // ---- Pagination state ----
+        const PAGE_SIZE = 10;
+        let currentPage = 1;
+
+        $(document).ready(function () {
+            hiddenContainer = $('<div id="hiddenInputsContainer"></div>');
+            $('#accessoriesForm').append(hiddenContainer);
+
+            const today = new Date().toISOString().split('T')[0];
+            $('#InvoiceDate').val(today);
+
+            // Factory is always the login factory
+            $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+            $('#FactoryCodeDisplay').val(CURRENT_FACTORY_TEXT);
+
+            // Load item details when ItemCode hidden field changes
+            $("#input_ItemCode").on('change', function () {
+                var itemCode = $(this).val();
+                if (itemCode) {
+                    $("#input_ItemName").val('Loading...');
+                    $("#input_UOM").val('Loading...');
+
+                    $.ajax({
+                        url: '@Url.Action("GetItemDetails", "Accessories")',
+                        type: 'GET',
+                        data: { itemCode: itemCode },
+                        success: function (response) {
+                            if (response.success) {
+                                $("#input_ItemName").val(response.data.itemName);
+                                $("#input_UOM").val(response.data.uom);
+                                showToast("Item loaded successfully!", "success");
+                            } else {
+                                $("#input_ItemName").val('');
+                                $("#input_UOM").val('');
+                                showToast(response.message, "error");
+                            }
+                        },
+                        error: function () {
+                            $("#input_ItemName").val('');
+                            $("#input_UOM").val('');
+                            showToast("Error loading item details", "error");
+                        }
+                    });
+                } else {
+                    $("#input_ItemName").val('');
+                    $("#input_UOM").val('');
+                }
+            });
+
+            // Manual typing in ItemCodeInput -> try to match on blur
+            $("#input_ItemCodeInput").on('blur', function () {
+                var inputVal = $(this).val().trim();
+                var hiddenVal = $("#input_ItemCode").val();
+
+                if (inputVal && !hiddenVal) {
+                    $.ajax({
+                        url: '@Url.Action("AutoSuggest", "Accessories")',
+                        type: 'GET',
+                        data: { type: 'item', term: inputVal },
+                        success: function (response) {
+                            if (response.success && response.data && response.data.length > 0) {
+                                if (response.data.length === 1) {
+                                    var item = response.data[0];
+                                    $("#input_ItemCodeInput").val(item.text);
+                                    $("#input_ItemCode").val(item.value);
+                                    $("#input_ItemCode").trigger('change');
+                                } else {
+                                    var exactMatch = response.data.find(function (i) {
+                                        return i.value === inputVal || i.code === inputVal;
+                                    });
+                                    if (exactMatch) {
+                                        $("#input_ItemCodeInput").val(exactMatch.text);
+                                        $("#input_ItemCode").val(exactMatch.value);
+                                        $("#input_ItemCode").trigger('change');
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            });
+
+            // Clearing Container Type text also clears the hidden id
+            $("#input_ContainerIdInput").on('input', function () {
+                if (!$(this).val().trim()) {
+                    $("#input_ContainerId").val('');
+                    selectedContainerPrefix = '';
+                }
+            });
+
+            // Auto-fill Container No when a Container Type is SELECTED
+            $("#input_ContainerId").on('change', function () {
+                var selectedId = $(this).val();
+                var selectedText = $("#input_ContainerIdInput").val();
+
+                if (selectedId && selectedText && selectedText !== "Select Type") {
+                    selectedContainerPrefix = selectedText + "-";
+                    var currentVal = $("#input_ContainerNo").val() || '';
+                    if (!currentVal || currentVal.endsWith('-')) {
+                        $("#input_ContainerNo").val(selectedContainerPrefix);
+                    } else {
+                        var parts = currentVal.split('-');
+                        if (parts.length >= 2) {
+                            var remaining = parts.slice(1).join('-');
+                            $("#input_ContainerNo").val(selectedContainerPrefix + remaining);
+                        } else {
+                            $("#input_ContainerNo").val(selectedContainerPrefix + currentVal);
+                        }
+                    }
+                    $("#input_ContainerNo").focus();
+                } else {
+                    selectedContainerPrefix = '';
+                    var currentVal = $("#input_ContainerNo").val() || '';
+                    if (currentVal.endsWith('-')) {
+                        $("#input_ContainerNo").val('');
+                    }
+                }
+            });
+
+            // Add row on Enter key in certain fields
+            $("#input_BatchNo, #input_ContainerNo, #input_ItemCodeInput, #input_Qty, #input_Count").keypress(function (e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    addDetailRow();
+                }
+            });
+
+            $('#accessoriesSearchForm').on('submit', function (e) {
+                e.preventDefault();
+                currentPage = 1;
+                applyFilters();
+            });
+
+            $('#accessoriesSearch').on('keyup', function () {
+                currentPage = 1;
+                applyFilters();
+            });
+
+            $('#barcodeInvoiceSearchBtn').on('click', function () {
+                findInvoiceByBarcode();
+            });
+            $('#barcodeInvoiceSearch').on('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    findInvoiceByBarcode();
+                }
+            });
+
+            $('#filterSupplier').on('change', function () {
+                currentPage = 1;
+                applyFilters();
+            });
+
+            // Initial pagination render on page load
+            applyFilters();
+
+            $(document).on('click', function (e) {
+                if (!$(e.target).closest('.searchable-dropdown').length) {
+                    $('.suggestions-dropdown').removeClass('show');
+                }
+            });
+
+            $('#saveSuccessModal').on('hidden.bs.modal', function () {
+                // Just close the modal, user stays on page
+            });
+        });
+
+        // Given a barcode/sequence number, look up which invoice it belongs to,
+        // then reuse the existing Invoice Number filter to show just that row.
+        function findInvoiceByBarcode() {
+            const barcode = $('#barcodeInvoiceSearch').val().trim();
+            if (!barcode) {
+                showToast('Enter a barcode / sequence number to search.', 'error');
+                return;
+            }
+
+            const $btn = $('#barcodeInvoiceSearchBtn');
+            const originalHtml = $btn.html();
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
+
+            $.ajax({
+                url: '/Accessories/LookupBarcodeInvoice',
+                type: 'GET',
+                data: { barcode: barcode },
+                success: function (response) {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    if (!response.success) {
+                        showToast(response.message || 'No invoice found for that barcode.', 'error');
+                        return;
+                    }
+
+                    $('#accessoriesSearch').val(response.invoiceNumber);
+                    currentPage = 1;
+                    applyFilters();
+
+                    const $row = $('#accessoriesTable tbody tr[data-id="' + response.headerId + '"]');
+                    if ($row.length) {
+                        $row[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        $row.addClass('table-warning');
+                        setTimeout(function () { $row.removeClass('table-warning'); }, 2500);
+                    }
+
+                    showToast('Found invoice ' + response.invoiceNumber + ' (' + (response.itemName || response.itemCode || barcode) + ')', 'success');
+                },
+                error: function () {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    showToast('Error looking up that barcode.', 'error');
+                }
+            });
+        }
+
+        function applyFilters() {
+            const searchTerm = $('#accessoriesSearch').val().toLowerCase();
+            const supplierFilter = $('#filterSupplier').val();
+
+            const matchedRows = [];
+
+            $('#accessoriesTable tbody tr').each(function () {
+                const $row = $(this);
+
+                // Skip the "no records" placeholder row (it has no data-id)
+                if (typeof $row.data('id') === 'undefined') {
+                    $row.hide();
+                    return;
+                }
+
+                const factoryName = $row.find('td:eq(1)').text().toLowerCase();
+                const invoiceNumber = $row.find('td:eq(4)').text().toLowerCase();
+                const supplierCode = $row.data('supplier') || '';
+
+                let show = true;
+
+                if (searchTerm && !factoryName.includes(searchTerm) && !invoiceNumber.includes(searchTerm)) {
+                    show = false;
+                }
+
+                if (show && supplierFilter && supplierCode !== supplierFilter) {
+                    show = false;
+                }
+
+                if (show) matchedRows.push($row);
+            });
+
+            renderPage(matchedRows);
+        }
+
+        function renderPage(matchedRows) {
+            const totalMatched = matchedRows.length;
+            const totalPages = Math.max(1, Math.ceil(totalMatched / PAGE_SIZE));
+
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            // Hide every real data row first
+            $('#accessoriesTable tbody tr').each(function () {
+                if (typeof $(this).data('id') !== 'undefined') {
+                    $(this).hide();
+                }
+            });
+
+            const startIdx = (currentPage - 1) * PAGE_SIZE;
+            const endIdx = Math.min(startIdx + PAGE_SIZE, totalMatched);
+            const pageRows = matchedRows.slice(startIdx, endIdx);
+            pageRows.forEach(function ($row) { $row.show(); });
+
+            $('#visibleCount').text(totalMatched === 0 ? 0 : (pageRows.length));
+            $('#totalCount').text(totalMatched);
+
+            renderPaginationControls(totalMatched, totalPages);
+        }
+
+        function renderPaginationControls(totalMatched, totalPages) {
+            const $pagination = $('#accessoriesPagination');
+            $pagination.empty();
+
+            if (totalMatched === 0) {
+                return;
+            }
+
+            function pageItem(label, page, disabled, active, isEllipsis) {
+                if (isEllipsis) {
+                    return `<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`;
+                }
+                return `<li class="page-item ${disabled ? 'disabled' : ''} ${active ? 'active' : ''}">
+                            <a class="page-link" href="#" data-page="${page}">${label}</a>
+                        </li>`;
+            }
+
+            let html = '';
+            html += pageItem('&laquo;', currentPage - 1, currentPage === 1, false, false);
+
+            const maxButtons = 5;
+            let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+            let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+            startPage = Math.max(1, Math.min(startPage, endPage - maxButtons + 1));
+
+            if (startPage > 1) {
+                html += pageItem('1', 1, false, currentPage === 1, false);
+                if (startPage > 2) html += pageItem('', 0, true, false, true);
+            }
+
+            for (let p = startPage; p <= endPage; p++) {
+                if (p === 1 && startPage > 1) continue;
+                if (p === totalPages && endPage < totalPages) continue;
+                html += pageItem(p.toString(), p, false, p === currentPage, false);
+            }
+
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) html += pageItem('', 0, true, false, true);
+                html += pageItem(totalPages.toString(), totalPages, false, currentPage === totalPages, false);
+            }
+
+            html += pageItem('&raquo;', currentPage + 1, currentPage === totalPages, false, false);
+
+            $pagination.html(html);
+        }
+
+        $(document).on('click', '#accessoriesPagination a.page-link', function (e) {
+            e.preventDefault();
+            const page = parseInt($(this).data('page'), 10);
+            if (!page || page === currentPage) return;
+            currentPage = page;
+            applyFilters();
+        });
+
+        function refreshTable() {
+            location.reload();
+        }
+
+        // ===================== SEARCHABLE DROPDOWN =====================
+
+        function loadAllSuggestions(inputId, type) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+
+            const suggestionsId = inputId + '-suggestions';
+            const suggestionsDiv = document.getElementById(suggestionsId);
+            if (!suggestionsDiv) return;
+
+            if (suggestionsDiv.classList.contains('show') && suggestionsDiv.children.length > 0) {
+                return;
+            }
+
+            const term = input.value || '';
+            activeSuggestionInput = inputId;
+            selectedSuggestionIndex = -1;
+
+            suggestionsDiv.innerHTML = '<div class="loading-results">Loading...</div>';
+            suggestionsDiv.classList.add('show');
+
+            $.ajax({
+                url: '@Url.Action("AutoSuggest", "Accessories")',
+                type: 'GET',
+                data: { type: type, term: term },
+                success: function (response) {
+                    if (response.success && response.data && response.data.length > 0) {
+                        let html = '';
+                        response.data.forEach(function (item, index) {
+                            let displayText = item.text;
+                            let code = item.code || item.value;
+                            let name = item.name || '';
+
+                            html += `<div class="suggestion-item" data-value="${item.value}" data-text="${item.text}"
+                                    data-index="${index}" onclick="selectSuggestion('${inputId}', '${item.value}', '${item.text.replace(/'/g, "\\'")}')">
+                                <span class="suggestion-code">${escapeHtml(code)}</span>
+                                <span class="suggestion-text">${escapeHtml(name)}</span>
+                                <span class="suggestion-detail">${escapeHtml(displayText)}</span>
+                            </div>`;
+                        });
+                        suggestionsDiv.innerHTML = html;
+                    } else {
+                        suggestionsDiv.innerHTML = '<div class="no-results">No results found</div>';
+                    }
+                    suggestionsDiv.classList.add('show');
+                },
+                error: function () {
+                    suggestionsDiv.innerHTML = '<div class="no-results">Error loading suggestions</div>';
+                    suggestionsDiv.classList.add('show');
+                }
+            });
+        }
+
+        function filterSuggestions(input, inputId, type) {
+            const term = input.value || '';
+            const suggestionsId = inputId + '-suggestions';
+            const suggestionsDiv = document.getElementById(suggestionsId);
+            if (!suggestionsDiv) return;
+
+            activeSuggestionInput = inputId;
+            selectedSuggestionIndex = -1;
+
+            if (!term) {
+                const hiddenId = inputId.replace('Input', '');
+                $('#' + hiddenId).val('').trigger('change');
+            }
+
+            suggestionsDiv.innerHTML = '<div class="loading-results">Searching...</div>';
+            suggestionsDiv.classList.add('show');
+
+            $.ajax({
+                url: '@Url.Action("AutoSuggest", "Accessories")',
+                type: 'GET',
+                data: { type: type, term: term },
+                success: function (response) {
+                    if (response.success && response.data && response.data.length > 0) {
+                        let html = '';
+                        response.data.forEach(function (item, index) {
+                            let displayText = item.text;
+                            let code = item.code || item.value;
+                            let name = item.name || '';
+
+                            html += `<div class="suggestion-item" data-value="${item.value}" data-text="${item.text}"
+                                    data-index="${index}" onclick="selectSuggestion('${inputId}', '${item.value}', '${item.text.replace(/'/g, "\\'")}')">
+                                <span class="suggestion-code">${escapeHtml(code)}</span>
+                                <span class="suggestion-text">${escapeHtml(name)}</span>
+                                <span class="suggestion-detail">${escapeHtml(displayText)}</span>
+                            </div>`;
+                        });
+                        suggestionsDiv.innerHTML = html;
+                    } else {
+                        suggestionsDiv.innerHTML = '<div class="no-results">No results found</div>';
+                    }
+                    suggestionsDiv.classList.add('show');
+                },
+                error: function () {
+                    suggestionsDiv.innerHTML = '<div class="no-results">Error loading suggestions</div>';
+                    suggestionsDiv.classList.add('show');
+                }
+            });
+        }
+
+        function handleSuggestionKeydown(event, inputId, type) {
+            const suggestionsId = inputId + '-suggestions';
+            const suggestionsDiv = document.getElementById(suggestionsId);
+            if (!suggestionsDiv) return;
+
+            const items = suggestionsDiv.querySelectorAll('.suggestion-item');
+            if (!items.length) return;
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                selectedSuggestionIndex = Math.min(selectedSuggestionIndex + 1, items.length - 1);
+                updateActiveSuggestion(items);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                selectedSuggestionIndex = Math.max(selectedSuggestionIndex - 1, 0);
+                updateActiveSuggestion(items);
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                const activeItem = suggestionsDiv.querySelector('.suggestion-item.active');
+                if (activeItem) activeItem.click();
+            } else if (event.key === 'Escape') {
+                suggestionsDiv.classList.remove('show');
+            }
+        }
+
+        function updateActiveSuggestion(items) {
+            items.forEach((item, index) => {
+                if (index === selectedSuggestionIndex) {
+                    item.classList.add('active');
+                    item.scrollIntoView({ block: 'nearest' });
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+        }
+
+        function selectSuggestion(inputId, value, text) {
+            const input = document.getElementById(inputId);
+            const hiddenField = document.getElementById(inputId.replace('Input', ''));
+            const suggestionsId = inputId + '-suggestions';
+            const suggestionsDiv = document.getElementById(suggestionsId);
+
+            if (input) input.value = text;
+
+            if (hiddenField) {
+                hiddenField.value = value;
+                if (inputId === 'input_ItemCodeInput') {
+                    $('#input_ItemCode').val(value);
+                    $('#input_ItemCode').trigger('change');
+                } else {
+                    const changeEvent = new Event('change', { bubbles: true });
+                    hiddenField.dispatchEvent(changeEvent);
+                }
+            }
+
+            if (suggestionsDiv) suggestionsDiv.classList.remove('show');
+
+            if (inputId === 'filterSupplierInput') {
+                currentPage = 1;
+                applyFilters();
+            }
+        }
+
+        // ===================== ADD ROW =====================
+        function addDetailRow() {
+            let poNumber = $("#input_PONumber").val().trim();
+            let batchNo = $("#input_BatchNo").val().trim();
+            let containerNo = $("#input_ContainerNo").val().trim();
+
+            let colorId = $("#input_ColorId").val();
+            let colorText = $("#input_ColorIdInput").val();
+
+            let containerId = $("#input_ContainerId").val();
+            let containerText = $("#input_ContainerIdInput").val().trim();
+
+            let sizeId = $("#input_SizeId").val();
+            let sizeText = $("#input_SizeIdInput").val();
+
+            let itemCode = $("#input_ItemCode").val();
+            let itemName = $("#input_ItemName").val().trim();
+            let uom = $("#input_UOM").val().trim();
+            let qty = $("#input_Qty").val().trim();
+
+            let count = parseInt($("#input_Count").val(), 10);
+            if (isNaN(count) || count < 1) count = 1;
+
+            // Container Type must be SELECTED from the list
+            if (!containerId) {
+                if (containerText) {
+                    showToast("Please select a Container Type from the list (typed text is not accepted).", "error");
+                } else {
+                    showToast("Please select a Container Type.", "error");
+                }
+                $("#input_ContainerIdInput").focus();
+                return;
+            }
+
+            if (!containerNo) {
+                showToast("Please fill in Container No.", "error");
+                $("#input_ContainerNo").focus();
+                return;
+            }
+
+            if (!itemCode) {
+                showToast("Please select Item Code.", "error");
+                $("#input_ItemCodeInput").focus();
+                return;
+            }
+
+            if (!qty || qty === "") {
+                showToast("Please fill in Quantity.", "error");
+                $("#input_Qty").focus();
+                return;
+            }
+
+            if (isNaN(qty) || parseFloat(qty) <= 0) {
+                showToast("Please enter a valid quantity greater than 0.", "error");
+                $("#input_Qty").focus();
+                return;
+            }
+
+            // Simple auto-increment Container No - no database lookup at all.
+            // If the user typed an explicit trailing number (e.g. BIN-5), start from it.
+            // Otherwise it continues after the highest number already in THIS table for the
+            // same prefix (e.g. table already has BIN-1..BIN-3 -> next add starts at BIN-4),
+            // or starts fresh at 1 if this prefix hasn't been used in the table yet.
+            let containerNumbers = [];
+            {
+                let match = containerNo.match(/^(.*?)(\d+)$/);
+                let prefix = match ? match[1] : containerNo;
+                let padWidth = match ? match[2].length : 1;
+                let nextNumber = match ? parseInt(match[2], 10) : 1;
+
+                if (!match) {
+                    let prefixUpper = prefix.toUpperCase();
+                    let maxNumber = 0;
+                    let maxPad = 1;
+                    $("#detailsTable tbody tr").each(function () {
+                        let existing = ($(this).find("td:eq(2)").text().trim() || '').toUpperCase();
+                        if (existing.startsWith(prefixUpper)) {
+                            let rest = existing.substring(prefix.length);
+                            if (/^\d+$/.test(rest)) {
+                                let n = parseInt(rest, 10);
+                                if (n >= maxNumber) { maxNumber = n; maxPad = rest.length; }
+                            }
+                        }
+                    });
+                    nextNumber = maxNumber + 1;
+                    padWidth = maxNumber > 0 ? maxPad : 1;
+                }
+
+                for (let i = 0; i < count; i++) {
+                    containerNumbers.push(prefix + nextNumber.toString().padStart(padWidth, '0'));
+                    nextNumber++;
+                }
+            }
+
+            containerNumbers.forEach(function (cNo) {
+                appendDetailRow({
+                    poNumber, batchNo, containerNo: cNo,
+                    colorId, colorText, containerId, containerText,
+                    sizeId, sizeText, itemCode, itemName, uom, qty
+                });
+            });
+
+            clearInputsAfterAdd();
+            $("#input_Count").val('');
+            updateRowCount();
+            showToast(count > 1 ? (count + " rows added successfully!") : "Row added successfully!", "success");
+        }
+
+        // Appends a single detail row (used directly, and in a loop when Count > 1)
+        function appendDetailRow(d) {
+            // The real sequence number is only assigned by the server on Save,
+            // so show a clear placeholder instead of a fabricated-looking one.
+            let fullSequenceNumber = 'New (auto)';
+
+            let batchDisplay = d.batchNo || '-';
+            let colorDisplay = d.colorText || '-';
+            let containerDisplay = d.containerText || '-';
+            let sizeDisplay = d.sizeText || '-';
+
+            let row = `<tr id="row-${rowCounter}" data-id="0" data-colorid="${d.colorId || ''}" data-sizeid="${d.sizeId || ''}" data-containerid="${d.containerId || ''}">
+                        <td class="align-middle">
+                            <span class="badge bg-primary">${escapeHtml(fullSequenceNumber)}</span>
+                        </td>
+                        <td class="align-middle">${escapeHtml(batchDisplay)}</td>
+                        <td class="align-middle">${escapeHtml(d.containerNo)}</td>
+                        <td class="align-middle">${escapeHtml(d.poNumber) || '-'}</td>
+                        <td class="align-middle">${escapeHtml(colorDisplay)}</td>
+                        <td class="align-middle">${escapeHtml(containerDisplay)}</td>
+                        <td class="align-middle">${escapeHtml(sizeDisplay)}</td>
+                        <td class="align-middle"><span class="badge bg-info">${escapeHtml(d.itemCode)}</span></td>
+                        <td class="align-middle">${escapeHtml(d.itemName)}</td>
+                        <td class="align-middle"><span class="badge bg-secondary">${escapeHtml(d.uom)}</span></td>
+                        <td class="text-end align-middle fw-bold">${parseFloat(d.qty).toFixed(2)}</td>
+                        <td class="text-center align-middle">
+                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeDetailRow(${rowCounter})" title="Remove">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>
+                    </tr>`;
+            $("#detailsTable tbody").append(row);
+
+            let hiddenInputs = `
+                <input type="hidden" name="Details[${rowCounter}].Id" value="0" />
+                <input type="hidden" name="Details[${rowCounter}].PONumber" value="${escapeHtml(d.poNumber)}" />
+                <input type="hidden" name="Details[${rowCounter}].BatchNo" value="${escapeHtml(d.batchNo)}" />
+                <input type="hidden" name="Details[${rowCounter}].ContainerNo" value="${escapeHtml(d.containerNo)}" />
+                <input type="hidden" name="Details[${rowCounter}].ColorId" value="${d.colorId}" />
+                <input type="hidden" name="Details[${rowCounter}].SizeId" value="${d.sizeId}" />
+                <input type="hidden" name="Details[${rowCounter}].ContainerId" value="${d.containerId}" />
+                <input type="hidden" name="Details[${rowCounter}].ItemCode" value="${escapeHtml(d.itemCode)}" />
+                <input type="hidden" name="Details[${rowCounter}].ItemName" value="${escapeHtml(d.itemName)}" />
+                <input type="hidden" name="Details[${rowCounter}].UOM" value="${escapeHtml(d.uom)}" />
+                <input type="hidden" name="Details[${rowCounter}].Qty" value="${parseFloat(d.qty).toFixed(2)}" />
+            `;
+
+            hiddenContainer.append(hiddenInputs);
+            rowCounter++;
+        }
+
+        function clearInputsAfterAdd() {
+            $("#input_BatchNo").val('');
+            $("#input_ContainerNo").val('');
+            $("#input_Qty").val('');
+
+            if (selectedContainerPrefix) {
+                $("#input_ContainerNo").val(selectedContainerPrefix);
+            }
+
+            $("#input_BatchNo").focus();
+        }
+
+        function clearAllInputs() {
+            $("#input_PONumber").val('');
+            $("#input_BatchNo").val('');
+            $("#input_ContainerNo").val('');
+            $("#input_Qty").val('');
+            $("#input_Count").val('');
+
+            $("#input_ColorIdInput").val('');
+            $("#input_ColorId").val('');
+            $("#input_ContainerIdInput").val('');
+            $("#input_ContainerId").val('');
+            $("#input_SizeIdInput").val('');
+            $("#input_SizeId").val('');
+            $("#input_ItemCodeInput").val('');
+            $("#input_ItemCode").val('');
+            $("#input_ItemName").val('');
+            $("#input_UOM").val('');
+
+            selectedContainerPrefix = '';
+        }
+
+        function removeDetailRow(id) {
+            if (confirm('Are you sure you want to remove this row?')) {
+                $("#row-" + id).fadeOut(200, function () {
+                    $(this).remove();
+                    reindexRows();
+                    updateRowCount();
+                    showToast("Row removed successfully!", "success");
+                });
+            }
+        }
+
+        function updateRowCount() {
+            let rowCount = $("#detailsTable tbody tr").length;
+            $("#rowCount").text(rowCount + " Item" + (rowCount !== 1 ? "s" : ""));
+            updateUomSummary();
+        }
+
+        // Live UOM-wise quantity totals across all rows added so far
+        function updateUomSummary() {
+            let totals = {};
+            $("#detailsTable tbody tr").each(function () {
+                let uom = $(this).find("td:eq(9)").text().trim() || '-';
+                let qty = parseFloat($(this).find("td:eq(10)").text().trim()) || 0;
+                totals[uom] = (totals[uom] || 0) + qty;
+            });
+
+            let html = '';
+            Object.keys(totals).sort().forEach(function (uom) {
+                html += `<span class="badge bg-light text-dark border me-1">${escapeHtml(uom)}: ${totals[uom].toFixed(2)}</span>`;
+            });
+            $("#uomSummary").html(html);
+        }
+
+        function reindexRows() {
+            hiddenContainer.empty();
+            let rows = $("#detailsTable tbody tr");
+            let newCounter = 0;
+
+            rows.each(function () {
+                let row = $(this);
+
+                let batchNo = row.find("td:eq(1)").text().trim();
+                let containerNo = row.find("td:eq(2)").text().trim();
+                let poNumber = row.find("td:eq(3)").text().trim();
+                let itemCode = row.find("td:eq(7)").text().trim();
+                let itemName = row.find("td:eq(8)").text().trim();
+                let uom = row.find("td:eq(9)").text().trim();
+                let qty = row.find("td:eq(10)").text().trim();
+
+                let colorId = row.attr('data-colorid') || '';
+                let sizeId = row.attr('data-sizeid') || '';
+                let containerId = row.attr('data-containerid') || '';
+                // Preserve the row's real database Id (existing rows) so the server keeps
+                // its original sequence number instead of treating it as a brand new row.
+                let rowId = row.attr('data-id') || '0';
+
+                let actualBatchNo = (batchNo === '-') ? '' : batchNo;
+                let actualPoNumber = (poNumber === '-') ? '' : poNumber;
+
+                let hiddenInputs = `
+                    <input type="hidden" name="Details[${newCounter}].Id" value="${rowId}" />
+                    <input type="hidden" name="Details[${newCounter}].PONumber" value="${escapeHtml(actualPoNumber)}" />
+                    <input type="hidden" name="Details[${newCounter}].BatchNo" value="${escapeHtml(actualBatchNo)}" />
+                    <input type="hidden" name="Details[${newCounter}].ContainerNo" value="${escapeHtml(containerNo)}" />
+                    <input type="hidden" name="Details[${newCounter}].ColorId" value="${colorId}" />
+                    <input type="hidden" name="Details[${newCounter}].SizeId" value="${sizeId}" />
+                    <input type="hidden" name="Details[${newCounter}].ContainerId" value="${containerId}" />
+                    <input type="hidden" name="Details[${newCounter}].ItemCode" value="${escapeHtml(itemCode)}" />
+                    <input type="hidden" name="Details[${newCounter}].ItemName" value="${escapeHtml(itemName)}" />
+                    <input type="hidden" name="Details[${newCounter}].UOM" value="${escapeHtml(uom)}" />
+                    <input type="hidden" name="Details[${newCounter}].Qty" value="${qty}" />
+                `;
+
+                hiddenContainer.append(hiddenInputs);
+                row.attr('id', `row-${newCounter}`);
+                row.find("button").attr('onclick', `removeDetailRow(${newCounter})`);
+                newCounter++;
+            });
+
+            rowCounter = newCounter;
+        }
+
+        function clearAllRows() {
+            $("#detailsTable tbody").empty();
+            hiddenContainer.empty();
+            rowCounter = 0;
+            updateRowCount();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"]/g, function (m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                if (m === '"') return '&quot;';
+                return m;
+            });
+        }
+
+        function showToast(message, type = "success") {
+            const toastId = 'toast-' + Date.now();
+            const bgColor = type === "success" ? "bg-success" : (type === "error" ? "bg-danger" : "bg-info");
+            const icon = type === "success" ? "fa-check-circle" : (type === "error" ? "fa-exclamation-circle" : "fa-info-circle");
+
+            const toast = $(`
+                <div id="${toastId}" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1100">
+                    <div class="toast show" role="alert">
+                        <div class="toast-header ${bgColor} text-white">
+                            <i class="fas ${icon} me-2"></i>
+                            <strong class="me-auto">${type === "success" ? "Success" : (type === "error" ? "Error" : "Info")}</strong>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+                        </div>
+                        <div class="toast-body">${message}</div>
+                    </div>
+                </div>`);
+
+            $('body').append(toast);
+            setTimeout(() => {
+                toast.fadeOut(300, function () { $(this).remove(); });
+            }, 3000);
+        }
+
+        function showAccessoriesForm() {
+            if (!PERM.canAdd) {
+                showToast('You do not have permission to add on this screen.', 'error');
+                return;
+            }
+
+            $('#accessoriesForm')[0].reset();
+            $('#AccessoriesId').val(0);
+            clearAllRows();
+            clearAllInputs();
+            $('#accessoriesModalLabel').text('Add Accessories');
+            $('#saveButtonText').text('Save Accessories');
+
+            $('#SupplierCodeInput').val('');
+            $('#SupplierCode').val('');
+            $('#BuyerCodeInput').val('');
+            $('#BuyerCode').val('');
+
+            // Factory always = login factory
+            $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+            $('#FactoryCodeDisplay').val(CURRENT_FACTORY_TEXT);
+
+            const today = new Date().toISOString().split('T')[0];
+            $('#InvoiceDate').val(today);
+
+            $('#auditInfo').html('');
+            $('#accessoriesModal').modal('show');
+        }
+
+        function editAccessories(id) {
+            if (!PERM.canEdit) {
+                showToast('You do not have permission to edit on this screen.', 'error');
+                return;
+            }
+
+            $('#accessoriesModalLabel').text('Edit Accessories');
+            $('#saveButtonText').text('Update Accessories');
+
+            $.ajax({
+                url: '/Accessories/Edit/' + id,
+                type: 'GET',
+                success: function (response) {
+                    if (response.success) {
+                        const data = response.data;
+                        $('#AccessoriesId').val(data.id);
+                        $('#InvoiceNumber').val(data.invoiceNumber);
+                        $('#InvoiceDate').val(data.invoiceDate.split('T')[0]);
+
+                        setSearchableDropdown('SupplierCode', data.supplierCode);
+                        setSearchableDropdown('BuyerCode', data.buyerCode || '');
+
+                        // Factory always = login factory
+                        $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+                        $('#FactoryCodeDisplay').val(CURRENT_FACTORY_TEXT);
+
+                        $('#ImpNo').val(data.impNo || '');
+                        $('#CusDecNo').val(data.cusDecNo || '');
+
+                        clearAllRows();
+                        clearAllInputs();
+
+                        if (data.details && data.details.length > 0) {
+                            data.details.forEach(function (detail, index) {
+                                addExistingDetailRow(detail, index);
+                            });
+                        }
+
+                        // Show who created / last modified this record
+                        $('#auditInfo').html(
+                            'Saved by: <strong>' + (data.createdBy || '-') + '</strong>' +
+                            (data.createdOn ? ' (' + new Date(data.createdOn).toLocaleString() + ')' : '') + '<br>' +
+                            'Last edited by: <strong>' + (data.modifiedBy || '-') + '</strong>' +
+                            (data.lastUpdated ? ' (' + new Date(data.lastUpdated).toLocaleString() + ')' : '')
+                        );
+
+                        $('#accessoriesModal').modal('show');
+                    } else {
+                        showToast(response.message, "error");
+                    }
+                },
+                error: function () {
+                    showToast("Failed to load accessories data", "error");
+                }
+            });
+        }
+
+        function setSearchableDropdown(fieldName, value) {
+            const inputId = fieldName + 'Input';
+            const hiddenId = fieldName;
+
+            if (!value) {
+                $('#' + inputId).val('');
+                $('#' + hiddenId).val('');
+                return;
+            }
+
+            let displayText = value;
+            let type = '';
+
+            if (fieldName === 'SupplierCode') type = 'supplier';
+            else if (fieldName === 'BuyerCode') type = 'buyer';
+
+            if (type) {
+                $.ajax({
+                    url: '@Url.Action("AutoSuggest", "Accessories")',
+                    type: 'GET',
+                    data: { type: type, term: value },
+                    async: false,
+                    success: function (response) {
+                        if (response.success && response.data && response.data.length > 0) {
+                            var found = response.data.find(item => item.value === value);
+                            if (found) displayText = found.text;
+                        }
+                    }
+                });
+            }
+
+            $('#' + inputId).val(displayText);
+            $('#' + hiddenId).val(value);
+        }
+
+        function addExistingDetailRow(detail, index) {
+            // Show the row's real, already-printed sequence number (not a
+            // position-based guess) so it matches what's on the physical barcode.
+            let fullSequenceNumber = detail.sequenceNumber || '-';
+
+            let colorDisplay = detail.colorName || (detail.colorId ? 'Color' : '-');
+            let sizeDisplay = detail.sizeName || (detail.sizeId ? 'Size' : '-');
+            let containerDisplay = detail.containerName || (detail.containerId ? 'Container' : '-');
+            let batchDisplay = detail.batchNo || '-';
+
+            let row = `<tr id="row-${rowCounter}" data-id="${detail.id || 0}" data-colorid="${detail.colorId || ''}" data-sizeid="${detail.sizeId || ''}" data-containerid="${detail.containerId || ''}">
+                        <td class="align-middle">
+                            <span class="badge bg-primary">${escapeHtml(fullSequenceNumber)}</span>
+                        </td>
+                        <td class="align-middle">${escapeHtml(batchDisplay)}</td>
+                        <td class="align-middle">${escapeHtml(detail.containerNo)}</td>
+                        <td class="align-middle">${escapeHtml(detail.poNumber) || '-'}</td>
+                        <td class="align-middle">${escapeHtml(colorDisplay)}</td>
+                        <td class="align-middle">${escapeHtml(containerDisplay)}</td>
+                        <td class="align-middle">${escapeHtml(sizeDisplay)}</td>
+                        <td class="align-middle"><span class="badge bg-info">${escapeHtml(detail.itemCode)}</span></td>
+                        <td class="align-middle">${escapeHtml(detail.itemName)}</td>
+                        <td class="align-middle"><span class="badge bg-secondary">${escapeHtml(detail.uom)}</span></td>
+                        <td class="text-end align-middle fw-bold">${parseFloat(detail.qty).toFixed(2)}</td>
+                        <td class="text-center align-middle">
+                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeDetailRow(${rowCounter})" title="Remove">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>
+                    </tr>`;
+            $("#detailsTable tbody").append(row);
+
+            let hiddenInputs = `
+                <input type="hidden" name="Details[${rowCounter}].Id" value="${detail.id || 0}" />
+                <input type="hidden" name="Details[${rowCounter}].PONumber" value="${escapeHtml(detail.poNumber)}" />
+                <input type="hidden" name="Details[${rowCounter}].BatchNo" value="${escapeHtml(detail.batchNo)}" />
+                <input type="hidden" name="Details[${rowCounter}].ContainerNo" value="${escapeHtml(detail.containerNo)}" />
+                <input type="hidden" name="Details[${rowCounter}].ColorId" value="${detail.colorId || ''}" />
+                <input type="hidden" name="Details[${rowCounter}].SizeId" value="${detail.sizeId || ''}" />
+                <input type="hidden" name="Details[${rowCounter}].ContainerId" value="${detail.containerId || ''}" />
+                <input type="hidden" name="Details[${rowCounter}].ItemCode" value="${escapeHtml(detail.itemCode)}" />
+                <input type="hidden" name="Details[${rowCounter}].ItemName" value="${escapeHtml(detail.itemName)}" />
+                <input type="hidden" name="Details[${rowCounter}].UOM" value="${escapeHtml(detail.uom)}" />
+                <input type="hidden" name="Details[${rowCounter}].Qty" value="${parseFloat(detail.qty).toFixed(2)}" />
+            `;
+
+            hiddenContainer.append(hiddenInputs);
+            rowCounter++;
+            updateRowCount();
+        }
+
+        let _accessoriesSaveInProgress = false;
+        function saveAccessories() {
+            // Hard guard against a double submit creating two invoices / two
+            // sets of R-Numbers. Reset in every ajax success/error handler below.
+            if (_accessoriesSaveInProgress) return;
+
+            const invoiceNumber = $('#InvoiceNumber').val().trim();
+            if (!invoiceNumber) {
+                showToast("Please enter Invoice Number", "error");
+                $('#InvoiceNumber').focus();
+                return;
+            }
+
+            const supplierCode = $('#SupplierCode').val();
+            if (!supplierCode) {
+                showToast("Please select Supplier", "error");
+                $('#SupplierCodeInput').focus();
+                return;
+            }
+
+            // Factory always from login
+            $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+            if (!CURRENT_FACTORY_CODE) {
+                showToast("Your session has expired. Please login again.", "error");
+                return;
+            }
+
+            let rowCount = $("#detailsTable tbody tr").length;
+            if (rowCount === 0) {
+                showToast("Please add at least one detail row before saving", "error");
+                return;
+            }
+
+            let isValid = true;
+            let errorMessage = "";
+
+            $("#detailsTable tbody tr").each(function (index) {
+                const containerNo = $(this).find("td:eq(2)").text().trim();
+                const itemCode = $(this).find("td:eq(7)").text().trim();
+                const qty = $(this).find("td:eq(10)").text().trim();
+                const containerId = $(this).attr('data-containerid') || '';
+
+                if (!containerNo) {
+                    isValid = false;
+                    errorMessage = `Row ${index + 1}: Container No is required`;
+                    return false;
+                }
+                if (!containerId) {
+                    isValid = false;
+                    errorMessage = `Row ${index + 1}: Container Type must be selected`;
+                    return false;
+                }
+                if (!itemCode) {
+                    isValid = false;
+                    errorMessage = `Row ${index + 1}: Item Code is required`;
+                    return false;
+                }
+                if (!qty || parseFloat(qty) <= 0) {
+                    isValid = false;
+                    errorMessage = `Row ${index + 1}: Quantity must be greater than 0`;
+                    return false;
+                }
+            });
+
+            if (!isValid) {
+                showToast(errorMessage, "error");
+                return;
+            }
+
+            const saveBtn = $('#saveAccessoriesBtn');
+            const buttonText = $('#saveButtonText');
+            const spinner = $('#saveButtonSpinner');
+
+            _accessoriesSaveInProgress = true;
+            buttonText.hide();
+            spinner.show();
+            saveBtn.prop('disabled', true);
+
+            const formData = new FormData($('#accessoriesForm')[0]);
+
+            $.ajax({
+                url: '/Accessories/Save',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: {
+                    'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                },
+                success: function (response) {
+                    _accessoriesSaveInProgress = false;
+                    spinner.hide();
+                    buttonText.show();
+                    saveBtn.prop('disabled', false);
+
+                    if (response.success) {
+                        $('#accessoriesModal').modal('hide');
+
+                        savedAccessoriesId = response.headerId;
+                        savedSequenceNumbers = response.sequenceNumbers || [];
+
+                        $('#successMessage').html(
+                            `${response.message}<br>Invoice: ${response.invoiceNumber}<br>Items: ${response.itemsCount}`
+                        );
+                        $('#saveSuccessModal').modal('show');
+                    } else {
+                        showToast(response.message, "error");
+                    }
+                },
+                error: function (xhr) {
+                    _accessoriesSaveInProgress = false;
+                    spinner.hide();
+                    buttonText.show();
+                    saveBtn.prop('disabled', false);
+                    let errorMsg = "Error saving data";
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMsg = xhr.responseJSON.message;
+                    }
+                    showToast(errorMsg, "error");
+                }
+            });
+        }
+
+        function printAfterSave() {
+            if (savedAccessoriesId) {
+                $('#saveSuccessModal').modal('hide');
+
+                $.ajax({
+                    url: '/Accessories/GetAccessoriesDetails/' + savedAccessoriesId,
+                    type: 'GET',
+                    success: function (response) {
+                        if (response.success) {
+                            currentAccessoriesData = response.data;
+                            renderAccessoriesBarcodes(response.data);
+                            $('#barcodeModal').modal('show');
+                        } else {
+                            showToast(response.message, "error");
+                        }
+                    },
+                    error: function () {
+                        showToast("Failed to load barcodes", "error");
+                    }
+                });
+            } else {
+                showToast("No saved data found to print barcodes.", "error");
+            }
+        }
+
+        function showAccessoriesDetails(id) {
+            $.ajax({
+                url: '/Accessories/GetAccessoriesDetails/' + id,
+                type: 'GET',
+                success: function (response) {
+                    if (response.success) {
+                        currentAccessoriesData = response.data;
+                        renderAccessoriesDetails(response.data);
+                        $('#accessoriesDetailsModal').modal('show');
+                    } else {
+                        showToast(response.message, "error");
+                    }
+                },
+                error: function () {
+                    showToast("Failed to load accessories details", "error");
+                }
+            });
+        }
+
+        function renderAccessoriesDetails(data) {
+            let html = `
+                <div class="invoice-header">
+                    <h5>Invoice: ${escapeHtml(data.invoiceNumber)}</h5>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <p><strong>Date:</strong> ${escapeHtml(data.invoiceDate)}</p>
+                            <p><strong>Supplier:</strong> ${escapeHtml(data.supplierName)}</p>
+                            <p><strong>Factory:</strong> ${escapeHtml(data.factoryName)}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Buyer:</strong> ${escapeHtml(data.buyerName || '-')}</p>
+                            <p><strong>IMP No:</strong> ${escapeHtml(data.impNo || '-')}</p>
+                            <p><strong>CUSDEC No:</strong> ${escapeHtml(data.cusDecNo || '-')}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="mb-0">Items (${data.items.length})</h6>
+                    ${PERM.canDelete ? `
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteAccessories(${data.id}, '${data.invoiceNumber}')" title="Delete Invoice">
+                        <i class="fas fa-trash me-1"></i> Delete Invoice
+                    </button>` : ''}
+                </div>
+                <div class="items-container">`;
+
+            data.items.forEach((item, idx) => {
+                html += `
+                    <div class="invoice-item">
+                        <div class="invoice-item-header">
+                            <div class="invoice-item-title"><span class="badge bg-secondary me-2">#${idx + 1}</span>${escapeHtml(item.itemCode)} - ${escapeHtml(item.itemName)}</div>
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-sm btn-outline-info" onclick="showSingleAccessoriesBarcode(${item.id})" title="Generate Single Barcode">
+                                    <i class="fas fa-barcode"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="invoice-item-details">
+                            <div class="detail-item"><span class="detail-label">Sequence No:</span><span class="detail-value">${escapeHtml(item.sequenceNumber)}</span></div>
+                            <div class="detail-item"><span class="detail-label">PO Number:</span><span class="detail-value">${escapeHtml(item.poNumber || '-')}</span></div>
+                            <div class="detail-item"><span class="detail-label">Batch No:</span><span class="detail-value">${escapeHtml(item.batchNo || '-')}</span></div>
+                            <div class="detail-item"><span class="detail-label">Container No:</span><span class="detail-value">${escapeHtml(item.containerNo)}</span></div>
+                            <div class="detail-item"><span class="detail-label">Colour:</span><span class="detail-value">${escapeHtml(item.colorName || '-')}</span></div>
+                            <div class="detail-item"><span class="detail-label">Size:</span><span class="detail-value">${escapeHtml(item.sizeName || '-')}</span></div>
+                            <div class="detail-item"><span class="detail-label">Quantity:</span><span class="detail-value">${parseFloat(item.qty).toFixed(2)} ${escapeHtml(item.uom)}</span></div>
+                        </div>
+                    </div>`;
+            });
+            html += '</div>';
+            $('#accessoriesDetailsContent').html(html);
+        }
+
+        function printAllAccessoriesBarcodes() {
+            if (!currentAccessoriesData || !currentAccessoriesData.items || currentAccessoriesData.items.length === 0) {
+                showToast("No items found to generate barcodes.", "error");
+                return;
+            }
+
+            $('#accessoriesDetailsModal').modal('hide');
+
+            setTimeout(function () {
+                renderAccessoriesBarcodes(currentAccessoriesData);
+                $('#barcodeModal').modal('show');
+            }, 300);
+        }
+
+        // Print only a From-To range of items (by their position #1..N shown against
+        // each item in the details list) instead of every barcode in the invoice.
+        function printRangeAccessoriesBarcodes() {
+            if (!currentAccessoriesData || !currentAccessoriesData.items || currentAccessoriesData.items.length === 0) {
+                showToast("No items found to generate barcodes.", "error");
+                return;
+            }
+
+            const total = currentAccessoriesData.items.length;
+            const from = parseInt($('#accessoriesBarcodeRangeFrom').val(), 10);
+            const to = parseInt($('#accessoriesBarcodeRangeTo').val(), 10);
+
+            if (!from || !to) {
+                showToast("Please enter both a From and To item number.", "error");
+                return;
+            }
+            if (from < 1 || to > total || from > to) {
+                showToast(`Please enter a valid range between 1 and ${total}.`, "error");
+                return;
+            }
+
+            const rangeData = Object.assign({}, currentAccessoriesData, {
+                items: currentAccessoriesData.items.slice(from - 1, to)
+            });
+
+            $('#accessoriesDetailsModal').modal('hide');
+
+            setTimeout(function () {
+                renderAccessoriesBarcodes(rangeData, from, to);
+                $('#barcodeModal').modal('show');
+            }, 300);
+        }
+
+        function showSingleAccessoriesBarcode(itemId) {
+            $.ajax({
+                url: '/Accessories/GetAccessoriesDetailItem/' + itemId,
+                type: 'GET',
+                success: function (response) {
+                    if (response.success) {
+                        const item = response.data;
+                        const singleData = {
+                            invoiceNumber: item.invoiceNumber,
+                            invoiceDate: item.invoiceDate,
+                            supplierName: item.supplierName,
+                            supplierCode: item.supplierCode,
+                            factoryName: item.factoryName,
+                            factoryCode: item.factoryCode,
+                            buyerName: item.buyerName,
+                            buyerCode: item.buyerCode,
+                            impNo: item.impNo,
+                            items: [{
+                                id: item.id,
+                                sequenceNumber: item.sequenceNumber,
+                                poNumber: item.poNumber,
+                                batchNo: item.batchNo,
+                                containerNo: item.containerNo,
+                                colorName: item.colorName,
+                                sizeName: item.sizeName,
+                                containerTypeName: item.containerTypeName,
+                                itemCode: item.itemCode,
+                                itemName: item.itemName,
+                                uom: item.uom,
+                                qty: item.qty
+                            }]
+                        };
+                        renderAccessoriesBarcodes(singleData);
+                        $('#barcodeModal').modal('show');
+                    } else {
+                        showToast(response.message, "error");
+                    }
+                },
+                error: function () {
+                    showToast("Failed to load item details", "error");
+                }
+            });
+        }
+
+        function renderAccessoriesBarcodes(data, rangeFrom, rangeTo) {
+            $('#barcodeContainer').empty();
+
+            const formattedDate = data.invoiceDate;
+            const supplierName = data.supplierName || data.supplierCode || '-';
+            const factoryCode = data.factoryCode || '-';
+            const buyerName = data.buyerName || data.buyerCode || '-';
+            const impNoDisplay = escapeHtml(data.impNo || '-');
+            const rangeLabel = rangeFrom ? ` &mdash; Items #${rangeFrom} to #${rangeTo}` : '';
+
+            if (data.items.length === 1) {
+                $('#barcodeModalLabel').html(`<i class="fas fa-barcode me-2"></i>Accessories Barcode - ${data.invoiceNumber}${rangeLabel}`);
+                $('#printBarcodeBtn').html('<i class="fas fa-print me-1"></i> Print Barcode');
+            } else {
+                $('#barcodeModalLabel').html(`<i class="fas fa-barcode me-2"></i>Accessories Barcodes - ${data.invoiceNumber}${rangeLabel} (${data.items.length} items)`);
+                $('#printBarcodeBtn').html('<i class="fas fa-print me-1"></i> Print All Barcodes');
+            }
+
+            data.items.forEach(function (item, index) {
+                const svgId = 'accessories-barcode-' + item.id + '-' + index;
+
+                const itemNameDisplay = escapeHtml(item.itemName || '-');
+                const invoiceDisplay = escapeHtml(data.invoiceNumber);
+                const buyerDisplay = escapeHtml(buyerName);
+                const poDisplay = escapeHtml(item.poNumber || '-');
+                const colorDisplay = escapeHtml(item.colorName || '-');
+                const sizeDisplay = escapeHtml(item.sizeName || '-');
+                const batchDisplay = escapeHtml(item.batchNo || '-');
+                const containerDisplay = escapeHtml(item.containerNo || '-');
+                const qtyDisplay = `${parseFloat(item.qty).toFixed(2)} ${escapeHtml(item.uom || '')}`;
+                const supplierDisplay = escapeHtml(supplierName);
+
+                const barcodeHtml = `
+                    <div class="barcode-item">
+                        <div class="barcode-top-section">
+                            <div class="item-header">
+                                <span class="item-code">${escapeHtml(item.itemCode)}</span>
+                                <span class="item-name">${itemNameDisplay}</span>
+                            </div>
+                        </div>
+
+                        <div class="barcode-section">
+                            <div class="barcode-svg-container"><svg id="${svgId}"></svg></div>
+                        </div>
+
+                        <div class="barcode-footer-section">
+                            <div class="invoice-info-row">
+                                <span class="factory-code">${escapeHtml(factoryCode)}</span>
+                                <span class="sequence-number">${escapeHtml(item.sequenceNumber)}</span>
+                                <span class="invoice-date">${escapeHtml(formattedDate)}</span>
+                            </div>
+                        </div>
+
+                        <div class="item-details-grid">
+                            <div class="detail-cell-full">
+                                <span class="detail-cell-label">Invoice:</span>
+                                <span class="detail-cell-value-full">${invoiceDisplay}</span>
+                            </div>
+                            <div class="detail-cell-full">
+                                <span class="detail-cell-label">Buyer:</span>
+                                <span class="detail-cell-value-full">${buyerDisplay}</span>
+                            </div>
+                            <div class="detail-cell-full">
+                                <span class="detail-cell-label">PO:</span>
+                                <span class="detail-cell-value-full">${poDisplay}</span>
+                            </div>
+                            <div class="detail-cell-full">
+                                <span class="detail-cell-label">IMP No:</span>
+                                <span class="detail-cell-value-full">${impNoDisplay}</span>
+                            </div>
+
+                            <div class="detail-cell-third">
+                                <span class="detail-cell-label">Colour:</span>
+                                <span class="detail-cell-value">${colorDisplay}</span>
+                            </div>
+                            <div class="detail-cell-third">
+                                <span class="detail-cell-label">Size:</span>
+                                <span class="detail-cell-value">${sizeDisplay}</span>
+                            </div>
+                            <div class="detail-cell-third">
+                                <span class="detail-cell-label">Batch:</span>
+                                <span class="detail-cell-value-compact">${batchDisplay}</span>
+                            </div>
+                            <div class="detail-cell-third">
+                                <span class="detail-cell-label">Cont:</span>
+                                <span class="detail-cell-value">${containerDisplay}</span>
+                            </div>
+                            <div class="detail-cell-third">
+                                <span class="detail-cell-label">Qty:</span>
+                                <span class="detail-cell-value-compact">${qtyDisplay}</span>
+                            </div>
+
+                            <div class="detail-cell-supplier">
+                                <span class="detail-cell-label">Supplier:</span>
+                                <span class="detail-cell-value-full">${supplierDisplay}</span>
+                            </div>
+                        </div>
+                    </div>`;
+
+                $('#barcodeContainer').append(barcodeHtml);
+
+                try {
+                    JsBarcode('#' + svgId, item.sequenceNumber, {
+                        format: "CODE128",
+                        width: 1.5,
+                        height: 25,
+                        displayValue: false,
+                        margin: 0,
+                        fontSize: 8,
+                        background: "transparent",
+                        lineColor: "#000000",
+                        flat: true
+                    });
+                } catch (e) {
+                    console.error('Barcode generation error:', e);
+                }
+            });
+        }
+
+        function printBarcodes() {
+            const printContainer = document.createElement('div');
+            printContainer.id = 'print-only-barcode';
+            document.querySelectorAll('#barcodeContainer .barcode-item').forEach(item => {
+                printContainer.appendChild(item.cloneNode(true));
+            });
+            document.body.appendChild(printContainer);
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => { printContainer.remove(); }, 500);
+            }, 100);
+        }
+
+        // Downloads that one invoice's details as an Excel file
+        function exportInvoiceToExcel(id) {
+            window.location.href = '/Accessories/ExportInvoiceToExcel/' + id;
+        }
+
+        function deleteAccessories(id, invoiceNumber) {
+            if (!PERM.canDelete) {
+                showToast('You do not have permission to delete on this screen.', 'error');
+                return;
+            }
+
+            deleteId = id;
+            $('#deleteModalMessage').text(`Are you sure you want to delete accessories invoice "${invoiceNumber}"? This action cannot be undone.`);
+            $('#deleteModal').modal('show');
+        }
+
+        $('#confirmDeleteBtn').on('click', function () {
+            if (deleteId > 0) {
+                $.ajax({
+                    url: '/Accessories/Delete',
+                    type: 'POST',
+                    data: { id: deleteId },
+                    headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                    success: function (response) {
+                        $('#deleteModal').modal('hide');
+                        if (response.success) {
+                            showToast(response.message, "success");
+                            location.reload();
+                        } else {
+                            showToast(response.message, "error");
+                        }
+                    },
+                    error: function () {
+                        $('#deleteModal').modal('hide');
+                        showToast("Failed to delete accessories record", "error");
+                    }
+                });
+            }
+            deleteId = 0;
+        });
+    </script>
+}

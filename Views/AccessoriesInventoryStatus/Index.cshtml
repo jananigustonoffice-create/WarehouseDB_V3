@@ -1,0 +1,1394 @@
+@using System.Linq
+@using StoresManagementSystem.Models.AccessoriesUnloading
+@model List<AccessoriesInventory>
+@{
+    ViewData["Title"] = "Accessories Inventory Status";
+
+    // Split-off child rows ("<parent>-1", "<parent>-2", ...) ARE shown here as
+    // their own rows now - a split moves quantity out of the parent's Update Qty
+    // and into the child's own Update Qty, so the child genuinely holds its own
+    // separate remaining balance and issue history; hiding it made that quantity
+    // (and any issuing done against the child barcode) invisible on this tab.
+    // Hold/Reject rows (Location's Rack = "Hold"/"Reject") are still pulled out
+    // of every normal list/summary - they get their own dedicated tabs below
+    // instead of being mixed into regular Stored/Balance figures.
+    var rowsView = Model
+        .Where(x => !x.IsOnHold && !x.IsRejected)
+        .ToList();
+
+    var holdRows = Model
+        .Where(x => string.IsNullOrEmpty(x.SequenceNumber) || !x.SequenceNumber.Contains('-'))
+        .Where(x => x.IsOnHold)
+        .OrderByDescending(x => x.SequenceNumber)
+        .ToList();
+
+    var rejectRows = Model
+        .Where(x => string.IsNullOrEmpty(x.SequenceNumber) || !x.SequenceNumber.Contains('-'))
+        .Where(x => x.IsRejected)
+        .OrderByDescending(x => x.SequenceNumber)
+        .ToList();
+
+    var total = rowsView.Count;
+    var stored = rowsView.Count(x => x.IsStored);
+    var notStored = total - stored;
+    var distinctItems = rowsView.Where(x => !string.IsNullOrWhiteSpace(x.ItemCode)).Select(x => x.ItemCode).Distinct().Count();
+
+    // Quantities grouped per UOM (never add M2 + PCS + KG together)
+    var uomTotals = rowsView.GroupBy(x => string.IsNullOrWhiteSpace(x.UOM) ? "(no UOM)" : x.UOM)
+                         .Select(g => new { Uom = g.Key, Qty = g.Sum(v => v.BalanceQty) })
+                         .OrderBy(x => x.Uom)
+                         .ToList();
+    var receivedTotals = rowsView.GroupBy(x => string.IsNullOrWhiteSpace(x.UOM) ? "(no UOM)" : x.UOM)
+                         .Select(g => new { Uom = g.Key, Qty = g.Sum(v => v.Qty) })
+                         .OrderBy(x => x.Uom)
+                         .ToList();
+    var updateTotals = rowsView.GroupBy(x => string.IsNullOrWhiteSpace(x.UOM) ? "(no UOM)" : x.UOM)
+                         .Select(g => new { Uom = g.Key, Qty = g.Sum(v => v.BaseQty) })
+                         .OrderBy(x => x.Uom)
+                         .ToList();
+    var issuedTotals = rowsView.GroupBy(x => string.IsNullOrWhiteSpace(x.UOM) ? "(no UOM)" : x.UOM)
+                         .Select(g => new { Uom = g.Key, Qty = g.Sum(v => v.IssuQty) })
+                         .OrderBy(x => x.Uom)
+                         .ToList();
+
+    var itemOptions = rowsView.Where(x => !string.IsNullOrWhiteSpace(x.ItemCode))
+                           .GroupBy(x => x.ItemCode)
+                           .Select(g => new { Code = g.Key, Name = g.First().ItemName })
+                           .OrderBy(x => x.Code)
+                           .ToList();
+
+    var locationOptions = rowsView.Where(x => x.IsStored)
+                               .GroupBy(x => x.LocationRefNo)
+                               .Select(g => new { Ref = g.Key, Display = g.First().LocationDisplay })
+                               .OrderBy(x => x.Display)
+                               .ToList();
+
+    // Factory here is EffectiveFactoryCode (physical Location.FactoryCode via
+    // LocationRefNo, falling back to the receiving invoice's FactoryCode only
+    // when the item has no location yet) - same rule as the Factory-wise
+    // Summary tab, so a Location-wise search shows the TRUE factory the stock
+    // sits in today, not just whatever factory printed the barcode.
+    var factoryOptions = rowsView.Where(x => !string.IsNullOrWhiteSpace(x.EffectiveFactoryCode))
+                               .Select(x => x.EffectiveFactoryCode.Trim())
+                               .Distinct(StringComparer.OrdinalIgnoreCase)
+                               .OrderBy(x => x)
+                               .ToList();
+
+    // "All Inventory" tab (one row per Item Code + UOM) and "Factory-wise Summary"
+    // tab (one row per Factory + Item Code + UOM). The rules - split children, Hold/
+    // Reject, Return Qty (Module Management > Return, recorded by Item Code with no
+    // barcode, counted in the factory it was returned INTO) - live in
+    // AccessoriesInventorySummary, shared with the Excel exports.
+    var accReturns = ViewBag.AccReturns as List<AccessoriesReturnTotal> ?? new List<AccessoriesReturnTotal>();
+    var itemSummary = AccessoriesInventorySummary.Build(Model, accReturns, byFactory: false);
+    var factorySummary = AccessoriesInventorySummary.Build(Model, accReturns, byFactory: true);
+
+    var factoryCodeOptions = factorySummary.Select(x => x.Factory)
+        .Where(f => f != "(no factory)")
+        .Distinct()
+        .OrderBy(f => f)
+        .ToList();
+
+    // Factory-wise Summary defaults to the logged-in user's own factory, but the
+    // dropdown still lists every factory and the user is free to change it.
+    var currentUserFactoryCode = ViewBag.CurrentUserFactoryCode as string;
+    var defaultFactoryCode = factoryCodeOptions
+        .FirstOrDefault(f => string.Equals(f, currentUserFactoryCode, StringComparison.OrdinalIgnoreCase));
+
+    // Detail rows are shipped to the browser as a compact JSON array (short keys)
+    // instead of ~12k server-rendered <tr>. The script keeps them in memory and
+    // only builds DOM for the current page - so the screen stays fast no matter
+    // how much inventory there is.
+    var detailRows = rowsView.Select(r => new
+    {
+        rn = r.SequenceNumber ?? "",
+        ic = r.ItemCode ?? "",
+        nm = r.ItemName ?? "",
+        po = r.PONumber ?? "",
+        rc = r.Qty,
+        // Update Qty: this row's own UpdateQty when it's a real non-zero value,
+        // else this row's own Qty - same rule as every other tab now.
+        uq = r.BaseQty,
+        iq = r.IssuQty,
+        // Balance Qty = Update Qty - Issued Qty per barcode - was wrongly using
+        // raw Qty here, ignoring UpdateQty entirely. Returns have no barcode, so
+        // they only show in the summary tabs.
+        bl = r.BalanceQty,
+        um = r.UOM ?? "",
+        st = r.IsStored,
+        ld = r.IsStored ? (string.IsNullOrWhiteSpace(r.LocationDisplay) ? (r.LocationRefNo ?? "") : r.LocationDisplay) : "",
+        lr = r.LocationRefNo ?? "",
+        iv = r.InvoiceNumber ?? "",
+        sp = r.SupplierCode ?? "",
+        // Location-based factory (falls back to the invoice's factory only when
+        // not yet stored) - same rule as Factory-wise Summary, so Location-wise
+        // search shows the factory the stock actually sits in today.
+        fc = (r.EffectiveFactoryCode ?? "").Trim()
+    }).ToList();
+
+    // Compact Hold/Reject datasets for the Detail View's item/factory search -
+    // same shape as detailRows so the client can filter them the same way and
+    // show "how much of this item is on Hold/Reject" alongside the main table.
+    var holdDetailRows = holdRows.Select(r => new
+    {
+        ic = r.ItemCode ?? "",
+        nm = r.ItemName ?? "",
+        um = r.UOM ?? "",
+        qty = r.Qty,
+        fc = (r.EffectiveFactoryCode ?? "").Trim()
+    }).ToList();
+    var rejectDetailRows = rejectRows.Select(r => new
+    {
+        ic = r.ItemCode ?? "",
+        nm = r.ItemName ?? "",
+        um = r.UOM ?? "",
+        qty = r.Qty,
+        fc = (r.EffectiveFactoryCode ?? "").Trim()
+    }).ToList();
+}
+
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 inv-gradient rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-boxes-stacked me-2"></i>Accessories Inventory Status</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home"><i class="fas fa-home"></i></a>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="inv-content-tabs">
+        <button type="button" class="inv-content-tab active" data-tab="detailed">
+            <i class="fas fa-list me-1"></i>Item Code-wise Detail View
+        </button>
+        <button type="button" class="inv-content-tab" data-tab="summary">
+            <i class="fas fa-layer-group me-1"></i>All Inventory
+        </button>
+        <button type="button" class="inv-content-tab" data-tab="factorysummary">
+            <i class="fas fa-industry me-1"></i>Factory-wise Summary
+        </button>
+        <button type="button" class="inv-content-tab" data-tab="hold">
+            <i class="fas fa-pause-circle me-1"></i>Hold <span class="badge bg-warning text-dark ms-1">@holdRows.Count</span>
+        </button>
+        <button type="button" class="inv-content-tab" data-tab="reject">
+            <i class="fas fa-ban me-1"></i>Reject <span class="badge bg-danger ms-1">@rejectRows.Count</span>
+        </button>
+    </div>
+
+    <!-- ============ TAB 1: Detailed View (existing screen) ============ -->
+    <div class="inv-content-pane active" id="tab-detailed">
+
+    <!-- Summary cards -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm summary-card h-100"><div class="card-body d-flex align-items-center">
+                <div class="summary-icon bg-primary-soft text-primary"><i class="fas fa-layer-group"></i></div>
+                <div class="ms-3"><div class="summary-value" id="sumTotal">@total</div><div class="summary-label">Items Shown</div></div>
+            </div></div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm summary-card h-100"><div class="card-body d-flex align-items-center">
+                <div class="summary-icon bg-info-soft text-info"><i class="fas fa-tags"></i></div>
+                <div class="ms-3"><div class="summary-value" id="sumDistinct">@distinctItems</div><div class="summary-label">Distinct Items</div></div>
+            </div></div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm summary-card h-100"><div class="card-body d-flex align-items-center">
+                <div class="summary-icon bg-success-soft text-success"><i class="fas fa-warehouse"></i></div>
+                <div class="ms-3"><div class="summary-value" id="sumStored">@stored</div><div class="summary-label">Stored</div></div>
+            </div></div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm summary-card h-100"><div class="card-body d-flex align-items-center">
+                <div class="summary-icon bg-warning-soft text-warning"><i class="fas fa-hourglass-half"></i></div>
+                <div class="ms-3"><div class="summary-value" id="sumNotStored">@notStored</div><div class="summary-label">Not Stored</div></div>
+            </div></div>
+        </div>
+    </div>
+
+    <!-- Balance Qty by UOM strip - always visible, including on the default
+         all-item-codes load, so overall balance stock is visible at a glance. -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+            <span class="uom-strip-label"><i class="fas fa-scale-balanced me-1 text-info"></i>Balance Qty by UOM:</span>
+            <span id="uomStrip" class="d-flex flex-wrap gap-2">
+                @foreach (var u in uomTotals)
+                {
+                    <span class="uom-pill"><strong>@u.Qty.ToString("N2")</strong><span class="u">@u.Uom</span></span>
+                }
+            </span>
+        </div>
+    </div>
+
+    <!-- Received/Update/Issued Qty by UOM strip - only shown while a specific item
+         code is searched, since summing those across every item code at once isn't meaningful. -->
+    <div class="card border-0 shadow-sm mb-4" id="qtyStripCard" style="display:none;">
+        <div class="card-body py-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+                <span class="uom-strip-label"><i class="fas fa-truck-loading me-1 text-primary"></i>Received Qty by UOM:</span>
+                <span id="receivedStrip" class="d-flex flex-wrap gap-2">
+                    @foreach (var u in receivedTotals)
+                    {
+                        <span class="uom-pill"><strong>@u.Qty.ToString("N2")</strong><span class="u">@u.Uom</span></span>
+                    }
+                </span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+                <span class="uom-strip-label"><i class="fas fa-clipboard-check me-1 text-info"></i>Update Qty by UOM:</span>
+                <span id="updateStrip" class="d-flex flex-wrap gap-2">
+                    @foreach (var u in updateTotals)
+                    {
+                        <span class="uom-pill"><strong>@u.Qty.ToString("N2")</strong><span class="u">@u.Uom</span></span>
+                    }
+                </span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+                <span class="uom-strip-label"><i class="fas fa-dolly me-1 text-danger"></i>Issued Qty by UOM:</span>
+                <span id="issuedStrip" class="d-flex flex-wrap gap-2">
+                    @foreach (var u in issuedTotals)
+                    {
+                        <span class="uom-pill"><strong>@u.Qty.ToString("N2")</strong><span class="u">@u.Uom</span></span>
+                    }
+                </span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+                <span class="uom-strip-label"><i class="fas fa-pause-circle me-1 text-warning"></i>Hold Qty by UOM:</span>
+                <span id="holdStrip" class="d-flex flex-wrap gap-2"></span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+                <span class="uom-strip-label"><i class="fas fa-ban me-1 text-danger"></i>Reject Qty by UOM:</span>
+                <span id="rejectStrip" class="d-flex flex-wrap gap-2"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main table card -->
+    <div class="card border-0 shadow-lg">
+        <div class="card-header bg-white py-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h6 class="m-0 fw-bold text-primary"><i class="fas fa-list me-2"></i>Inventory</h6>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-success" id="exportExcelBtn">
+                        <i class="fas fa-file-excel me-1"></i> Export to Excel
+                    </button>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-primary status-btn active" data-status="all">All</button>
+                        <button type="button" class="btn btn-outline-success status-btn" data-status="stored">Stored</button>
+                        <button type="button" class="btn btn-outline-warning status-btn" data-status="notstored">Not Stored</button>
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary bal-btn active" data-bal="all">All Balance</button>
+                        <button type="button" class="btn btn-outline-success bal-btn" data-bal="instock">In Stock</button>
+                        <button type="button" class="btn btn-outline-danger bal-btn" data-bal="zero">Zero / Issued</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Separate Item-wise / Location-wise / Factory-wise searches -->
+            <div class="inv-tabs">
+                <button type="button" class="inv-tab active" data-mode="item"><i class="fas fa-box me-1"></i>Item-wise Search</button>
+                <button type="button" class="inv-tab" data-mode="location"><i class="fas fa-map-marker-alt me-1"></i>Location-wise Search</button>
+                <button type="button" class="inv-tab" data-mode="factory"><i class="fas fa-industry me-1"></i>Factory-wise Search</button>
+            </div>
+
+            <div class="pt-3">
+                <div id="pane-factory" style="display:none;">
+                    <label class="form-label small mb-1 text-muted">Pick a factory (and optionally an item code) — the table below shows only that factory</label>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <select class="form-select form-select-sm" id="factoryFilter">
+                                <option value="">-- All factories --</option>
+                                @foreach (var f in factoryOptions)
+                                {
+                                    <option value="@f">@f</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <input list="factoryItemList" class="form-control form-control-sm" id="factoryItemFilter" placeholder="Item code or name (optional)" autocomplete="off">
+                            <datalist id="factoryItemList">
+                                @foreach (var it in itemOptions)
+                                {
+                                    <option value="@it.Code@(string.IsNullOrWhiteSpace(it.Name) ? "" : " - " + it.Name)"></option>
+                                }
+                            </datalist>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="clearFactory"><i class="fas fa-eraser me-1"></i>Clear</button>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <button type="button" class="btn btn-link btn-sm p-0" id="viewFactorySummaryBtn">
+                            <i class="fas fa-layer-group me-1"></i>Same Item Code has multiple R-Numbers here — view it as ONE summed row (Factory-wise Summary tab) &rarr;
+                        </button>
+                    </div>
+                </div>
+
+                <div id="pane-item">
+                    <label class="form-label small mb-1 text-muted">Type an item code or name — the table below shows only that item</label>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-9">
+                            <input list="itemList" class="form-control form-control-sm" id="itemFilter" placeholder="e.g. S3515 or VLIES..." autocomplete="off">
+                            <datalist id="itemList">
+                                @foreach (var it in itemOptions)
+                                {
+                                    <option value="@it.Code@(string.IsNullOrWhiteSpace(it.Name) ? "" : " - " + it.Name)"></option>
+                                }
+                            </datalist>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="clearItem"><i class="fas fa-eraser me-1"></i>Clear Item</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="pane-location" style="display:none;">
+                    <label class="form-label small mb-1 text-muted">Type a location or ref number — the table below shows only that location</label>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-9">
+                            <input list="locList" class="form-control form-control-sm" id="locFilter" placeholder="e.g. A41 or L00041..." autocomplete="off">
+                            <datalist id="locList">
+                                @foreach (var lo in locationOptions)
+                                {
+                                    <option value="@(string.IsNullOrWhiteSpace(lo.Display) ? lo.Ref : lo.Display) (@lo.Ref)"></option>
+                                }
+                            </datalist>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="clearLoc"><i class="fas fa-eraser me-1"></i>Clear Location</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-2 small text-muted" id="filteredSummary"></div>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="inv-table-scroll">
+                <table class="table table-hover align-middle mb-0" id="invTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">R Number</th>
+                            <th>Item Code</th>
+                            <th>Item Name</th>
+                            <th>PO No</th>
+                            <th class="text-end">Received Qty</th>
+                            <th class="text-end">Update Qty</th>
+                            <th class="text-end">Issued Qty</th>
+                            <th class="text-end">Balance Qty</th>
+                            <th>UOM</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Invoice</th>
+                            <th>Supplier</th>
+                            <th class="pe-4">Factory</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invBody"></tbody>
+                </table>
+                <div id="noRows" class="text-center text-muted py-4" style="display:none;">No matching items.</div>
+            </div>
+
+            <!-- Pagination controls -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top" id="paginationBar">
+                <div class="small text-muted" id="pageInfo"></div>
+                <nav aria-label="Inventory pagination">
+                    <ul class="pagination pagination-sm mb-0" id="pageNumbers"></ul>
+                </nav>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" id="prevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                    <button type="button" class="btn btn-outline-secondary" id="nextPage">Next <i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    </div><!-- /#tab-detailed -->
+
+    <!-- ============ TAB 2: All Inventory (Item Code-wise summary) ============ -->
+    <div class="inv-content-pane" id="tab-summary">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <h6 class="m-0 fw-bold text-primary"><i class="fas fa-layer-group me-2"></i>Inventory by Item Code</h6>
+                        <span class="badge bg-primary" id="summaryCount">0</span>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-success" id="exportSummaryBtn">
+                        <i class="fas fa-file-excel me-1"></i> Export to Excel
+                    </button>
+                </div>
+                <p class="text-muted small mb-2">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Totals per item code (split by UOM). Split-off rows are left out of Records only - Received Qty
+                    and Update Qty both sum every row, parent and split children alike.
+                    <strong>Balance Qty = Update Qty &minus; (Hold Qty + Reject Qty + (Issued Qty &minus; Return Qty)).</strong>
+                </p>
+                <input type="text" class="form-control form-control-sm" id="summaryFilter"
+                       placeholder="Filter by item code or name..." autocomplete="off">
+            </div>
+            <div class="card-body p-0">
+                <div class="inv-table-scroll">
+                    <table class="table table-hover align-middle mb-0" id="summaryTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4" style="width:50px;">#</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>UOM</th>
+                                <th class="text-end">Records</th>
+                                <th class="text-end">Received Qty</th>
+                                <th class="text-end">Update Qty</th>
+                                <th class="text-end">Issued Qty</th>
+                                <th class="text-end">Hold Qty</th>
+                                <th class="text-end">Reject Qty</th>
+                                <th class="text-end">Return Qty</th>
+                                <th class="text-end pe-4">Balance Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summaryBody">
+                            @{ var sr = 0; }
+                            @foreach (var s in itemSummary)
+                            {
+                                sr++;
+                                var searchKey = (s.ItemCode + " " + s.ItemName).ToLowerInvariant();
+                                <tr data-search="@searchKey">
+                                    <td class="ps-4">@sr</td>
+                                    <td class="fw-semibold" style="font-family:'Courier New',monospace;color:#5a32a3;">@s.ItemCode</td>
+                                    <td>@s.ItemName</td>
+                                    <td>@s.Uom</td>
+                                    <td class="text-end">@s.Records</td>
+                                    <td class="text-end text-muted">@s.ReceivedQty.ToString("N2")</td>
+                                    <td class="text-end text-muted">@s.UpdateQty.ToString("N2")</td>
+                                    <td class="text-end">@s.Issued.ToString("N2")</td>
+                                    <td class="text-end @(s.Hold > 0 ? "text-warning fw-semibold" : "text-muted")">@s.Hold.ToString("N2")</td>
+                                    <td class="text-end @(s.Reject > 0 ? "text-danger fw-semibold" : "text-muted")">@s.Reject.ToString("N2")</td>
+                                    <td class="text-end @(s.ReturnQty > 0 ? "text-primary fw-semibold" : "text-muted")">@s.ReturnQty.ToString("N2")</td>
+                                    <td class="text-end fw-bold pe-4 @(s.Balance <= 0 ? "text-danger" : "text-success")">@s.Balance.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div id="summaryNoRows" class="text-center text-muted py-4" style="display:none;">No matching items.</div>
+                </div>
+
+                <!-- Pagination controls -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top" id="summaryPaginationBar">
+                    <div class="small text-muted" id="summaryPageInfo"></div>
+                    <nav aria-label="Summary pagination">
+                        <ul class="pagination pagination-sm mb-0" id="summaryPageNumbers"></ul>
+                    </nav>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="summaryPrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                        <button type="button" class="btn btn-outline-secondary" id="summaryNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ TAB 3: Factory-wise Summary ============ -->
+    <div class="inv-content-pane" id="tab-factorysummary">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <h6 class="m-0 fw-bold text-primary"><i class="fas fa-industry me-2"></i>Inventory by Factory</h6>
+                        <span class="badge bg-primary" id="facSummaryCount">0</span>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-success" id="exportFacSummaryBtn">
+                        <i class="fas fa-file-excel me-1"></i> Export to Excel
+                    </button>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1 text-muted">Factory</label>
+                        <select class="form-select form-select-sm" id="facSummaryFactory">
+                            <option value="" selected="@(defaultFactoryCode == null ? "selected" : null)">-- All factories --</option>
+                            @foreach (var f in factoryCodeOptions)
+                            {
+                                <option value="@f" selected="@(string.Equals(f, defaultFactoryCode, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@f</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small mb-1 text-muted">Item code or name</label>
+                        <input type="text" class="form-control form-control-sm" id="facSummaryFilter"
+                               placeholder="Filter by item code or name..." autocomplete="off">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="facSummaryClear"><i class="fas fa-eraser me-1"></i>Clear</button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="inv-table-scroll">
+                    <table class="table table-hover align-middle mb-0" id="facSummaryTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4" style="width:50px;">#</th>
+                                <th>Factory</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>UOM</th>
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">Update Qty</th>
+                                <th class="text-end">Issue Qty</th>
+                                <th class="text-end">Hold Qty</th>
+                                <th class="text-end">Reject Qty</th>
+                                <th class="text-end">Return Qty</th>
+                                <th class="text-end pe-4">Balance Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="facSummaryBody">
+                            @{ var fr = 0; }
+                            @foreach (var s in factorySummary)
+                            {
+                                fr++;
+                                var facSearchKey = (s.ItemCode + " " + s.ItemName).ToLowerInvariant();
+                                <tr data-search="@facSearchKey" data-factory="@s.Factory">
+                                    <td class="ps-4">@fr</td>
+                                    <td><span class="badge bg-secondary bg-opacity-10 text-secondary">@s.Factory</span></td>
+                                    <td class="fw-semibold" style="font-family:'Courier New',monospace;color:#5a32a3;">@s.ItemCode</td>
+                                    <td>@s.ItemName</td>
+                                    <td>@s.Uom</td>
+                                    <td class="text-end text-muted">@s.ReceivedQty.ToString("N2")</td>
+                                    <td class="text-end">@s.UpdateQty.ToString("N2")</td>
+                                    <td class="text-end">@s.Issued.ToString("N2")</td>
+                                    <td class="text-end @(s.Hold > 0 ? "text-warning fw-semibold" : "text-muted")">@s.Hold.ToString("N2")</td>
+                                    <td class="text-end @(s.Reject > 0 ? "text-danger fw-semibold" : "text-muted")">@s.Reject.ToString("N2")</td>
+                                    <td class="text-end @(s.ReturnQty > 0 ? "text-primary fw-semibold" : "text-muted")">@s.ReturnQty.ToString("N2")</td>
+                                    <td class="text-end fw-bold pe-4 @(s.Balance <= 0 ? "text-danger" : "text-success")">@s.Balance.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div id="facSummaryNoRows" class="text-center text-muted py-4" style="display:none;">No matching items.</div>
+                </div>
+
+                <!-- Pagination controls -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-top" id="facSummaryPaginationBar">
+                    <div class="small text-muted" id="facSummaryPageInfo"></div>
+                    <nav aria-label="Factory summary pagination">
+                        <ul class="pagination pagination-sm mb-0" id="facSummaryPageNumbers"></ul>
+                    </nav>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="facSummaryPrevPage"><i class="fas fa-chevron-left"></i> Prev</button>
+                        <button type="button" class="btn btn-outline-secondary" id="facSummaryNextPage">Next <i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ TAB 4: Hold ============ -->
+    <div class="inv-content-pane" id="tab-hold">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <h6 class="m-0 fw-bold text-warning"><i class="fas fa-pause-circle me-2"></i>On Hold</h6>
+                        <span class="badge bg-warning text-dark" id="holdCount">@holdRows.Count</span>
+                    </div>
+                </div>
+                <p class="text-muted small mb-2">
+                    <i class="fas fa-info-circle me-1"></i>Items whose Location's Rack is "Hold" - kept out of Stored/Balance figures everywhere else on this page.
+                </p>
+                <input type="text" class="form-control form-control-sm" id="holdFilter" placeholder="Filter by item code, name, or R Number..." autocomplete="off">
+            </div>
+            <div class="card-body p-0">
+                <div class="inv-table-scroll">
+                    <table class="table table-hover align-middle mb-0" id="holdTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">R Number</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>PO No</th>
+                                <th class="text-end">Qty</th>
+                                <th>UOM</th>
+                                <th>Location</th>
+                                <th>Invoice</th>
+                                <th>Supplier</th>
+                                <th class="pe-4">Factory</th>
+                            </tr>
+                        </thead>
+                        <tbody id="holdBody">
+                            @foreach (var h in holdRows)
+                            {
+                                var holdSearchKey = (h.SequenceNumber + " " + h.ItemCode + " " + h.ItemName).ToLowerInvariant();
+                                <tr data-search="@holdSearchKey">
+                                    <td class="ps-4"><span class="badge bg-primary bg-opacity-10 text-primary">@h.SequenceNumber</span></td>
+                                    <td>@h.ItemCode</td>
+                                    <td>@h.ItemName</td>
+                                    <td>@h.PONumber</td>
+                                    <td class="text-end">@h.Qty.ToString("N2")</td>
+                                    <td>@h.UOM</td>
+                                    <td>@h.LocationDisplay</td>
+                                    <td>@h.InvoiceNumber</td>
+                                    <td>@h.SupplierCode</td>
+                                    <td class="pe-4">@h.EffectiveFactoryCode</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div id="holdNoRows" class="text-center text-muted py-4" style="display:@(holdRows.Count == 0 ? "" : "none");">No items on hold.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ TAB 5: Reject ============ -->
+    <div class="inv-content-pane" id="tab-reject">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <h6 class="m-0 fw-bold text-danger"><i class="fas fa-ban me-2"></i>Rejected</h6>
+                        <span class="badge bg-danger" id="rejectCount">@rejectRows.Count</span>
+                    </div>
+                </div>
+                <p class="text-muted small mb-2">
+                    <i class="fas fa-info-circle me-1"></i>Items whose Location's Rack is "Reject" - kept out of Stored/Balance figures everywhere else on this page.
+                </p>
+                <input type="text" class="form-control form-control-sm" id="rejectFilter" placeholder="Filter by item code, name, or R Number..." autocomplete="off">
+            </div>
+            <div class="card-body p-0">
+                <div class="inv-table-scroll">
+                    <table class="table table-hover align-middle mb-0" id="rejectTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">R Number</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>PO No</th>
+                                <th class="text-end">Qty</th>
+                                <th>UOM</th>
+                                <th>Location</th>
+                                <th>Invoice</th>
+                                <th>Supplier</th>
+                                <th class="pe-4">Factory</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rejectBody">
+                            @foreach (var r in rejectRows)
+                            {
+                                var rejectSearchKey = (r.SequenceNumber + " " + r.ItemCode + " " + r.ItemName).ToLowerInvariant();
+                                <tr data-search="@rejectSearchKey">
+                                    <td class="ps-4"><span class="badge bg-primary bg-opacity-10 text-primary">@r.SequenceNumber</span></td>
+                                    <td>@r.ItemCode</td>
+                                    <td>@r.ItemName</td>
+                                    <td>@r.PONumber</td>
+                                    <td class="text-end">@r.Qty.ToString("N2")</td>
+                                    <td>@r.UOM</td>
+                                    <td>@r.LocationDisplay</td>
+                                    <td>@r.InvoiceNumber</td>
+                                    <td>@r.SupplierCode</td>
+                                    <td class="pe-4">@r.EffectiveFactoryCode</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div id="rejectNoRows" class="text-center text-muted py-4" style="display:@(rejectRows.Count == 0 ? "" : "none");">No rejected items.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        .inv-gradient { background: linear-gradient(135deg, #4e73df 0%, #224abe 100%); }
+        .card { border-radius:.75rem; overflow:hidden; }
+        .summary-card .card-body { padding: 1rem 1.25rem; }
+        .summary-icon { width:48px; height:48px; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; font-size:1.25rem; flex-shrink:0; }
+        .summary-value { font-size:1.6rem; font-weight:700; line-height:1; }
+        .summary-label { font-size:.8rem; color:#858796; }
+        .bg-primary-soft { background:#eaeffb; }
+        .bg-info-soft { background:#e4f6f9; }
+        .bg-success-soft { background:#e3f7ee; }
+        .bg-warning-soft { background:#fdf6e3; }
+        .uom-strip-label { font-size:.85rem; color:#5a5c69; font-weight:600; }
+        .uom-pill { display:inline-flex; align-items:baseline; gap:6px; background:#eef2ff; border:1px solid #dfe4ff; border-radius:999px; padding:.3rem .8rem; }
+        .uom-pill strong { font-size:1rem; font-weight:700; color:#2e3a6e; }
+        .uom-pill .u { font-size:.68rem; text-transform:uppercase; letter-spacing:.03em; color:#6b7bb3; font-weight:600; }
+        .table-hover tbody tr:hover { background-color: rgba(78,115,223,.05); }
+        .inv-table-scroll { max-height: 58vh; overflow: auto; }
+        .inv-table-scroll thead th { position: sticky; top: 0; z-index: 2; background:#f8f9fc; white-space:nowrap; }
+        .inv-tabs { display:flex; gap:4px; border-bottom:1px solid #e3e6f0; }
+        .inv-tab { border:none; background:transparent; color:#6c757d; font-weight:500; padding:.5rem 1rem; cursor:pointer; border-bottom:3px solid transparent; }
+        .inv-tab.active { color:#4e73df; border-bottom-color:#4e73df; }
+        .status-btn.active, .bal-btn.active { color:#fff; }
+        .status-btn.btn-outline-primary.active { background:#4e73df; }
+        .status-btn.btn-outline-success.active { background:#1cc88a; border-color:#1cc88a; }
+        .status-btn.btn-outline-warning.active { background:#f6c23e; border-color:#f6c23e; }
+        .bal-btn.btn-outline-secondary.active { background:#6c757d; }
+        .bal-btn.btn-outline-success.active { background:#1cc88a; border-color:#1cc88a; }
+        .bal-btn.btn-outline-danger.active { background:#e74a3b; border-color:#e74a3b; }
+        #paginationBar, #summaryPaginationBar { background:#fbfbfe; }
+        #pageNumbers .page-link, #summaryPageNumbers .page-link { cursor:pointer; }
+
+        /* Content tabs - Detail View / All Inventory */
+        .inv-content-tabs { display:flex; gap:4px; border-bottom:2px solid #e3e6f0; margin-bottom:1.5rem; flex-wrap:wrap; }
+        .inv-content-tab { border:none; background:transparent; color:#6c757d; font-weight:600; padding:.65rem 1.25rem; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; font-size:.9rem; }
+        .inv-content-tab:hover { color:#224abe; }
+        .inv-content-tab.active { color:#224abe; border-bottom-color:#224abe; }
+        .inv-content-pane { display:none; }
+        .inv-content-pane.active { display:block; }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        // Full detail set - shipped once as compact JSON (short keys), never as
+        // ~12k <tr>. Only the current page's rows are ever built into the DOM.
+        var INV_DATA = @Json.Serialize(detailRows);
+        var HOLD_DATA = @Json.Serialize(holdDetailRows);
+        var REJECT_DATA = @Json.Serialize(rejectDetailRows);
+    </script>
+    <script>
+        (function () {
+            var mode = 'item';
+            var statusFilter = 'all';
+            var balFilter = 'all';
+            var pageSize = 10;
+            var currentPage = 1;
+
+            var rows = Array.isArray(INV_DATA) ? INV_DATA : [];
+            var holdArr = Array.isArray(HOLD_DATA) ? HOLD_DATA : [];
+            var rejectArr = Array.isArray(REJECT_DATA) ? REJECT_DATA : [];
+            var body = document.getElementById('invBody');
+            var itemInput = document.getElementById('itemFilter');
+            var locInput = document.getElementById('locFilter');
+            var factorySelect = document.getElementById('factoryFilter');
+            var factoryItemInput = document.getElementById('factoryItemFilter');
+            var noRows = document.getElementById('noRows');
+            var pageInfo = document.getElementById('pageInfo');
+            var pageNumbers = document.getElementById('pageNumbers');
+            var prevBtn = document.getElementById('prevPage');
+            var nextBtn = document.getElementById('nextPage');
+
+            function fmt(n) { return (n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+            function n2(n) { return (parseFloat(n) || 0).toFixed(2); }
+            function esc(s) {
+                return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+                    return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;';
+                });
+            }
+
+            // Precompute the lower-cased search strings once per row.
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i];
+                r._item = (r.ic + (r.nm ? ' - ' + r.nm : '')).toLowerCase();
+                r._loc = r.st ? ((r.ld || r.lr) + ' (' + r.lr + ')').toLowerCase() : '';
+                r._status = r.st ? 'stored' : 'notstored';
+                r._fac = (r.fc || '').toLowerCase();
+            }
+            function prepAux(arr) {
+                for (var j = 0; j < arr.length; j++) {
+                    arr[j]._item = (arr[j].ic + (arr[j].nm ? ' - ' + arr[j].nm : '')).toLowerCase();
+                    arr[j]._fac = (arr[j].fc || '').toLowerCase();
+                }
+            }
+            prepAux(holdArr);
+            prepAux(rejectArr);
+
+            // Same item/factory matching rule as getMatchingRows(), applied to the
+            // Hold/Reject datasets so "Hold Qty by UOM" / "Reject Qty by UOM" track
+            // whatever item code (or factory) is currently searched.
+            function getMatchingAux(arr) {
+                var itemVal = (itemInput.value || '').trim().toLowerCase();
+                var facVal = (factorySelect.value || '').trim().toLowerCase();
+                var facItemVal = (factoryItemInput.value || '').trim().toLowerCase();
+                var matched = [];
+                for (var i = 0; i < arr.length; i++) {
+                    var row = arr[i];
+                    var ok = true;
+                    if (mode === 'item' && itemVal && row._item.indexOf(itemVal) === -1) ok = false;
+                    if (ok && mode === 'factory') {
+                        if (facVal && row._fac !== facVal) ok = false;
+                        if (ok && facItemVal && row._item.indexOf(facItemVal) === -1) ok = false;
+                    }
+                    if (ok) matched.push(row);
+                }
+                return matched;
+            }
+
+            function renderUomStrip(elementId, totals) {
+                var uoms = Object.keys(totals).sort();
+                var strip = '';
+                for (var j = 0; j < uoms.length; j++) {
+                    strip += '<span class="uom-pill"><strong>' + fmt(totals[uoms[j]]) + '</strong><span class="u">' + uoms[j] + '</span></span>';
+                }
+                document.getElementById(elementId).innerHTML = strip || '<span class="text-muted small">No quantities</span>';
+            }
+
+            // Rows matching the current filters (status/balance/item/location),
+            // regardless of pagination, so totals reflect the whole filtered set.
+            function getMatchingRows() {
+                var itemVal = (itemInput.value || '').trim().toLowerCase();
+                var locVal = (locInput.value || '').trim().toLowerCase();
+                var facVal = (factorySelect.value || '').trim().toLowerCase();
+                var facItemVal = (factoryItemInput.value || '').trim().toLowerCase();
+                var matched = [];
+
+                for (var i = 0; i < rows.length; i++) {
+                    var row = rows[i];
+                    var ok = true;
+                    var bal = parseFloat(row.bl) || 0;
+
+                    if (statusFilter !== 'all' && row._status !== statusFilter) ok = false;
+                    if (ok && balFilter === 'instock' && bal <= 0) ok = false;
+                    if (ok && balFilter === 'zero' && bal > 0) ok = false;
+                    if (ok && mode === 'item' && itemVal && row._item.indexOf(itemVal) === -1) ok = false;
+                    if (ok && mode === 'location' && locVal && row._loc.indexOf(locVal) === -1) ok = false;
+                    if (ok && mode === 'factory') {
+                        if (facVal && row._fac !== facVal) ok = false;
+                        if (ok && facItemVal && row._item.indexOf(facItemVal) === -1) ok = false;
+                    }
+
+                    if (ok) matched.push(row);
+                }
+                return matched;
+            }
+
+            function rowHtml(o) {
+                var locCell = o.st
+                    ? '<span class="text-dark">' + esc(o.ld) + '</span><small class="text-muted d-block">' + esc(o.lr) + '</small>'
+                    : '<span class="text-muted">&mdash;</span>';
+                var statusCell = o.st
+                    ? '<span class="badge bg-success bg-opacity-10 text-success"><i class="fas fa-check-circle me-1"></i>Stored</span>'
+                    : '<span class="badge bg-warning bg-opacity-10 text-warning"><i class="fas fa-hourglass-half me-1"></i>Not Stored</span>';
+                var bal = parseFloat(o.bl) || 0;
+                return '<tr>' +
+                    '<td class="ps-4"><span class="badge bg-primary bg-opacity-10 text-primary">' + esc(o.rn) + '</span></td>' +
+                    '<td>' + esc(o.ic) + '</td>' +
+                    '<td>' + esc(o.nm) + '</td>' +
+                    '<td>' + esc(o.po) + '</td>' +
+                    '<td class="text-end text-muted">' + n2(o.rc) + '</td>' +
+                    '<td class="text-end text-muted">' + n2(o.uq) + '</td>' +
+                    '<td class="text-end">' + n2(o.iq) + '</td>' +
+                    '<td class="text-end fw-bold ' + (bal <= 0 ? 'text-danger' : 'text-success') + '">' + n2(o.bl) + '</td>' +
+                    '<td>' + esc(o.um) + '</td>' +
+                    '<td>' + locCell + '</td>' +
+                    '<td>' + statusCell + '</td>' +
+                    '<td>' + esc(o.iv) + '</td>' +
+                    '<td>' + esc(o.sp) + '</td>' +
+                    '<td class="pe-4">' + esc(o.fc) + '</td>' +
+                    '</tr>';
+            }
+
+            // Exports every matching row across all pages to a real .xlsx file.
+            function exportToExcel() {
+                var matched = getMatchingRows();
+                if (!matched.length) {
+                    window.alert('No data to export.');
+                    return;
+                }
+
+                var data = matched.map(function (o) {
+                    return {
+                        rNumber: o.rn,
+                        itemCode: o.ic,
+                        itemName: o.nm,
+                        poNumber: o.po,
+                        receivedQty: parseFloat(o.rc) || 0,
+                        updateQty: parseFloat(o.uq) || 0,
+                        issuedQty: parseFloat(o.iq) || 0,
+                        balanceQty: parseFloat(o.bl) || 0,
+                        uom: o.um || '',
+                        location: o.st ? ((o.ld || '') + ' ' + (o.lr || '')).trim() : '',
+                        status: o.st ? 'Stored' : 'Not Stored',
+                        invoiceNumber: o.iv,
+                        supplier: o.sp,
+                        factory: o.fc
+                    };
+                });
+
+                fetch('/AccessoriesInventoryStatus/ExportToExcel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                })
+                    .then(function (r) { return r.blob(); })
+                    .then(function (blob) {
+                        var url = URL.createObjectURL(blob);
+                        var a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'AccessoriesInventoryStatus_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(url);
+                    })
+                    .catch(function () { window.alert('Export failed. Please try again.'); });
+            }
+
+            document.getElementById('exportExcelBtn').addEventListener('click', exportToExcel);
+
+            function renderPagination(totalItems, totalPages) {
+                pageNumbers.innerHTML = '';
+
+                if (totalPages <= 1) {
+                    pageInfo.textContent = totalItems === 0 ? '' : ('Showing all ' + totalItems + ' row(s)');
+                    prevBtn.disabled = true;
+                    nextBtn.disabled = true;
+                    return;
+                }
+
+                var startItem = (currentPage - 1) * pageSize + 1;
+                var endItem = Math.min(currentPage * pageSize, totalItems);
+                pageInfo.textContent = 'Showing ' + startItem + '-' + endItem + ' of ' + totalItems + ' row(s)';
+
+                prevBtn.disabled = currentPage <= 1;
+                nextBtn.disabled = currentPage >= totalPages;
+
+                var pagesToShow = [];
+                var windowSize = 2;
+                for (var p = 1; p <= totalPages; p++) {
+                    if (p === 1 || p === totalPages || (p >= currentPage - windowSize && p <= currentPage + windowSize)) {
+                        pagesToShow.push(p);
+                    }
+                }
+
+                var lastRendered = 0;
+                for (var idx = 0; idx < pagesToShow.length; idx++) {
+                    var pn = pagesToShow[idx];
+                    if (lastRendered && pn - lastRendered > 1) {
+                        var ellipsisLi = document.createElement('li');
+                        ellipsisLi.className = 'page-item disabled';
+                        ellipsisLi.innerHTML = '<span class="page-link">&hellip;</span>';
+                        pageNumbers.appendChild(ellipsisLi);
+                    }
+                    (function (pageNum) {
+                        var li = document.createElement('li');
+                        li.className = 'page-item' + (pageNum === currentPage ? ' active' : '');
+                        var a = document.createElement('a');
+                        a.className = 'page-link';
+                        a.textContent = pageNum;
+                        a.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            currentPage = pageNum;
+                            applyFilters(false);
+                        });
+                        li.appendChild(a);
+                        pageNumbers.appendChild(li);
+                    })(pn);
+                    lastRendered = pn;
+                }
+            }
+
+            function applyFilters(resetPage) {
+                if (resetPage !== false) currentPage = 1;
+
+                var matched = getMatchingRows();
+                var shown = matched.length;
+
+                var itemSearched =
+                    (mode === 'item' && (itemInput.value || '').trim() !== '') ||
+                    (mode === 'factory' && ((factorySelect.value || '').trim() !== '' || (factoryItemInput.value || '').trim() !== ''));
+                document.getElementById('qtyStripCard').style.display = itemSearched ? '' : 'none';
+
+                if (itemSearched) {
+                    var holdTotals = {}, rejectTotals = {};
+                    var hm = getMatchingAux(holdArr);
+                    for (var hi = 0; hi < hm.length; hi++) {
+                        var hu = (hm[hi].um || '').trim() || '(no UOM)';
+                        holdTotals[hu] = (holdTotals[hu] || 0) + (parseFloat(hm[hi].qty) || 0);
+                    }
+                    var rm = getMatchingAux(rejectArr);
+                    for (var ri = 0; ri < rm.length; ri++) {
+                        var ru = (rm[ri].um || '').trim() || '(no UOM)';
+                        rejectTotals[ru] = (rejectTotals[ru] || 0) + (parseFloat(rm[ri].qty) || 0);
+                    }
+                    renderUomStrip('holdStrip', holdTotals);
+                    renderUomStrip('rejectStrip', rejectTotals);
+                }
+
+                var receivedTotals = {}, updateTotals = {}, issuedTotals = {}, balTotals = {}, itemsSet = {}, stored = 0;
+                for (var m = 0; m < matched.length; m++) {
+                    var row = matched[m];
+                    var u = (row.um || '').trim() || '(no UOM)';
+                    receivedTotals[u] = (receivedTotals[u] || 0) + (parseFloat(row.rc) || 0);
+                    updateTotals[u] = (updateTotals[u] || 0) + (parseFloat(row.uq) || 0);
+                    issuedTotals[u] = (issuedTotals[u] || 0) + (parseFloat(row.iq) || 0);
+                    balTotals[u] = (balTotals[u] || 0) + (parseFloat(row.bl) || 0);
+                    if (row.ic) itemsSet[row.ic] = true;
+                    if (row._status === 'stored') stored++;
+                }
+
+                document.getElementById('sumTotal').textContent = shown;
+                document.getElementById('sumDistinct').textContent = Object.keys(itemsSet).length;
+                document.getElementById('sumStored').textContent = stored;
+                document.getElementById('sumNotStored').textContent = shown - stored;
+
+                renderUomStrip('receivedStrip', receivedTotals);
+                renderUomStrip('updateStrip', updateTotals);
+                renderUomStrip('issuedStrip', issuedTotals);
+                renderUomStrip('uomStrip', balTotals);
+
+                var totalPages = Math.max(1, Math.ceil(shown / pageSize));
+                if (currentPage > totalPages) currentPage = totalPages;
+                if (currentPage < 1) currentPage = 1;
+
+                var startIdx = (currentPage - 1) * pageSize;
+                var endIdx = Math.min(startIdx + pageSize, shown);
+                var html = '';
+                for (var k = startIdx; k < endIdx; k++) html += rowHtml(matched[k]);
+                body.innerHTML = html;
+
+                renderPagination(shown, totalPages);
+
+                noRows.style.display = shown === 0 ? '' : 'none';
+
+                var label = (mode === 'item') ? 'Item-wise' : (mode === 'location') ? 'Location-wise' : 'Factory-wise';
+                document.getElementById('filteredSummary').innerHTML =
+                    '<i class="fas fa-filter me-1"></i>' + label + ' &bull; Showing <strong>' + shown + '</strong> row(s) across <strong>' +
+                    Object.keys(itemsSet).length + '</strong> item(s)';
+            }
+
+            itemInput.addEventListener('input', function () { applyFilters(true); });
+            itemInput.addEventListener('change', function () { applyFilters(true); });
+            locInput.addEventListener('input', function () { applyFilters(true); });
+            locInput.addEventListener('change', function () { applyFilters(true); });
+            factorySelect.addEventListener('change', function () { applyFilters(true); });
+            factoryItemInput.addEventListener('input', function () { applyFilters(true); });
+            factoryItemInput.addEventListener('change', function () { applyFilters(true); });
+
+            document.getElementById('clearItem').addEventListener('click', function () { itemInput.value = ''; applyFilters(true); });
+            document.getElementById('clearLoc').addEventListener('click', function () { locInput.value = ''; applyFilters(true); });
+            document.getElementById('clearFactory').addEventListener('click', function () {
+                factorySelect.value = ''; factoryItemInput.value = ''; applyFilters(true);
+            });
+            document.getElementById('viewFactorySummaryBtn').addEventListener('click', function () {
+                if (window.goToFactorySummary) window.goToFactorySummary(factorySelect.value, factoryItemInput.value);
+            });
+
+            var tabs = document.querySelectorAll('.inv-tab');
+            for (var t = 0; t < tabs.length; t++) {
+                tabs[t].addEventListener('click', function () {
+                    mode = this.getAttribute('data-mode');
+                    for (var k = 0; k < tabs.length; k++) tabs[k].classList.remove('active');
+                    this.classList.add('active');
+                    document.getElementById('pane-item').style.display = (mode === 'item') ? '' : 'none';
+                    document.getElementById('pane-location').style.display = (mode === 'location') ? '' : 'none';
+                    document.getElementById('pane-factory').style.display = (mode === 'factory') ? '' : 'none';
+                    if (mode !== 'item') itemInput.value = '';
+                    if (mode !== 'location') locInput.value = '';
+                    if (mode !== 'factory') { factorySelect.value = ''; factoryItemInput.value = ''; }
+                    applyFilters(true);
+                });
+            }
+
+            var statusBtns = document.querySelectorAll('.status-btn');
+            for (var s = 0; s < statusBtns.length; s++) {
+                statusBtns[s].addEventListener('click', function () {
+                    statusFilter = this.getAttribute('data-status');
+                    for (var k = 0; k < statusBtns.length; k++) statusBtns[k].classList.remove('active');
+                    this.classList.add('active');
+                    applyFilters(true);
+                });
+            }
+
+            var balBtns = document.querySelectorAll('.bal-btn');
+            for (var b = 0; b < balBtns.length; b++) {
+                balBtns[b].addEventListener('click', function () {
+                    balFilter = this.getAttribute('data-bal');
+                    for (var k = 0; k < balBtns.length; k++) balBtns[k].classList.remove('active');
+                    this.classList.add('active');
+                    applyFilters(true);
+                });
+            }
+
+            prevBtn.addEventListener('click', function () {
+                if (currentPage > 1) { currentPage--; applyFilters(false); }
+            });
+            nextBtn.addEventListener('click', function () {
+                currentPage++; applyFilters(false);
+            });
+
+            applyFilters(true);
+        })();
+
+        /* ---- Content tab switching + All Inventory tab ---- */
+        (function () {
+            var tabs = document.querySelectorAll('.inv-content-tab');
+            for (var t = 0; t < tabs.length; t++) {
+                tabs[t].addEventListener('click', function () {
+                    var tab = this.getAttribute('data-tab');
+                    for (var k = 0; k < tabs.length; k++) tabs[k].classList.remove('active');
+                    this.classList.add('active');
+                    var panes = document.querySelectorAll('.inv-content-pane');
+                    for (var p = 0; p < panes.length; p++) panes[p].classList.remove('active');
+                    document.getElementById('tab-' + tab).classList.add('active');
+                });
+            }
+
+            var filter = document.getElementById('summaryFilter');
+            var rows = Array.prototype.slice.call(document.querySelectorAll('#summaryBody tr'));
+            var noRows = document.getElementById('summaryNoRows');
+            var count = document.getElementById('summaryCount');
+
+            var pageSize = 10;
+            var currentPage = 1;
+            var pageInfo = document.getElementById('summaryPageInfo');
+            var pageNumbers = document.getElementById('summaryPageNumbers');
+            var prevBtn = document.getElementById('summaryPrevPage');
+            var nextBtn = document.getElementById('summaryNextPage');
+
+            function getMatchingRows() {
+                var q = (filter.value || '').trim().toLowerCase();
+                return rows.filter(function (r) {
+                    return !q || (r.getAttribute('data-search') || '').indexOf(q) !== -1;
+                });
+            }
+
+            function renderSummaryPagination(totalItems, totalPages) {
+                pageNumbers.innerHTML = '';
+
+                if (totalPages <= 1) {
+                    pageInfo.textContent = totalItems === 0 ? '' : ('Showing all ' + totalItems + ' row(s)');
+                    prevBtn.disabled = true;
+                    nextBtn.disabled = true;
+                    return;
+                }
+
+                var startItem = (currentPage - 1) * pageSize + 1;
+                var endItem = Math.min(currentPage * pageSize, totalItems);
+                pageInfo.textContent = 'Showing ' + startItem + '-' + endItem + ' of ' + totalItems + ' row(s)';
+
+                prevBtn.disabled = currentPage <= 1;
+                nextBtn.disabled = currentPage >= totalPages;
+
+                var pagesToShow = [];
+                var windowSize = 2;
+                for (var p = 1; p <= totalPages; p++) {
+                    if (p === 1 || p === totalPages || (p >= currentPage - windowSize && p <= currentPage + windowSize)) {
+                        pagesToShow.push(p);
+                    }
+                }
+
+                var lastRendered = 0;
+                for (var idx = 0; idx < pagesToShow.length; idx++) {
+                    var pn = pagesToShow[idx];
+                    if (lastRendered && pn - lastRendered > 1) {
+                        var ellipsisLi = document.createElement('li');
+                        ellipsisLi.className = 'page-item disabled';
+                        ellipsisLi.innerHTML = '<span class="page-link">&hellip;</span>';
+                        pageNumbers.appendChild(ellipsisLi);
+                    }
+                    (function (pageNum) {
+                        var li = document.createElement('li');
+                        li.className = 'page-item' + (pageNum === currentPage ? ' active' : '');
+                        var a = document.createElement('a');
+                        a.className = 'page-link';
+                        a.textContent = pageNum;
+                        a.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            currentPage = pageNum;
+                            applySummaryFilter(false);
+                        });
+                        li.appendChild(a);
+                        pageNumbers.appendChild(li);
+                    })(pn);
+                    lastRendered = pn;
+                }
+            }
+
+            function applySummaryFilter(resetPage) {
+                if (resetPage !== false) currentPage = 1;
+
+                var matched = getMatchingRows();
+                var shown = matched.length;
+
+                for (var i = 0; i < rows.length; i++) rows[i].style.display = 'none';
+
+                var totalPages = Math.max(1, Math.ceil(shown / pageSize));
+                if (currentPage > totalPages) currentPage = totalPages;
+                if (currentPage < 1) currentPage = 1;
+
+                var startIdx = (currentPage - 1) * pageSize;
+                var endIdx = Math.min(startIdx + pageSize, shown);
+                for (var k = startIdx; k < endIdx; k++) matched[k].style.display = '';
+
+                noRows.style.display = shown ? 'none' : '';
+                count.textContent = shown + (shown === 1 ? ' row' : ' rows');
+                renderSummaryPagination(shown, totalPages);
+            }
+
+            filter.addEventListener('input', function () { applySummaryFilter(true); });
+            prevBtn.addEventListener('click', function () {
+                if (currentPage > 1) { currentPage--; applySummaryFilter(false); }
+            });
+            nextBtn.addEventListener('click', function () {
+                currentPage++; applySummaryFilter(false);
+            });
+            applySummaryFilter(true);
+
+            document.getElementById('exportSummaryBtn').addEventListener('click', function () {
+                window.location.href = '/AccessoriesInventoryStatus/ExportSummaryToExcel';
+            });
+        })();
+
+        /* ---- Factory-wise Summary tab ---- */
+        (function () {
+            var factorySelect = document.getElementById('facSummaryFactory');
+            var filter = document.getElementById('facSummaryFilter');
+            var clearBtn = document.getElementById('facSummaryClear');
+            var rows = Array.prototype.slice.call(document.querySelectorAll('#facSummaryBody tr'));
+            var noRows = document.getElementById('facSummaryNoRows');
+            var count = document.getElementById('facSummaryCount');
+
+            var pageSize = 10;
+            var currentPage = 1;
+            var pageInfo = document.getElementById('facSummaryPageInfo');
+            var pageNumbers = document.getElementById('facSummaryPageNumbers');
+            var prevBtn = document.getElementById('facSummaryPrevPage');
+            var nextBtn = document.getElementById('facSummaryNextPage');
+
+            function getMatchingRows() {
+                var q = (filter.value || '').trim().toLowerCase();
+                var fac = (factorySelect.value || '').trim();
+                return rows.filter(function (r) {
+                    if (fac && r.getAttribute('data-factory') !== fac) return false;
+                    return !q || (r.getAttribute('data-search') || '').indexOf(q) !== -1;
+                });
+            }
+
+            function renderFacSummaryPagination(totalItems, totalPages) {
+                pageNumbers.innerHTML = '';
+
+                if (totalPages <= 1) {
+                    pageInfo.textContent = totalItems === 0 ? '' : ('Showing all ' + totalItems + ' row(s)');
+                    prevBtn.disabled = true;
+                    nextBtn.disabled = true;
+                    return;
+                }
+
+                var startItem = (currentPage - 1) * pageSize + 1;
+                var endItem = Math.min(currentPage * pageSize, totalItems);
+                pageInfo.textContent = 'Showing ' + startItem + '-' + endItem + ' of ' + totalItems + ' row(s)';
+
+                prevBtn.disabled = currentPage <= 1;
+                nextBtn.disabled = currentPage >= totalPages;
+
+                var pagesToShow = [];
+                var windowSize = 2;
+                for (var p = 1; p <= totalPages; p++) {
+                    if (p === 1 || p === totalPages || (p >= currentPage - windowSize && p <= currentPage + windowSize)) {
+                        pagesToShow.push(p);
+                    }
+                }
+
+                var lastRendered = 0;
+                for (var idx = 0; idx < pagesToShow.length; idx++) {
+                    var pn = pagesToShow[idx];
+                    if (lastRendered && pn - lastRendered > 1) {
+                        var ellipsisLi = document.createElement('li');
+                        ellipsisLi.className = 'page-item disabled';
+                        ellipsisLi.innerHTML = '<span class="page-link">&hellip;</span>';
+                        pageNumbers.appendChild(ellipsisLi);
+                    }
+                    (function (pageNum) {
+                        var li = document.createElement('li');
+                        li.className = 'page-item' + (pageNum === currentPage ? ' active' : '');
+                        var a = document.createElement('a');
+                        a.className = 'page-link';
+                        a.textContent = pageNum;
+                        a.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            currentPage = pageNum;
+                            applyFacSummaryFilter(false);
+                        });
+                        li.appendChild(a);
+                        pageNumbers.appendChild(li);
+                    })(pn);
+                    lastRendered = pn;
+                }
+            }
+
+            function applyFacSummaryFilter(resetPage) {
+                if (resetPage !== false) currentPage = 1;
+
+                var matched = getMatchingRows();
+                var shown = matched.length;
+
+                for (var i = 0; i < rows.length; i++) rows[i].style.display = 'none';
+
+                var totalPages = Math.max(1, Math.ceil(shown / pageSize));
+                if (currentPage > totalPages) currentPage = totalPages;
+                if (currentPage < 1) currentPage = 1;
+
+                var startIdx = (currentPage - 1) * pageSize;
+                var endIdx = Math.min(startIdx + pageSize, shown);
+                for (var k = startIdx; k < endIdx; k++) matched[k].style.display = '';
+
+                noRows.style.display = shown ? 'none' : '';
+                count.textContent = shown + (shown === 1 ? ' row' : ' rows');
+                renderFacSummaryPagination(shown, totalPages);
+            }
+
+            factorySelect.addEventListener('change', function () { applyFacSummaryFilter(true); });
+            filter.addEventListener('input', function () { applyFacSummaryFilter(true); });
+            clearBtn.addEventListener('click', function () {
+                factorySelect.value = '';
+                filter.value = '';
+                applyFacSummaryFilter(true);
+            });
+            prevBtn.addEventListener('click', function () {
+                if (currentPage > 1) { currentPage--; applyFacSummaryFilter(false); }
+            });
+            nextBtn.addEventListener('click', function () {
+                currentPage++; applyFacSummaryFilter(false);
+            });
+            applyFacSummaryFilter(true);
+
+            // Bridge from the Factory-wise Search pane's "view as one summed row"
+            // shortcut: switch to this content tab and carry over the same
+            // factory + item code the user already had selected there.
+            window.goToFactorySummary = function (factory, itemQuery) {
+                var contentTabs = document.querySelectorAll('.inv-content-tab');
+                for (var i = 0; i < contentTabs.length; i++) {
+                    contentTabs[i].classList.toggle('active', contentTabs[i].getAttribute('data-tab') === 'factorysummary');
+                }
+                var panes = document.querySelectorAll('.inv-content-pane');
+                for (var p = 0; p < panes.length; p++) panes[p].classList.remove('active');
+                document.getElementById('tab-factorysummary').classList.add('active');
+
+                factorySelect.value = factory || '';
+                filter.value = (itemQuery || '').split(' - ')[0];
+                applyFacSummaryFilter(true);
+            };
+
+            document.getElementById('exportFacSummaryBtn').addEventListener('click', function () {
+                var fac = (factorySelect.value || '').trim();
+                var url = '/AccessoriesInventoryStatus/ExportFactorySummaryToExcel';
+                if (fac) url += '?factoryCode=' + encodeURIComponent(fac);
+                window.location.href = url;
+            });
+        })();
+
+        /* ---- Hold / Reject tabs: simple search filter, no pagination (small lists) ---- */
+        function wireSimpleFilter(filterId, bodyId, noRowsId) {
+            var filter = document.getElementById(filterId);
+            var rows = Array.prototype.slice.call(document.querySelectorAll('#' + bodyId + ' tr'));
+            var noRows = document.getElementById(noRowsId);
+            if (!filter) return;
+
+            filter.addEventListener('input', function () {
+                var q = (filter.value || '').trim().toLowerCase();
+                var shown = 0;
+                for (var i = 0; i < rows.length; i++) {
+                    var match = !q || (rows[i].getAttribute('data-search') || '').indexOf(q) !== -1;
+                    rows[i].style.display = match ? '' : 'none';
+                    if (match) shown++;
+                }
+                noRows.style.display = shown === 0 ? '' : 'none';
+            });
+        }
+        wireSimpleFilter('holdFilter', 'holdBody', 'holdNoRows');
+        wireSimpleFilter('rejectFilter', 'rejectBody', 'rejectNoRows');
+    </script>
+}

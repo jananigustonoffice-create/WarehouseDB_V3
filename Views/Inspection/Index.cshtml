@@ -1,0 +1,1139 @@
+﻿@model StoresManagementSystem.Models.Inspection
+@{
+    ViewData["Title"] = "Inspection";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Item Inspection</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-search me-2"></i>Search Inspection Items
+            </h6>
+        </div>
+        <div class="card-body p-4">
+            <form id="inspectionForm">
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="invoiceNumber" class="form-label fw-bold">Invoice Number <span class="text-danger">*</span></label>
+                            <select id="invoiceNumber" class="form-control" style="width: 100%;">
+                                <option value="">-- Select Invoice Number --</option>
+                            </select>
+                            <div class="form-text">Start typing to search for an invoice number</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="lotNo" class="form-label fw-bold">Lot Number <span class="text-danger">*</span></label>
+                            <div class="position-relative">
+                                <select id="lotNo" class="form-control" disabled>
+                                    <option value="">-- Select Invoice Number First --</option>
+                                </select>
+                                <div id="lotNoSpinner" class="position-absolute" style="top: 50%; right: 40px; transform: translateY(-50%); display: none;">
+                                    <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="lotNoFeedback" class="form-text" style="display: none;">
+                                <i class="fas fa-info-circle me-1"></i>
+                                <span id="lotNoFeedbackText"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="resultsLoading" class="text-center py-5" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading inspection results...</span>
+                    </div>
+                    <div class="mt-3 text-muted">Loading inspection results...</div>
+                </div>
+            </form>
+
+            <div id="resultsSection" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="mb-0 text-primary">
+                        <i class="fas fa-list me-2"></i>Inspection Results
+                    </h5>
+                    <button id="saveAllBtn" class="btn btn-success px-4 py-2 shadow-sm">
+                        <i class="fas fa-save me-2"></i>Save All Changes
+                    </button>
+                </div>
+                <div class="table-responsive modern-table-container">
+                    <table class="table table-hover align-middle mb-0" id="inspectionResultsTable" width="100%" cellspacing="0">
+                        <thead class="table-header-gradient">
+                            <tr>
+                                <th scope="col" class="border-0 text-white">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-hashtag me-2"></i>
+                                        <span>Sequence Number</span>
+                                    </div>
+                                </th>
+                                <th scope="col" class="border-0 text-white">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-barcode me-2"></i>
+                                        <span>Item ID</span>
+                                    </div>
+                                </th>
+                                <th scope="col" class="border-0 text-white">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-cube me-2"></i>
+                                        <span>Roll Number</span>
+                                    </div>
+                                </th>
+                                <!-- Added Roll Qty column -->
+                                <th scope="col" class="border-0 text-white">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-ruler-horizontal me-2"></i>
+                                        <span>Roll Qty</span>
+                                    </div>
+                                </th>
+                                <th scope="col" class="border-0 text-white">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-flag me-2"></i>
+                                        <span>Status</span>
+                                    </div>
+                                </th>
+                                <th scope="col" class="border-0 text-white">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-check-circle me-2"></i>
+                                        <span>Pass Qty</span>
+                                    </div>
+                                </th>
+                                <th scope="col" class="border-0 text-white">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-times-circle me-2"></i>
+                                        <span>Reject Qty</span>
+                                    </div>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Results will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inspection Pass History -->
+    <div class="card border-0 shadow-lg overflow-hidden mt-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-history me-2"></i>Inspection History</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="inspHistoryToggle"><i class="fas fa-chevron-down me-1"></i>Show</button>
+        </div>
+        <div class="card-body p-4" id="inspHistoryBody" style="display: none;">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-3"><label class="form-label form-label-sm fw-bold" for="inspHistInvoice">Invoice Number</label><input type="text" class="form-control form-control-sm" id="inspHistInvoice" placeholder="Invoice no"></div>
+                <div class="col-md-2"><label class="form-label form-label-sm fw-bold" for="inspHistLot">Lot No</label><input type="text" class="form-control form-control-sm" id="inspHistLot" placeholder="Lot"></div>
+                <div class="col-md-2"><label class="form-label form-label-sm fw-bold" for="inspHistFrom">From Date</label><input type="date" class="form-control form-control-sm" id="inspHistFrom"></div>
+                <div class="col-md-2"><label class="form-label form-label-sm fw-bold" for="inspHistTo">To Date</label><input type="date" class="form-control form-control-sm" id="inspHistTo"></div>
+                <div class="col-md-3"><button type="button" class="btn btn-sm btn-primary w-100" id="inspHistSearch"><i class="fas fa-search me-1"></i>Search</button></div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="inspHistoryTable">
+                    <thead class="table-light"><tr><th>Invoice</th><th>Lot</th><th>Roll No</th><th>Sequence No</th><th>Item</th><th>Result</th><th class="text-end">Roll Qty</th><th class="text-end">Pass Qty</th><th class="text-end">Reject Qty</th><th>Inspected By</th><th>Inspected On</th></tr></thead>
+                    <tbody><tr><td colspan="11" class="text-center text-muted py-3">Click Search to load the history</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+            --warning-color: #f6c23e;
+            --info-color: #36b9cc;
+            --light-color: #f8f9fc;
+            --dark-color: #5a5c69;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .table-header-gradient {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+            border: none;
+        }
+
+            .table-header-gradient th {
+                background: transparent !important;
+                color: white !important;
+                border: none !important;
+                position: relative;
+                font-weight: 600;
+                font-size: 0.85rem;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                padding: 1rem 0.75rem;
+                vertical-align: middle;
+            }
+
+                .table-header-gradient th::after {
+                    content: '';
+                    position: absolute;
+                    bottom: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 1px;
+                    background: rgba(255, 255, 255, 0.2);
+                }
+
+        .select2-container--bootstrap4 .select2-selection {
+            height: calc(1.5em + 0.75rem + 2px);
+            padding: 0.375rem 0.75rem;
+            border: 1px solid #d1d3e2;
+            border-radius: 0.35rem;
+            transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+        }
+
+        .select2-container--bootstrap4.select2-container--focus .select2-selection,
+        .select2-container--bootstrap4.select2-container--open .select2-selection {
+            border-color: #bac8f3;
+            box-shadow: 0 0 0 0.2rem rgba(78, 115, 223, 0.25);
+        }
+
+        .select2-container--bootstrap4 .select2-selection--single .select2-selection__rendered {
+            line-height: 1.5;
+            color: #495057;
+        }
+
+        .select2-container--bootstrap4 .select2-selection--single .select2-selection__arrow {
+            height: calc(1.5em + 0.75rem + 2px);
+        }
+
+        .select2-container--bootstrap4 .select2-dropdown {
+            border: 1px solid #d1d3e2;
+            border-radius: 0.35rem;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+        }
+
+        .select2-container--bootstrap4 .select2-results__option--highlighted[aria-selected] {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .modern-table-container {
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            border: 1px solid #e3e6f0;
+        }
+
+        .table {
+            margin-bottom: 0;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+            .table tbody tr {
+                transition: all 0.3s ease;
+                position: relative;
+            }
+
+                .table tbody tr:not(:last-child) {
+                    border-bottom: 1px solid #e3e6f0;
+                }
+
+                .table tbody tr:hover {
+                    background-color: rgba(78, 115, 223, 0.05);
+                    transform: translateX(3px);
+                }
+
+                    .table tbody tr:hover td {
+                        color: var(--primary-color);
+                    }
+
+            .table td {
+                padding: 1rem 0.75rem;
+                vertical-align: middle;
+                border: none;
+                font-size: 0.9rem;
+                position: relative;
+            }
+
+                .table td:first-child {
+                    font-weight: 600;
+                }
+
+            .table .form-control, .table .form-select {
+                font-size: 0.85rem;
+                border-radius: 0.5rem;
+                border: 1px solid #e3e6f0;
+                transition: all 0.2s ease;
+                padding: 0.5rem 0.75rem;
+                box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+            }
+
+                .table .form-control:focus, .table .form-select:focus {
+                    border-color: var(--primary-color);
+                    box-shadow: 0 0 0 0.2rem rgba(78, 115, 223, 0.25);
+                }
+
+                .table .form-control.is-invalid {
+                    border-color: var(--danger-color);
+                    background-color: #fff5f5;
+                }
+
+                    .table .form-control.is-invalid:focus {
+                        border-color: var(--danger-color);
+                        box-shadow: 0 0 0 0.2rem rgba(231, 74, 59, 0.25);
+                    }
+
+            .table .form-select {
+                background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+                background-repeat: no-repeat;
+                background-position: right 0.75rem center;
+                background-size: 16px 12px;
+                padding-right: 2.25rem;
+            }
+
+        .status-pending {
+            background-color: #f8f9fa;
+            color: #495057;
+            border-color: #ced4da;
+            font-weight: 500;
+        }
+
+        .status-pass {
+            background-color: #d1e7dd;
+            color: #0f5132;
+            border-color: #198754;
+            font-weight: 500;
+        }
+
+        .status-fail {
+            background-color: #f8d7da;
+            color: #842029;
+            border-color: #dc3545;
+            font-weight: 500;
+        }
+
+        #saveAllBtn {
+            border-radius: 0.5rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+            #saveAllBtn::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: -100%;
+                width: 100%;
+                height: 100%;
+                background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+                transition: left 0.5s;
+            }
+
+            #saveAllBtn:hover::before {
+                left: 100%;
+            }
+
+            #saveAllBtn:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 0.5rem 1rem rgba(28, 200, 138, 0.3);
+            }
+
+        .border-warning {
+            border-color: var(--warning-color) !important;
+            border-width: 2px !important;
+        }
+
+        .bg-light {
+            background-color: rgba(255, 193, 7, 0.1) !important;
+        }
+
+        .validation-error {
+            color: var(--danger-color);
+            font-size: 0.75rem;
+            margin-top: 0.25rem;
+            display: none;
+        }
+
+        .qty-validation {
+            position: relative;
+        }
+
+        .qty-info {
+            font-size: 0.75rem;
+            color: #6c757d;
+            margin-top: 0.25rem;
+        }
+
+        .sequence-number-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-color), var(--info-color));
+            color: white;
+            font-weight: 600;
+            font-size: 0.75rem;
+            margin-right: 0.75rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+            .sequence-number-badge::after {
+                content: "";
+                position: absolute;
+                top: -2px;
+                left: -2px;
+                right: -2px;
+                bottom: -2px;
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 50%;
+            }
+
+        .alert-notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100;
+            min-width: 400px;
+            max-width: 80%;
+            border-radius: 0.75rem;
+            border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem;
+            opacity: 0;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+        }
+
+            .alert-notification.show {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+
+            .alert-notification .alert-icon {
+                font-size: 2rem;
+                margin-right: 1.25rem;
+                flex-shrink: 0;
+            }
+
+            .alert-notification .alert-content {
+                flex-grow: 1;
+            }
+
+            .alert-notification .alert-title {
+                font-weight: bold;
+                margin-bottom: 0.5rem;
+                font-size: 1.25rem;
+            }
+
+            .alert-notification .alert-message {
+                font-size: 1rem;
+                line-height: 1.5;
+            }
+
+            .alert-notification .btn {
+                border-radius: 0.35rem;
+                padding: 0.375rem 1rem;
+                font-weight: 500;
+                transition: all 0.2s ease;
+            }
+
+            .alert-notification .btn-primary {
+                background-color: var(--primary-color);
+                border-color: var(--primary-color);
+            }
+
+                .alert-notification .btn-primary:hover {
+                    background-color: #224abe;
+                    border-color: #224abe;
+                }
+
+            .alert-notification .btn-secondary {
+                background-color: #858796;
+                border-color: #858796;
+            }
+
+                .alert-notification .btn-secondary:hover {
+                    background-color: #5a5c69;
+                    border-color: #5a5c69;
+                }
+
+            .alert-notification .btn-close {
+                margin-left: 1rem;
+                flex-shrink: 0;
+                align-self: flex-start;
+            }
+
+            .alert-notification.alert-success {
+                border-left-color: var(--secondary-color);
+                background-color: white;
+                color: #155724;
+            }
+
+            .alert-notification.alert-danger {
+                border-left-color: var(--danger-color);
+                background-color: white;
+                color: #721c24;
+            }
+
+            .alert-notification.alert-warning {
+                border-left-color: var(--warning-color);
+                background-color: white;
+                color: #856404;
+            }
+
+            .alert-notification.alert-info {
+                border-left-color: var(--info-color);
+                background-color: white;
+                color: #0c5460;
+            }
+
+            .alert-notification.alert-success .alert-icon {
+                color: var(--secondary-color);
+            }
+
+            .alert-notification.alert-danger .alert-icon {
+                color: var(--danger-color);
+            }
+
+            .alert-notification.alert-warning .alert-icon {
+                color: var(--warning-color);
+            }
+
+            .alert-notification.alert-info .alert-icon {
+                color: var(--info-color);
+            }
+
+        .alert-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1099;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+            .alert-overlay.show {
+                opacity: 1;
+                pointer-events: auto;
+            }
+    </style>
+}
+
+
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            // Initialize Select2 for Invoice Number
+            $("#invoiceNumber").select2({
+                theme: 'bootstrap4',
+                ajax: {
+                    url: '@Url.Action("GetInvoiceNumbers", "Inspection")',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function(params) {
+                        return { term: params.term };
+                    },
+                    processResults: function(data) {
+                        return {
+                            results: data.map(function(item) {
+                                return { id: item, text: item };
+                            })
+                        };
+                    },
+                    cache: true
+                },
+                minimumInputLength: 1,
+                placeholder: "Search for an invoice number"
+            });
+
+            // Event handler for Invoice Number change
+            $('#invoiceNumber').on('change', function() {
+                var invoiceNumber = $(this).val();
+                $('#lotNo').empty().append('<option value="">-- Select Lot Number --</option>').prop('disabled', true);
+                $('#resultsSection').hide();
+                $('#lotNoFeedback').hide();
+                $('#lotNoSpinner').show();
+
+                if (invoiceNumber) {
+                    $.ajax({
+                        url: '@Url.Action("GetLotNosByInvoice", "Inspection")',
+                        type: 'GET',
+                        data: { invoiceNumber: invoiceNumber },
+                        success: function(data) {
+                            $('#lotNoSpinner').hide();
+                            if (data.length > 0) {
+                                data.sort();
+                                $.each(data, function(index, item) {
+                                    $('#lotNo').append('<option value="' + item + '">' + item + '</option>');
+                                });
+                                $('#lotNo').prop('disabled', false);
+                                $('#lotNoFeedback').removeClass('text-warning').addClass('text-info').show();
+                                $('#lotNoFeedbackText').text(data.length + ' lot number(s) available for this invoice.');
+                            } else {
+                                $('#lotNoFeedback').removeClass('text-info').addClass('text-warning').show();
+                                $('#lotNoFeedbackText').text('No lot numbers found for this invoice.');
+                            }
+                        },
+                        error: function() {
+                            $('#lotNoSpinner').hide();
+                            $('#lotNoFeedback').removeClass('text-info').addClass('text-warning').show();
+                            $('#lotNoFeedbackText').text('Error loading lot numbers. Please try again.');
+                            showAlert('Failed to load lot numbers. Please try again.', 'danger', 'Error');
+                        }
+                    });
+                } else {
+                    $('#lotNoSpinner').hide();
+                }
+            });
+
+            // Event handler for Lot Number change
+            $('#lotNo').on('change', function() {
+                var lotNo = $(this).val();
+                var invoiceNumber = $('#invoiceNumber').val();
+
+                if (invoiceNumber && lotNo) {
+                    loadInspectionResults(invoiceNumber, lotNo);
+                } else {
+                    $('#resultsSection').hide();
+                }
+            });
+
+            // Inspection history (optional panel)
+            function esc(v) { return $('<div>').text(v == null ? '' : v).html(); }
+            function loadInspectionHistory() {
+                var $tb = $('#inspHistoryTable tbody');
+                $tb.html('<tr><td colspan="11" class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></td></tr>');
+                $.get('@Url.Action("GetInspectionHistory", "Inspection")', {
+                    invoiceNumber: $('#inspHistInvoice').val(), lotNo: $('#inspHistLot').val(),
+                    fromDate: $('#inspHistFrom').val(), toDate: $('#inspHistTo').val()
+                }, function(r) {
+                    if (!r.success) { $tb.html('<tr><td colspan="11" class="text-center text-danger py-3">' + esc(r.message) + '</td></tr>'); return; }
+                    if (!r.data.length) { $tb.html('<tr><td colspan="11" class="text-center text-muted py-3">No inspection history found</td></tr>'); return; }
+                    $tb.html(r.data.map(function(h) {
+                        var cls = h.status === 'Pass' ? 'success' : (h.status === 'Fail' ? 'danger' : 'secondary');
+                        return '<tr><td>' + esc(h.invoiceNumber) + '</td><td>' + esc(h.lotNo) + '</td><td>' + esc(h.rollNumber) + '</td><td>' + esc(h.sequenceNumber) + '</td><td>' + esc(h.itemCode) +
+                            '</td><td><span class="badge bg-' + cls + '">' + esc(h.status) + '</span></td><td class="text-end">' + h.rollQty + '</td><td class="text-end">' + esc(h.passQty) + '</td><td class="text-end">' + esc(h.rejectQty) +
+                            '</td><td>' + esc(h.inspectedBy) + '</td><td>' + (h.inspectedOn ? new Date(h.inspectedOn).toLocaleString() : '') + '</td></tr>';
+                    }).join(''));
+                }).fail(function() { $tb.html('<tr><td colspan="11" class="text-center text-danger py-3">Could not load history.</td></tr>'); });
+            }
+            $('#inspHistoryToggle').on('click', function() {
+                var $b = $('#inspHistoryBody');
+                $b.toggle();
+                $(this).html($b.is(':visible') ? '<i class="fas fa-chevron-up me-1"></i>Hide' : '<i class="fas fa-chevron-down me-1"></i>Show');
+                if ($b.is(':visible')) loadInspectionHistory();
+            });
+            $('#inspHistSearch').on('click', loadInspectionHistory);
+
+            // Event handler for Save All button
+            $('#saveAllBtn').on('click', function() {
+                saveAllChanges();
+            });
+        });
+
+        // Helper function to reset the save button to its original state
+        function resetSaveButton() {
+            $('#saveAllBtn').prop('disabled', false).html('<i class="fas fa-save me-2"></i>Save All Changes');
+        }
+
+        // Function to load inspection results and populate the table
+        function loadInspectionResults(invoiceNumber, lotNo) {
+            $('#resultsLoading').show();
+            $('#resultsSection').hide();
+
+            $.ajax({
+                url: '@Url.Action("GetInspectionResults", "Inspection")',
+                type: 'GET',
+                data: { invoiceNumber: invoiceNumber, lotNo: lotNo },
+                success: function(data) {
+                    $('#resultsLoading').hide();
+                    $('#resultsSection').show();
+                    // clearInspectionResults() hides the Save button after a lot is completed;
+                    // bring it back for the next lot.
+                    $('#saveAllBtn').show();
+                    resetSaveButton();
+                    populateResultsTable(data);
+                },
+                error: function() {
+                    $('#resultsLoading').hide();
+                    showAlert('Failed to load inspection results. Please try again.', 'danger', 'Error');
+                }
+            });
+        }
+
+        // Function to populate the results table with data
+        function populateResultsTable(data) {
+            var tbody = $('#inspectionResultsTable tbody');
+            tbody.empty();
+
+            if (data.length === 0) {
+                tbody.append('<tr><td colspan="7" class="text-center text-muted py-4">No items found for the selected criteria</td></tr>');
+                return;
+            }
+
+            data.forEach(function(item, index) {
+                var displayStatus = item.status && item.status.startsWith("Inspection-")
+                    ? item.status.substring(11)
+                    : item.status || "";
+
+                var statusClass = displayStatus === "Pass" ? "status-pass" : (displayStatus === "Fail" ? "status-fail" : "status-pending");
+                var rowClass = index % 2 === 0 ? "" : "table-row-alternate";
+
+                tbody.append(`
+                    <tr class="${rowClass}" data-roll-qty="${item.rollQty}">
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="sequence-number-badge">${index + 1}</div>
+                                <span class="fw-medium">${item.sequenceNumber || ''}</span>
+                            </div>
+                        </td>
+                        <td><div class="d-flex align-items-center"><i class="fas fa-barcode text-muted me-2"></i><span>${item.itemID || ''}</span></div></td>
+                        <td><div class="d-flex align-items-center"><i class="fas fa-cube text-muted me-2"></i><span class="fw-medium">${item.rollNumber || ''}</span></div></td>
+                        <td><div class="d-flex align-items-center"><i class="fas fa-ruler-horizontal text-muted me-2"></i><span class="fw-medium">${item.rollQty || 0}</span></div></td>
+                        <td>
+                            <select class="form-select status-dropdown ${statusClass}" data-sequence="${item.sequenceNumber}" data-field="Status">
+                                <option value="" ${!displayStatus ? "selected" : ""}>Please select the status</option>
+                                <option value="Pass" ${displayStatus === "Pass" ? "selected" : ""}>Pass</option>
+                                <option value="Fail" ${displayStatus === "Fail" ? "selected" : ""}>Fail</option>
+                            </select>
+                        </td>
+                        <td>
+                            <div class="qty-validation">
+                                <div class="input-group">
+                                    <span class="input-group-text bg-success bg-opacity-10 text-success border-0"><i class="fas fa-check"></i></span>
+                                    <input type="number" class="form-control qty-input border-start-0"
+                                           data-sequence="${item.sequenceNumber}"
+                                           data-field="PassQty"
+                                           data-roll-qty="${item.rollQty}"
+                                           value="${item.passQty || '0'}"
+                                           min="0"
+                                           step="0.01">
+                                </div>
+                                <div class="validation-error">Pass Qty cannot exceed Roll Qty (${item.rollQty})</div>
+                                <div class="qty-info">Max: ${item.rollQty}</div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="qty-validation">
+                                <div class="input-group">
+                                    <span class="input-group-text bg-danger bg-opacity-10 text-danger border-0"><i class="fas fa-times"></i></span>
+                                    <input type="number" class="form-control qty-input border-start-0"
+                                           data-sequence="${item.sequenceNumber}"
+                                           data-field="RejectQty"
+                                           data-roll-qty="${item.rollQty}"
+                                           value="${item.rejectQty || '0'}"
+                                           min="0"
+                                           step="0.01">
+                                </div>
+                                <div class="validation-error">Reject Qty cannot exceed Roll Qty (${item.rollQty})</div>
+                                <div class="qty-info">Max: ${item.rollQty}</div>
+                            </div>
+                        </td>
+                    </tr>
+                `);
+            });
+
+            // Event handlers for table inputs
+            $('.status-dropdown').on('change', function() {
+                updateStatusClass($(this));
+                markAsChanged($(this));
+            });
+
+            $('.qty-input').on('input', function() {
+                validateQuantityInput($(this));
+                markAsChanged($(this));
+            });
+        }
+
+        // Helper to update the visual class of the status dropdown
+        function updateStatusClass(dropdown) {
+            dropdown.removeClass('status-pending status-pass status-fail');
+            if (dropdown.val() === "Pass") {
+                dropdown.addClass('status-pass');
+            } else if (dropdown.val() === "Fail") {
+                dropdown.addClass('status-fail');
+            } else {
+                dropdown.addClass('status-pending');
+            }
+        }
+
+        // Helper to mark a field as visually changed
+        function markAsChanged(element) {
+            element.addClass('border-warning');
+            element.closest('td').addClass('bg-light');
+        }
+
+        // Validate quantity input
+        function validateQuantityInput(input) {
+            var value = parseFloat(input.val()) || 0;
+            var rollQty = parseFloat(input.data('roll-qty')) || 0;
+            var validationError = input.closest('.qty-validation').find('.validation-error');
+            var otherQtyInput = null;
+
+            // Find the other quantity input (Pass or Reject)
+            if (input.data('field') === 'PassQty') {
+                otherQtyInput = input.closest('tr').find('input[data-field="RejectQty"]');
+            } else {
+                otherQtyInput = input.closest('tr').find('input[data-field="PassQty"]');
+            }
+
+            var otherValue = parseFloat(otherQtyInput.val()) || 0;
+
+            // Clear previous validation state
+            input.removeClass('is-invalid');
+            validationError.hide();
+
+            // Validate individual quantity
+            if (value > rollQty) {
+                input.addClass('is-invalid');
+                validationError.text(`${input.data('field').replace('Qty', ' Qty')} cannot exceed Roll Qty (${rollQty})`).show();
+                return false;
+            }
+
+            // Validate combined quantity
+            if (value + otherValue > rollQty) {
+                input.addClass('is-invalid');
+                validationError.text(`Pass Qty (${value}) + Reject Qty (${otherValue}) cannot exceed Roll Qty (${rollQty})`).show();
+                return false;
+            }
+
+            return true;
+        }
+
+        // Function to clear the inspection results table and show completion message
+        function clearInspectionResults() {
+            var tbody = $('#inspectionResultsTable tbody');
+            tbody.empty();
+
+            // Add a completion message row
+            tbody.append(`
+                <tr>
+                    <td colspan="7" class="text-center py-4">
+                        <div class="d-flex flex-column align-items-center">
+                            <i class="fas fa-check-circle text-success mb-3" style="font-size: 3rem;"></i>
+                            <h5 class="text-success">Inspection Complete</h5>
+                            <p class="text-muted">All items have been processed successfully.</p>
+                            <button type="button" class="btn btn-primary mt-3" onclick="startNewInspection()">
+                                <i class="fas fa-plus-circle me-2"></i>Start New Inspection
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `);
+
+            // Hide the save button since there's nothing to save
+            $('#saveAllBtn').hide();
+        }
+
+        // Function to start a new inspection (reset the form)
+        function startNewInspection() {
+            // Reset the form
+            $('#invoiceNumber').val(null).trigger('change');
+            $('#lotNo').val(null).trigger('change');
+            $('#resultsSection').hide();
+
+            // Show the save button again
+            $('#saveAllBtn').show();
+
+            // Show the form again
+            $('#inspectionForm').show();
+        }
+
+        // Main function to save all changes and handle the confirmation
+        function saveAllChanges() {
+            $('#saveAllBtn').prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i>Saving...');
+
+            var changes = [];
+            var hasChanges = false;
+            var hasValidationErrors = false;
+
+            // Validate all quantity inputs first
+            $('.qty-input').each(function() {
+                if (!validateQuantityInput($(this))) {
+                    hasValidationErrors = true;
+                }
+            });
+
+            if (hasValidationErrors) {
+                showAlert('Please fix validation errors before saving.', 'warning', 'Validation Error');
+                resetSaveButton();
+                return;
+            }
+
+            // Collect all changed fields
+            $('.status-dropdown, .qty-input').each(function() {
+                if ($(this).hasClass('border-warning')) {
+                    var sequenceNumber = $(this).data('sequence');
+                    var field = $(this).data('field');
+                    var value = $(this).val();
+
+                    if (field === "Status" && value) {
+                        value = "Inspection-" + value;
+                    }
+
+                    var change = changes.find(c => c.SequenceNumber === sequenceNumber);
+                    if (!change) {
+                        change = { SequenceNumber: sequenceNumber };
+                        changes.push(change);
+                    }
+                    change[field] = value;
+                    hasChanges = true;
+                }
+            });
+
+            if (!hasChanges) {
+                showAlert('No changes to save', 'info', 'Information');
+                resetSaveButton();
+                return;
+            }
+
+            // Create an array of AJAX promises for each item update
+            var savePromises = changes.map(function(change) {
+                return $.ajax({
+                    url: '@Url.Action("UpdateInspectionItem", "Inspection")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(change)
+                });
+            });
+
+            // Execute all save operations in parallel
+            Promise.all(savePromises)
+                .then(function(results) {
+                    var successCount = 0;
+                    var failCount = 0;
+                    var errorMessages = [];
+
+                    results.forEach(function(response, index) {
+                        var result = typeof response === 'string' ? JSON.parse(response) : response;
+                        if (result.success) {
+                            successCount++;
+                            // Remove visual indicators for successfully saved items
+                            var sequenceNumber = changes[index].SequenceNumber;
+                            $(`[data-sequence="${sequenceNumber}"]`).removeClass('border-warning');
+                            $(`[data-sequence="${sequenceNumber}"]`).closest('td').removeClass('bg-light');
+                        } else {
+                            failCount++;
+                            errorMessages.push(`Sequence ${changes[index].SequenceNumber}: ${result.message}`);
+                        }
+                    });
+
+                    if (failCount === 0) {
+                        // Extract the sequence numbers of the items we just saved
+                        var savedSequenceNumbers = changes.map(c => c.SequenceNumber);
+
+                        // ALL manual saves were successful. Now ask the user about the entire lot.
+                        showAlertWithConfirmation(
+                            'All changes saved successfully. Would you like to pass the remaining items in THIS lot (' + $('#lotNo').val() + ') only?',
+                            'success',
+                            'Success',
+                            // YES callback: Proceed to pass the entire lot, excluding the manually saved items
+                            function() {
+                                passEntireLot(savedSequenceNumbers)
+                                    .then(function() {
+                                        // On success, clear the table instead of reloading
+                                        clearInspectionResults();
+                                        resetSaveButton();
+                                    })
+                                    .catch(function() {
+                                        // On failure, just reset the button
+                                        resetSaveButton();
+                                    });
+                            },
+                            // NO callback: Just confirm the manual save and clear the table
+                            function() {
+                                showAlert('Your changes have been saved.', 'info', 'Saved');
+                                // Clear the table instead of reloading
+                                clearInspectionResults();
+                                resetSaveButton();
+                            }
+                        );
+                    } else if (successCount > 0) {
+                        showAlert(`${successCount} changes saved, ${failCount} failed. Details: ${errorMessages.join('; ')}`, 'warning', 'Partial Success');
+                        resetSaveButton();
+                    } else {
+                        showAlert(`Failed to save changes. Details: ${errorMessages.join('; ')}`, 'danger', 'Error');
+                        resetSaveButton();
+                    }
+                })
+                .catch(function(error) {
+                    console.error("AJAX Error:", error);
+                    showAlert('A network error occurred while saving. Please check the console and try again.', 'danger', 'Network Error');
+                    resetSaveButton();
+                });
+        }
+
+        // Function to pass the entire lot, now accepts and sends a list of exclusions
+        function passEntireLot(excludedSequenceNumbers) {
+            var invoiceNumber = $('#invoiceNumber').val();
+            var lotNo = $('#lotNo').val();
+
+            if (!invoiceNumber || !lotNo) {
+                showAlert('Invoice number and lot number are required to pass the entire lot.', 'warning', 'Warning');
+                // Return a rejected promise to stop the execution chain
+                return Promise.reject("Missing data");
+            }
+
+            // Update button text to give user feedback for the second operation
+            $('#saveAllBtn').html('<i class="fas fa-spinner fa-spin me-2"></i>Passing Lot...');
+
+            // Prepare the data payload, including the list of sequence numbers to exclude
+            var dataToSend = {
+                InvoiceNumber: invoiceNumber,
+                LotNo: lotNo,
+                ExcludedSequenceNumbers: excludedSequenceNumbers || []
+            };
+
+            // Return the AJAX promise so it can be chained with .then() and .catch()
+            return $.ajax({
+                url: '@Url.Action("PassEntireLot", "Inspection")',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(dataToSend),
+                success: function(response) {
+                    if (response.success) {
+                        showAlert(response.message, 'success', 'Success');
+                        // Don't reload the data - let the calling function handle clearing the table
+                        return response;
+                    } else {
+                        showAlert(response.message, 'danger', 'Error');
+                        // Reject the promise on failure to trigger the .catch block
+                        return Promise.reject(response.message);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    showAlert('An error occurred while passing the entire lot. Please try again.', 'danger', 'Error');
+                    // Reject the promise on AJAX error
+                    return Promise.reject(error);
+                }
+            });
+        }
+
+        // --- ALERT FUNCTIONS ---
+
+        // Can now handle both Yes and No callbacks
+        function showAlertWithConfirmation(message, type, title = '', onConfirm = null, onCancel = null) {
+            const alertId = 'alert-' + Date.now();
+            const iconClass = type === 'success' ? 'fas fa-check-circle' :
+                              type === 'danger' ? 'fas fa-times-circle' :
+                              type === 'warning' ? 'fas fa-exclamation-triangle' : 'fas fa-info-circle';
+            const finalTitle = title || (type.charAt(0).toUpperCase() + type.slice(1) + '!');
+
+            if ($('.alert-overlay').length === 0) { $('body').append('<div class="alert-overlay"></div>'); }
+
+            const buttonsHtml = (onConfirm || onCancel) ?
+                `<div class="mt-3 d-flex justify-content-end">
+                    ${onCancel ? `<button type="button" class="btn btn-secondary me-2" onclick="confirmAlert('${alertId}', false)">No</button>` : ''}
+                    ${onConfirm ? `<button type="button" class="btn btn-primary" onclick="confirmAlert('${alertId}', true)">Yes</button>` : ''}
+                </div>` :
+                `<button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>`;
+
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon"><i class="${iconClass}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${finalTitle}</div>
+                        <div class="alert-message">${message}</div>
+                        ${buttonsHtml}
+                    </div>
+                </div>`;
+
+            if (onConfirm || onCancel) {
+                window.alertConfirmations = window.alertConfirmations || {};
+                window.alertConfirmations[alertId] = { confirm: onConfirm, cancel: onCancel };
+            }
+
+            $('body').append(alertHtml);
+            $('.alert-overlay').addClass('show');
+            setTimeout(() => { $(`#${alertId}`).addClass('show'); }, 10);
+        }
+
+        // Handles the boolean flag to call the correct callback
+        function confirmAlert(alertId, isConfirm) {
+            if (window.alertConfirmations && window.alertConfirmations[alertId]) {
+                if (isConfirm && window.alertConfirmations[alertId].confirm) {
+                    window.alertConfirmations[alertId].confirm();
+                } else if (!isConfirm && window.alertConfirmations[alertId].cancel) {
+                    window.alertConfirmations[alertId].cancel();
+                }
+                delete window.alertConfirmations[alertId];
+            }
+            removeAlert(alertId);
+        }
+
+        // Standard alert notification
+        function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            const iconClass = type === 'success' ? 'fas fa-check-circle' :
+                              type === 'danger' ? 'fas fa-times-circle' :
+                              type === 'warning' ? 'fas fa-exclamation-triangle' : 'fas fa-info-circle';
+            const finalTitle = title || (type.charAt(0).toUpperCase() + type.slice(1) + '!');
+
+            if ($('.alert-overlay').length === 0) { $('body').append('<div class="alert-overlay"></div>'); }
+
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon"><i class="${iconClass}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${finalTitle}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>`;
+
+            $('body').append(alertHtml);
+            $('.alert-overlay').addClass('show');
+            setTimeout(() => { $(`#${alertId}`).addClass('show'); }, 10);
+
+            if (type === 'success') { setTimeout(() => { removeAlert(alertId); }, 3000); }
+        }
+
+        // Function to remove an alert from the screen
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+                setTimeout(() => {
+                    alertElement.remove();
+                    if ($('.alert-notification').length === 0) { $('.alert-overlay').remove(); }
+                }, 300);
+            }
+        }
+    </script>
+}

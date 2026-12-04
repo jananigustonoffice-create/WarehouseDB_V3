@@ -1,0 +1,1458 @@
+﻿@model IEnumerable<StoresManagementSystem.Models.Location>
+@inject StoresManagementSystem.Services.IPermissionService Perms
+
+@{
+    ViewData["Title"] = "Location Management";
+    var currentFactoryCode = ViewBag.CurrentFactoryCode as string ?? "";
+    var currentFactoryName = ViewBag.CurrentFactoryName as string ?? "";
+
+    // Rights of the logged-in user's role on the LOCATION screen
+    var p = await Perms.GetFlagsAsync(User, "LOCATION");
+
+    // Logged-in username (shown in the UI and saved by the controller)
+    var currentUser = User?.Identity?.Name ?? "SYSTEM";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Location Management</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+            <!-- Show which factory is being displayed -->
+            <span class="badge bg-light text-primary ms-3 py-2 px-3 rounded-pill">
+                <i class="fas fa-industry me-1"></i> @currentFactoryName
+            </span>
+        </div>
+        @if (p.CanAdd)
+        {
+            <button type="button" class="btn btn-light btn-icon-split" onclick="showAddLocationForm()">
+                <span class="icon text-white-50">
+                    <i class="fas fa-plus"></i>
+                </span>
+                <span class="text">Add New Location</span>
+            </button>
+        }
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <div>
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-map-marker-alt me-2"></i>Location List
+                    <small class="text-muted fw-normal ms-2">(@currentFactoryName only)</small>
+                </h6>
+            </div>
+            <div class="d-flex">
+                <div class="me-3">
+                    <select id="warehouseFilterDropdown" class="form-select form-select-sm" style="min-width: 180px;" aria-label="Filter by warehouse">
+                        <option value="">All Warehouses</option>
+                    </select>
+                </div>
+                <div class="me-3">
+                    <form id="searchForm" class="d-flex">
+                        <div class="input-group">
+                            <input type="text" id="locationSearch" class="form-control form-control-sm"
+                                   placeholder="Search locations..." aria-label="Search">
+                            <button class="btn btn-primary btn-sm" type="submit" id="searchButton">
+                                <i class="fas fa-search"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm" type="button" id="clearSearch" title="Clear search">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <button class="btn btn-sm btn-outline-success me-2" onclick="printAllBarcodes()">
+                    <i class="fas fa-barcode me-1"></i> Print Barcodes
+                </button>
+                <button class="btn btn-sm btn-outline-success me-2" onclick="printAllSmallBarcodes()" title="16 x 2.2 cm labels for small racks">
+                    <i class="fas fa-barcode me-1"></i> Print Small Labels
+                </button>
+                <button class="btn btn-sm btn-outline-success me-2" onclick="exportToExcel()">
+                    <i class="fas fa-file-excel me-1"></i> Export to Excel
+                </button>
+
+                <div class="dropdown no-arrow ms-2">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="dropdownMenuButton"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow animated--fade-in" aria-labelledby="dropdownMenuButton">
+                        <li><h6 class="dropdown-header">Actions</h6></li>
+                        @if (p.CanAdd)
+                        {
+                            <li><a class="dropdown-item" href="#" onclick="showAddLocationForm()"><i class="fas fa-plus me-2"></i>Add Location</a></li>
+                        }
+                        <li><a class="dropdown-item" href="#" onclick="exportToExcel()"><i class="fas fa-file-export me-2"></i>Export Data</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" onclick="window.location.reload();"><i class="fas fa-sync-alt me-2"></i>Refresh</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="locationTable" width="100%" cellspacing="0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Status</th>
+                            <th>Factory</th>
+                            <th>Warehouse</th>
+                            <th>Sequence No.</th>
+                            <th>Rack</th>
+                            <th>Shell</th>
+                            <th>Bin</th>
+                            <th>Barcode</th>
+                            <th>Audit (User)</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="locationTableBody">
+                        @foreach (var loc in Model)
+                        {
+                            var sequenceNumber = string.IsNullOrEmpty(loc.SequenceNumber) ? "00000" : loc.SequenceNumber;
+                            var factoryName = loc.Factory?.FactoryName ?? "No factory";
+                            var warehouseName = loc.WareHouse?.WareHouseName ?? "No warehouse";
+                            var rackName = loc.RackName ?? "";
+                            var shellName = loc.ShellName ?? "";
+                            var binName = loc.BinName ?? "";
+
+                            <tr class="position-relative" data-item-id="@loc.LocationID" data-warehouse-code="@loc.WareHouseCode">
+                                <td class="ps-4">
+                                    @if (loc.ActiveStatus)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success py-2 px-3 rounded-pill">
+                                            <i class="fas fa-check-circle me-1"></i> Active
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger py-2 px-3 rounded-pill">
+                                            <i class="fas fa-times-circle me-1"></i> Inactive
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (loc.Factory != null)
+                                    {
+                                        <span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3 rounded-pill">
+                                            @loc.Factory.FactoryName
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">No factory assigned</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (loc.WareHouse != null)
+                                    {
+                                        <span class="badge bg-info bg-opacity-10 text-info py-2 px-3 rounded-pill">
+                                            @loc.WareHouse.WareHouseName
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">No warehouse assigned</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge bg-light bg-opacity-10 text-dark py-2 px-3 rounded-pill">
+                                        @sequenceNumber
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-warning bg-opacity-10 text-warning py-2 px-3 rounded-pill">
+                                        @(string.IsNullOrEmpty(rackName) ? "-" : rackName)
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary py-2 px-3 rounded-pill">
+                                        @(string.IsNullOrEmpty(shellName) ? "-" : shellName)
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-dark bg-opacity-10 text-dark py-2 px-3 rounded-pill">
+                                        @(string.IsNullOrEmpty(binName) ? "-" : binName)
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="barcode-container"
+                                         data-sequence="@sequenceNumber"
+                                         data-factory="@factoryName"
+                                         data-warehouse="@warehouseName"
+                                         data-rack="@rackName"
+                                         data-shell="@shellName"
+                                         data-bin="@binName">
+                                        <svg class="barcode"></svg>
+
+                                        <div class="location-info">
+                                            <div class="location-line">
+                                                <span class="info-label">Factory:</span>
+                                                <span class="info-value factory-value"></span>
+                                                <span class="info-label ms-2">Warehouse:</span>
+                                                <span class="info-value warehouse-value"></span>
+                                            </div>
+                                            @if (!string.IsNullOrEmpty(rackName) || !string.IsNullOrEmpty(shellName) || !string.IsNullOrEmpty(binName))
+                                            {
+                                                <div class="location-line">
+                                                    @if (!string.IsNullOrEmpty(rackName))
+                                                    {
+                                                        <span class="info-label">Rack:</span>
+                                                        <span class="info-value rack-value"></span>
+                                                    }
+                                                    @if (!string.IsNullOrEmpty(shellName))
+                                                    {
+                                                        <span class="info-label ms-2">Shell:</span>
+                                                        <span class="info-value shell-value"></span>
+                                                    }
+                                                    @if (!string.IsNullOrEmpty(binName))
+                                                    {
+                                                        <span class="info-label ms-2">Bin:</span>
+                                                        <span class="info-value bin-value"></span>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="audit-cell">
+                                    <div class="small">
+                                        <div>
+                                            <i class="fas fa-save text-success me-1"></i>
+                                            <span class="text-muted">Saved by:</span>
+                                            <strong>@(string.IsNullOrWhiteSpace(loc.CreatedBy) ? "-" : loc.CreatedBy)</strong>
+                                        </div>
+                                        <div>
+                                            <i class="fas fa-pencil-alt text-primary me-1"></i>
+                                            <span class="text-muted">Edited by:</span>
+                                            <strong>@(string.IsNullOrWhiteSpace(loc.ModifiedBy) ? "-" : loc.ModifiedBy)</strong>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-end pe-4">
+                                    <div class="btn-group" role="group">
+                                        @if (p.CanEdit)
+                                        {
+                                            <button class="btn btn-sm btn-outline-primary btn-icon rounded-2" title="Edit"
+                                                    onclick="showEditLocationForm('@loc.LocationID', '@loc.FactoryCode', '@loc.WareHouseCode', '@sequenceNumber', '@rackName', '@shellName', '@binName', '@loc.ActiveStatus', '@(loc.CreatedBy ?? "")', '@(loc.CreatedOn?.ToString("o") ?? "")', '@(loc.ModifiedBy ?? "")', '@(loc.LastUpdated?.ToString("o") ?? "")')">
+                                                <i class="fas fa-pencil-alt"></i>
+                                            </button>
+                                        }
+                                        <button class="btn btn-sm btn-outline-info btn-icon rounded-2" title="Print Barcode"
+                                                onclick="printBarcode('@sequenceNumber', '@factoryName', '@warehouseName', '@rackName', '@shellName', '@binName')">
+                                            <i class="fas fa-barcode"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-secondary btn-icon rounded-2" title="Print Small Label (16 x 2.2 cm)"
+                                                onclick="printSmallBarcode('@sequenceNumber', '@factoryName', '@warehouseName', '@rackName', '@shellName', '@binName')">
+                                            <i class="fas fa-tag"></i>
+                                        </button>
+                                        @if (p.CanDelete)
+                                        {
+                                            <button class="btn btn-sm btn-outline-danger btn-icon rounded-2" title="Delete"
+                                                    onclick="confirmLocationDelete('@loc.LocationID', '@rackName - @shellName - @binName')">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <span class="text-muted" id="tableInfo">Showing 0 of 0 entries</span>
+                </div>
+                <div class="col-md-6">
+                    <nav class="float-end">
+                        <ul class="pagination mb-0 justify-content-end" id="paginationControls"></ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Location Modal -->
+<div class="modal fade" id="locationModal" tabindex="-1" aria-labelledby="locationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="locationModalLabel">Add New Location</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="locationForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="LocationID" name="LocationID" value="0">
+
+                    <!-- FACTORY: locked to the logged-in user's factory -->
+                    <div class="mb-3">
+                        <label for="FactoryDropdown" class="form-label fw-bold">Factory</label>
+                        <select id="FactoryDropdown" class="form-select form-select-lg" disabled>
+                            @foreach (var factory in ViewBag.Factories)
+                            {
+                                <option value="@factory.FactoryCode" selected>@factory.FactoryName</option>
+                            }
+                        </select>
+                        <input type="hidden" id="FactoryCodeHidden" name="FactoryCode" value="@currentFactoryCode" />
+                        <div class="form-text">
+                            <i class="fas fa-lock me-1"></i>Locked to your logged-in factory
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="WarehouseDropdown" class="form-label fw-bold">Warehouse <span class="text-danger">*</span></label>
+                        <select id="WarehouseDropdown" name="WareHouseCode" class="form-select form-select-lg" required disabled>
+                            <option value="">-- Select Warehouse --</option>
+                        </select>
+                        <div class="invalid-feedback">Please select a warehouse.</div>
+                    </div>
+
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Sequence Number:</strong> Will be automatically generated as a 5-digit number.
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="RackName" class="form-label fw-bold">Rack Name</label>
+                        <input type="text" class="form-control form-control-lg" id="RackName" name="RackName"
+                               placeholder="E.g. Rack A" maxlength="50" onblur="validateOptionalField(this)">
+                        <div class="form-text">Optional - Provide a rack name for better organization</div>
+                        <div class="invalid-feedback">Please enter a valid value or leave this field empty</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="ShellName" class="form-label fw-bold">Shell Name</label>
+                        <input type="text" class="form-control form-control-lg" id="ShellName" name="ShellName"
+                               placeholder="E.g. Shell 1" maxlength="50" onblur="validateOptionalField(this)">
+                        <div class="form-text">Optional - Provide a shell name for better organization</div>
+                        <div class="invalid-feedback">Please enter a valid value or leave this field empty</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="BinName" class="form-label fw-bold">Bin Name</label>
+                        <input type="text" class="form-control form-control-lg" id="BinName" name="BinName"
+                               placeholder="E.g. Bin 01" maxlength="50" onblur="validateOptionalField(this)">
+                        <div class="form-text">Optional - Provide a bin name for better organization</div>
+                        <div class="invalid-feedback">Please enter a valid value or leave this field empty</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="ActiveStatus" name="ActiveStatus" checked>
+                            <label class="form-check-label fw-bold" for="ActiveStatus">Active Status</label>
+                        </div>
+                    </div>
+
+                    <!-- Audit info (read-only, filled by the server) -->
+                    <div class="alert alert-light border d-flex align-items-center py-2" role="alert">
+                        <i class="fas fa-user-shield text-primary me-2"></i>
+                        <div class="small">
+                            This record will be saved as user
+                            <strong>@currentUser</strong>
+                            <div id="auditInfo" class="text-muted mt-1"></div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary px-4" onclick="submitLocationForm()">
+                    <span id="submitButtonText">Save Location</span>
+                    <span id="submitButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body p-4 text-center">
+                <div class="icon-shape icon-xl bg-light-danger text-danger rounded-circle mb-4 mx-auto">
+                    <i class="fas fa-exclamation fa-2x"></i>
+                </div>
+                <h5 class="mb-3">Confirm Deletion</h5>
+                <p class="mb-4" id="deleteMessage">Are you sure you want to delete this location? This action cannot be undone.</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger px-4" id="confirmDeleteBtn">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/datatables/dataTables.bootstrap5.min.css" rel="stylesheet">
+        <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+            <style>
+                :root {
+                    --primary-color: #4e73df;
+                    --secondary-color: #1cc88a;
+                    --danger-color: #e74a3b;
+                }
+
+                .bg-gradient-primary {
+                    background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+                }
+
+                .table-hover tbody tr:hover {
+                    background-color: rgba(78, 115, 223, 0.05);
+                }
+
+                .icon-shape {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 3rem;
+                    height: 3rem;
+                }
+
+                .btn-icon {
+                    width: 2.25rem;
+                    height: 2.25rem;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+
+                .form-control-lg, .form-select-lg {
+                    padding: 0.75rem 1rem;
+                    font-size: 1rem;
+                }
+
+                .modal-content {
+                    border: none;
+                    border-radius: 0.5rem;
+                }
+
+                .modal-header {
+                    border-radius: 0.5rem 0.5rem 0 0 !important;
+                }
+
+                .badge {
+                    font-weight: 500;
+                    letter-spacing: 0.5px;
+                }
+
+                .card {
+                    border-radius: 0.75rem;
+                    overflow: hidden;
+                }
+
+                .dropdown-menu {
+                    border: none;
+                    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+                    border-radius: 0.5rem;
+                }
+
+                .dropdown-item {
+                    padding: 0.5rem 1.25rem;
+                }
+
+                    .dropdown-item:hover {
+                        background-color: rgba(78, 115, 223, 0.1);
+                    }
+
+                .page-item.active .page-link {
+                    background-color: var(--primary-color);
+                    border-color: var(--primary-color);
+                }
+
+                .page-link {
+                    color: var(--primary-color);
+                    cursor: pointer;
+                }
+
+                .page-item.disabled .page-link {
+                    cursor: not-allowed;
+                }
+
+                .pagination {
+                    flex-wrap: wrap;
+                    justify-content: center;
+                    margin-bottom: 0;
+                }
+
+                /* Barcode Styles for Screen View */
+                .barcode-container {
+                    width: 160px;
+                    height: 110px;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    align-items: center;
+                    background: white;
+                    border: 1px solid #dee2e6;
+                    border-radius: 4px;
+                    padding: 5px;
+                }
+
+                .barcode {
+                    width: 100%;
+                    height: 40px;
+                }
+
+                .location-info {
+                    width: 100%;
+                    font-size: 7px;
+                    line-height: 1.1;
+                }
+
+                .location-line {
+                    display: flex;
+                    justify-content: space-between;
+                    margin-bottom: 1px;
+                    white-space: nowrap;
+                }
+
+                .info-label {
+                    font-weight: 600;
+                    color: #333;
+                    flex-shrink: 0;
+                }
+
+                .info-value {
+                    color: #555;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+
+                .factory-value, .warehouse-value {
+                    max-width: 45px;
+                }
+
+                .rack-value, .shell-value, .bin-value {
+                    max-width: 25px;
+                }
+
+                .ms-2 {
+                    margin-left: 4px;
+                }
+
+                /* Centered Alert Notification Styles */
+                .alert-notification {
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%) scale(0.8);
+                    z-index: 1100;
+                    min-width: 400px;
+                    max-width: 80%;
+                    border-radius: 0.75rem;
+                    border-left: 4px solid;
+                    box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+                    padding: 1.5rem;
+                    opacity: 0;
+                    transition: all 0.3s ease;
+                    display: flex;
+                    align-items: center;
+                    background-color: white;
+                }
+
+                    .alert-notification.show {
+                        opacity: 1;
+                        transform: translate(-50%, -50%) scale(1);
+                    }
+
+                    .alert-notification .alert-icon {
+                        font-size: 2rem;
+                        margin-right: 1.25rem;
+                        flex-shrink: 0;
+                    }
+
+                    .alert-notification .alert-content {
+                        flex-grow: 1;
+                    }
+
+                    .alert-notification .alert-title {
+                        font-weight: bold;
+                        margin-bottom: 0.5rem;
+                        font-size: 1.25rem;
+                    }
+
+                    .alert-notification .alert-message {
+                        font-size: 1rem;
+                        line-height: 1.5;
+                    }
+
+                    .alert-notification .btn-close {
+                        margin-left: 1rem;
+                        flex-shrink: 0;
+                        align-self: flex-start;
+                    }
+
+                    .alert-notification.alert-success {
+                        border-left-color: var(--secondary-color);
+                        color: #155724;
+                    }
+
+                    .alert-notification.alert-danger {
+                        border-left-color: var(--danger-color);
+                        color: #721c24;
+                    }
+
+                    .alert-notification.alert-warning {
+                        border-left-color: #f6c23e;
+                        color: #856404;
+                    }
+
+                    .alert-notification.alert-info {
+                        border-left-color: #36b9cc;
+                        color: #0c5460;
+                    }
+
+                    .alert-notification.alert-success .alert-icon {
+                        color: var(--secondary-color);
+                    }
+
+                    .alert-notification.alert-danger .alert-icon {
+                        color: var(--danger-color);
+                    }
+
+                    .alert-notification.alert-warning .alert-icon {
+                        color: #f6c23e;
+                    }
+
+                    .alert-notification.alert-info .alert-icon {
+                        color: #36b9cc;
+                    }
+
+                .alert-overlay {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background-color: rgba(0, 0, 0, 0.5);
+                    z-index: 1099;
+                    opacity: 0;
+                    transition: opacity 0.3s ease;
+                    pointer-events: none;
+                }
+
+                    .alert-overlay.show {
+                        opacity: 1;
+                        pointer-events: auto;
+                    }
+
+                .form-control.is-invalid {
+                    border-color: #e74a3b;
+                }
+
+                .form-control.is-valid {
+                    border-color: #1cc88a;
+                }
+            </style>
+        }
+
+        @section Scripts {
+            <script src="~/vendor/datatables/jquery.dataTables.min.js"></script>
+            <script src="~/vendor/datatables/dataTables.bootstrap5.min.js"></script>
+            <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+            <script src="https://cdn.jsdelivr.net/npm/jsbarcode@@3.11.5/dist/JsBarcode.all.min.js"></script>
+            <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@@1.2.0/dist/xlsx.bundle.js"></script>
+
+            <script>
+                // Rights of the current role on this screen
+                const PERM = {
+                canView: @(p.CanView.ToString().ToLower()),
+                canAdd: @(p.CanAdd.ToString().ToLower()),
+                canEdit: @(p.CanEdit.ToString().ToLower()),
+                canDelete: @(p.CanDelete.ToString().ToLower())
+                };
+
+                // ---- Logged-in user's factory (server side) ----
+                const CURRENT_FACTORY_CODE = '@currentFactoryCode';
+
+                // --- PAGINATION VARIABLES ---
+                let currentPage = 1;
+                const itemsPerPage = 10;
+                let allItems = [];
+                let filteredItems = [];
+
+                let currentLocationId = '';
+
+                $(document).ready(function () {
+                initializeItemsArray();
+                loadWarehouseFilterOptions();
+
+                $('#searchForm').on('submit', function (e) {
+                e.preventDefault();
+                applyFilters();
+                });
+
+                $('#clearSearch').on('click', function () {
+                $('#locationSearch').val('');
+                applyFilters();
+                });
+
+                $('#warehouseFilterDropdown').on('change', function () {
+                applyFilters();
+                });
+
+                $('#confirmDeleteBtn').on('click', function () {
+                deleteLocation();
+                });
+                });
+
+                // --- PAGINATION FUNCTIONS ---
+
+                function initializeItemsArray() {
+                allItems = $('#locationTableBody tr').toArray();
+                filteredItems = [...allItems];
+                renderTable();
+                }
+
+                function renderTable() {
+                const tableBody = $('#locationTableBody');
+                tableBody.empty();
+
+                const totalItems = filteredItems.length;
+                const totalPages = Math.ceil(totalItems / itemsPerPage);
+
+                if (currentPage > totalPages && totalPages > 0) currentPage = totalPages;
+                if (currentPage < 1) currentPage = 1;
+
+                const startIndex = (currentPage - 1) * itemsPerPage;
+                const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+
+                const pageRows = filteredItems.slice(startIndex, endIndex);
+                pageRows.forEach(row => tableBody.append(row));
+
+                generateTableBarcodes();
+
+                $('#tableInfo').text(`Showing ${totalItems === 0 ? 0 : startIndex + 1} to ${endIndex} of ${totalItems} entries`);
+                renderPaginationControls(totalPages, currentPage);
+                }
+
+                function renderPaginationControls(totalPages, currentPage) {
+                const paginationContainer = $('#paginationControls');
+                paginationContainer.empty();
+
+                if (totalPages <= 1) return;
+
+                const createPageBtn = (page, text, active = false, disabled = false) => {
+                return `<li class="page-item ${active ? 'active' : ''} ${disabled ? 'disabled' : ''}">
+                <a class="page-link" href="#" ${disabled ? 'aria-disabled="true"' : ''}
+                ${!disabled && !active ? `onclick="changePage(${page})"` : ''}>${text}</a>
+                </li>`;
+                };
+
+                if (currentPage > 1) {
+                paginationContainer.append(createPageBtn(1, 'First'));
+                paginationContainer.append(createPageBtn(currentPage - 1, 'Previous'));
+                } else {
+                paginationContainer.append(createPageBtn(1, 'First', false, true));
+                paginationContainer.append(createPageBtn(currentPage - 1, 'Previous', false, true));
+                }
+
+                let startPage = Math.max(1, currentPage - 2);
+                let endPage = Math.min(totalPages, startPage + 4);
+
+                if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+                }
+
+                if (startPage > 1) {
+                paginationContainer.append(createPageBtn(1, '1'));
+                if (startPage > 2) {
+                paginationContainer.append('<li class="page-item disabled"><span class="page-link">...</span></li>');
+                }
+                }
+
+                for (let i = startPage; i <= endPage; i++) {
+                paginationContainer.append(createPageBtn(i, i, i === currentPage));
+                }
+
+                if (endPage < totalPages) {
+                if (endPage < totalPages - 1) {
+                paginationContainer.append('<li class="page-item disabled"><span class="page-link">...</span></li>');
+                }
+                paginationContainer.append(createPageBtn(totalPages, totalPages));
+                }
+
+                if (currentPage < totalPages) {
+                paginationContainer.append(createPageBtn(currentPage + 1, 'Next'));
+                paginationContainer.append(createPageBtn(totalPages, 'Last'));
+                } else {
+                paginationContainer.append(createPageBtn(currentPage + 1, 'Next', false, true));
+                paginationContainer.append(createPageBtn(totalPages, 'Last', false, true));
+                }
+                }
+
+                function changePage(newPage) {
+                currentPage = newPage;
+                renderTable();
+                }
+
+                function applyFilters() {
+                const searchValue = $('#locationSearch').val().toLowerCase();
+                const warehouseCode = $('#warehouseFilterDropdown').val();
+
+                filteredItems = allItems.filter(row => {
+                const $row = $(row);
+                const matchesSearch = searchValue === '' || $row.text().toLowerCase().includes(searchValue);
+                const matchesWarehouse = warehouseCode === '' || $row.data('warehouse-code') === warehouseCode;
+                return matchesSearch && matchesWarehouse;
+                });
+
+                currentPage = 1;
+                renderTable();
+                }
+
+                // --- BARCODE FUNCTIONS ---
+
+                function generateTableBarcodes() {
+                $('#locationTableBody .barcode-container').each(function () {
+                const container = $(this);
+                const sequenceNumber = container.data('sequence');
+                const factory = container.data('factory');
+                const warehouse = container.data('warehouse');
+                const rack = container.data('rack') || "";
+                const shell = container.data('shell') || "";
+                const bin = container.data('bin') || "";
+
+                JsBarcode(container.find('.barcode')[0], sequenceNumber, {
+                format: "CODE128",
+                lineColor: "#000",
+                width: 2,
+                height: 40,
+                displayValue: false
+                });
+
+                container.find('.factory-value').text(factory);
+                container.find('.warehouse-value').text(warehouse);
+
+                if (container.find('.rack-value').length) container.find('.rack-value').text(rack);
+                if (container.find('.shell-value').length) container.find('.shell-value').text(shell);
+                if (container.find('.bin-value').length) container.find('.bin-value').text(bin);
+                });
+                }
+
+                // --- DATA OPERATIONS ---
+
+                // Populates the toolbar "Warehouse" filter dropdown (list filter, not the Add/Edit form)
+                function loadWarehouseFilterOptions() {
+                if (!CURRENT_FACTORY_CODE) return;
+
+                $.get('/Location/GetWarehousesByFactory', { factoryCode: CURRENT_FACTORY_CODE })
+                .done(function (warehouses) {
+                let options = '<option value="">All Warehouses</option>';
+                (warehouses || []).forEach(function (w) {
+                options += `<option value="${w.wareHouseCode}">${w.wareHouseName}</option>`;
+                });
+                $('#warehouseFilterDropdown').html(options);
+                });
+                }
+
+                // Always loads warehouses of the LOGGED-IN factory
+                function loadWarehouses(selectedWarehouseCode) {
+                const warehouseDropdown = $('#WarehouseDropdown');
+
+                if (!CURRENT_FACTORY_CODE) {
+                warehouseDropdown.html('<option value="">-- Select Warehouse --</option>').prop('disabled', true);
+                return;
+                }
+
+                warehouseDropdown.html('<option value="">Loading warehouses...</option>').prop('disabled', true);
+
+                $.get('/Location/GetWarehousesByFactory', { factoryCode: CURRENT_FACTORY_CODE })
+                .done(function (warehouses) {
+                if (warehouses && warehouses.length > 0) {
+                let options = '<option value="">-- Select Warehouse --</option>';
+                warehouses.forEach(function (w) {
+                const selected = (selectedWarehouseCode && w.wareHouseCode === selectedWarehouseCode) ? 'selected' : '';
+                options += `<option value="${w.wareHouseCode}" ${selected}>${w.wareHouseName}</option>`;
+                });
+                warehouseDropdown.html(options).prop('disabled', false);
+                } else {
+                warehouseDropdown.html('<option value="">No warehouses found</option>').prop('disabled', true);
+                }
+                })
+                .fail(function () {
+                warehouseDropdown.html('<option value="">Error loading warehouses</option>').prop('disabled', true);
+                });
+                }
+
+                function exportToExcel() {
+                const data = [];
+                const headers = ['Status', 'Factory', 'Warehouse', 'Sequence No.', 'Rack', 'Shell', 'Bin', 'Barcode'];
+                data.push(headers);
+
+                $(filteredItems).each(function () {
+                const row = $(this);
+                let statusText = row.find('td:eq(0)').text().trim();
+                statusText = statusText.includes('Active') ? 'Active' : 'Inactive';
+
+                const factory = row.find('td:eq(1)').text().trim();
+                const warehouse = row.find('td:eq(2)').text().trim();
+                const sequence = row.find('td:eq(3)').text().trim();
+                const rack = row.find('td:eq(4)').text().trim();
+                const shell = row.find('td:eq(5)').text().trim();
+                const bin = row.find('td:eq(6)').text().trim();
+                const barcode = row.find('.barcode-container').data('sequence');
+
+                data.push([statusText, factory, warehouse, sequence, rack, shell, bin, barcode]);
+                });
+
+                const ws = XLSX.utils.json_to_sheet([], { skipHeader: true });
+                XLSX.utils.sheet_add_aoa(ws, data, { origin: "A1" });
+
+                const range = XLSX.utils.decode_range(ws['!ref']);
+                for (let R = range.s.r; R <= range.e.r; ++R) {
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
+                if (!ws[cellRef]) continue;
+
+                if (R === 0) {
+                ws[cellRef].s = {
+                font: { bold: true, color: { rgb: "FFFFFF" }, name: "Calibri" },
+                fill: { fgColor: { rgb: "4E73DF" } },
+                alignment: { horizontal: "center", vertical: "center" },
+                border: {
+                top: { style: "thin", color: { rgb: "000000" } },
+                bottom: { style: "thin", color: { rgb: "000000" } },
+                left: { style: "thin", color: { rgb: "000000" } },
+                right: { style: "thin", color: { rgb: "000000" } }
+                }
+                };
+                } else {
+                ws[cellRef].s = {
+                font: { name: "Calibri" },
+                alignment: { horizontal: "center", vertical: "center" },
+                border: {
+                top: { style: "thin", color: { rgb: "CCCCCC" } },
+                bottom: { style: "thin", color: { rgb: "CCCCCC" } },
+                left: { style: "thin", color: { rgb: "CCCCCC" } },
+                right: { style: "thin", color: { rgb: "CCCCCC" } }
+                }
+                };
+                }
+                }
+                }
+
+                const colWidths = data[0].map((_, colIndex) =>
+                Math.max(...data.map(row => (row[colIndex] ? row[colIndex].toString().length : 10)))
+                );
+                ws['!cols'] = colWidths.map(w => ({ wch: w + 2 }));
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Locations');
+                const currentDate = new Date().toISOString().slice(0, 10);
+                XLSX.writeFile(wb, `Location_Management_${currentDate}.xlsx`);
+                }
+
+                // --- PRINT FUNCTIONALITY ---
+                // Each label is drawn into its own canvas. This avoids Chrome allowing
+                // transformed HTML from the following label to bleed onto the current page.
+
+                function getVisibleBarcodeRecords() {
+                return filteredItems.map(function (item) {
+                const container = $(item).find('.barcode-container');
+                return {
+                sequenceNumber: String(container.data('sequence') || ''),
+                factory: String(container.data('factory') || ''),
+                warehouse: String(container.data('warehouse') || ''),
+                rack: String(container.data('rack') || ''),
+                shell: String(container.data('shell') || ''),
+                bin: String(container.data('bin') || '')
+                };
+                });
+                }
+
+                function drawCenteredText(ctx, text, x, y, font, maxWidth) {
+                ctx.save();
+                ctx.font = font;
+                ctx.fillStyle = '#000';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(text || ''), x, y, maxWidth);
+                ctx.restore();
+                }
+
+                function createBarcodeCanvas(record) {
+                // Zebra ZT231 is 300 dpi. Canvas dimensions match 3.65in x 5.618in.
+                const portraitWidth = 1095;
+                const portraitHeight = 1685;
+                const landscapeWidth = portraitHeight;
+                const landscapeHeight = portraitWidth;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = portraitWidth;
+                canvas.height = portraitHeight;
+                canvas.className = 'print-label-canvas';
+
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, portraitWidth, portraitHeight);
+
+                // Thick border inset from the edge so the printer does not clip it.
+                ctx.save();
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 12;
+                ctx.strokeRect(8, 8, portraitWidth - 16, portraitHeight - 16);
+                ctx.restore();
+
+                // Rotate once inside the canvas. Nothing can render outside this canvas.
+                ctx.save();
+                ctx.translate(portraitWidth, 0);
+                ctx.rotate(Math.PI / 2);
+
+                const barcodeCanvas = document.createElement('canvas');
+                JsBarcode(barcodeCanvas, record.sequenceNumber, {
+                format: 'CODE128',
+                lineColor: '#000',
+                background: '#fff',
+                width: 6,
+                height: 260,
+                displayValue: false,
+                margin: 0
+                });
+
+                const barcodeMaxWidth = 900;
+                const barcodeMaxHeight = 260;
+                const barcodeScale = Math.min(
+                barcodeMaxWidth / barcodeCanvas.width,
+                barcodeMaxHeight / barcodeCanvas.height
+                );
+                const barcodeWidth = barcodeCanvas.width * barcodeScale;
+                const barcodeHeight = barcodeCanvas.height * barcodeScale;
+                ctx.drawImage(
+                barcodeCanvas,
+                (landscapeWidth - barcodeWidth) / 2,
+                70,
+                barcodeWidth,
+                barcodeHeight
+                );
+
+                drawCenteredText(
+                ctx,
+                record.sequenceNumber,
+                landscapeWidth / 2,
+                380,
+                'bold 58px Arial',
+                700
+                );
+
+                // Factory and warehouse information
+                drawCenteredText(ctx, 'Fact:', landscapeWidth * 0.30, 485, '36px Arial', 300);
+                drawCenteredText(ctx, record.factory, landscapeWidth * 0.30, 545, 'bold 42px Arial', 650);
+                drawCenteredText(ctx, 'WH:', landscapeWidth * 0.70, 485, '36px Arial', 250);
+                drawCenteredText(ctx, record.warehouse, landscapeWidth * 0.70, 545, 'bold 42px Arial', 650);
+
+                // Only create columns that have values, then distribute them evenly.
+                const locationParts = [
+                { label: 'RACK:', value: record.rack },
+                { label: 'SHELL:', value: record.shell },
+                { label: 'BIN:', value: record.bin }
+                ].filter(function (part) {
+                return part.value && part.value.trim();
+                });
+
+                locationParts.forEach(function (part, index) {
+                const x = landscapeWidth * (index + 1) / (locationParts.length + 1);
+                drawCenteredText(ctx, part.label, x, 720, 'bold 58px Arial', 450);
+                drawCenteredText(ctx, part.value, x, 900, '900 180px Arial', 480);
+                });
+
+                ctx.restore();
+                return canvas;
+                }
+
+                // Small label for small racks: 16 cm x 2.2 cm strip (300 dpi =
+                // 1890 x 260 px), landscape, no rotation. Barcode + ref no on the
+                // left, Rack / Shell / Bin values large on the right.
+                function createSmallBarcodeCanvas(record) {
+                const W = 1890, H = 260;
+                const canvas = document.createElement('canvas');
+                canvas.width = W;
+                canvas.height = H;
+                canvas.className = 'print-label-canvas small-label';
+
+                const ctx = canvas.getContext('2d');
+                // Label colour: #FFF64D (CMYK 0 / 4 / 70 / 0)
+                const LABEL_YELLOW = '#FFF64D';
+                ctx.fillStyle = LABEL_YELLOW;
+                ctx.fillRect(0, 0, W, H);
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 6;
+                ctx.strokeRect(4, 4, W - 8, H - 8);
+
+                // Scanner-friendly: the widest WHOLE-pixel module width that fits
+                // (bars never get resampled/blurred by fractional scaling), drawn
+                // at native size with a white quiet zone on both sides (scanners
+                // need ~10 modules of blank space to find the barcode's edges).
+                const maxW = 720, quiet = 40, barH = 135;
+                const barcodeCanvas = document.createElement('canvas');
+                for (let mw = 6; mw >= 2; mw--) {
+                JsBarcode(barcodeCanvas, record.sequenceNumber, {
+                format: 'CODE128', lineColor: '#000', background: LABEL_YELLOW,
+                width: mw, height: barH, displayValue: false, margin: 0
+                });
+                if (barcodeCanvas.width <= maxW - 2 * quiet) break;
+                }
+                const bw = barcodeCanvas.width, bh = barcodeCanvas.height;
+                ctx.fillStyle = LABEL_YELLOW;
+                ctx.fillRect(30, 18, maxW, bh + 8);
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(barcodeCanvas, 30 + (maxW - bw) / 2, 22);
+
+                drawCenteredText(ctx, record.sequenceNumber, 30 + maxW / 2, 188, 'bold 42px Arial', maxW);
+                drawCenteredText(ctx, (record.factory || '') + (record.warehouse ? '  |  ' + record.warehouse : ''),
+                30 + maxW / 2, 232, '30px Arial', maxW);
+
+                // divider
+                ctx.fillStyle = '#000';
+                ctx.fillRect(790, 20, 4, H - 40);
+
+                const parts = [
+                { label: 'RACK', value: record.rack },
+                { label: 'SHELL', value: record.shell },
+                { label: 'BIN', value: record.bin }
+                ].filter(function (p) { return p.value && p.value.trim(); });
+                const areaX = 800, areaW = W - areaX - 20;
+                parts.forEach(function (p, i) {
+                const x = areaX + areaW * (i + 0.5) / parts.length;
+                drawCenteredText(ctx, p.label + ':', x, 55, 'bold 40px Arial', areaW / parts.length - 20);
+                drawCenteredText(ctx, p.value, x, 160, '900 130px Arial', areaW / parts.length - 20);
+                });
+                return canvas;
+                }
+
+                function printBarcodeRecords(records, small) {
+                if (!records || records.length === 0) {
+                showAlert('There are no barcodes to print.', 'warning', 'Nothing to Print');
+                return;
+                }
+
+                const originalContent = $('body').html();
+                const printStyle = document.createElement('style');
+                printStyle.id = 'barcodeCanvasPrintStyle';
+                printStyle.textContent = small ? `
+                @@media print {
+                @@page { size: 16cm 2.2cm; margin: 0; }
+                html, body { width: 16cm !important; height: auto !important; margin: 0 !important; padding: 0 !important; background: #FFF64D !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                .print-label-canvas { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                .print-label-canvas {
+                display: block !important; width: 16cm !important; height: 2.2cm !important;
+                margin: 0 !important; padding: 0 !important;
+                break-before: page; page-break-before: always; break-inside: avoid; page-break-inside: avoid;
+                }
+                .print-label-canvas:first-child { break-before: auto; page-break-before: auto; }
+                }` : `
+                @@media print {
+                @@page { size: 3.65in 5.618in; margin: 0; }
+
+                html, body {
+                width: 3.65in !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+                }
+
+                .print-label-canvas {
+                display: block !important;
+                width: 3.65in !important;
+                height: 5.618in !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                break-before: page;
+                page-break-before: always;
+                break-inside: avoid;
+                page-break-inside: avoid;
+                }
+
+                .print-label-canvas:first-child {
+                break-before: auto;
+                page-break-before: auto;
+                }
+                }`;
+
+                document.head.appendChild(printStyle);
+                document.body.innerHTML = '';
+
+                records.forEach(function (record) {
+                document.body.appendChild(small ? createSmallBarcodeCanvas(record) : createBarcodeCanvas(record));
+                });
+
+                // Two animation frames ensure every canvas is painted before preview opens.
+                requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                window.print();
+
+                printStyle.remove();
+                $('body').html(originalContent);
+                initializeItemsArray();
+                });
+                });
+                }
+
+                function printAllBarcodes() {
+                printBarcodeRecords(getVisibleBarcodeRecords());
+                }
+
+                function printAllSmallBarcodes() {
+                printBarcodeRecords(getVisibleBarcodeRecords(), true);
+                }
+
+                function printSmallBarcode(sequenceNumber, factory, warehouse, rack, shell, bin) {
+                printBarcodeRecords([{
+                sequenceNumber: String(sequenceNumber || ''),
+                factory: String(factory || ''),
+                warehouse: String(warehouse || ''),
+                rack: String(rack || ''),
+                shell: String(shell || ''),
+                bin: String(bin || '')
+                }], true);
+                }
+
+                function printBarcode(sequenceNumber, factory, warehouse, rack, shell, bin) {
+                printBarcodeRecords([{
+                sequenceNumber: String(sequenceNumber || ''),
+                factory: String(factory || ''),
+                warehouse: String(warehouse || ''),
+                rack: String(rack || ''),
+                shell: String(shell || ''),
+                bin: String(bin || '')
+                }]);
+                }
+
+                // --- MODAL FORMS ---
+
+                function showAddLocationForm() {
+                if (!PERM.canAdd) {
+                showAlert('You do not have permission to add on this screen.', 'warning', 'Not allowed');
+                return;
+                }
+
+                currentLocationId = '';
+                $('#locationModalLabel').text('Add New Location');
+                $('#submitButtonText').text('Save Location');
+                $('#locationForm')[0].reset();
+                $('#locationForm').removeClass('was-validated');
+                $('#LocationID').val('0');
+                $('#ActiveStatus').prop('checked', true);
+
+                // Factory is fixed -> just load its warehouses straight away
+                $('#FactoryDropdown').val(CURRENT_FACTORY_CODE);
+                $('#FactoryCodeHidden').val(CURRENT_FACTORY_CODE);
+                loadWarehouses();
+
+                $('#RackName, #ShellName, #BinName').removeClass('is-valid is-invalid');
+                $('#auditInfo').html('');
+                $('#locationModal').modal('show');
+                }
+
+                function showEditLocationForm(id, factoryCode, warehouseCode, sequenceNumber, rackName, shellName, binName, activeStatus, createdBy, createdOn, modifiedBy, lastUpdated) {
+                if (!PERM.canEdit) {
+                showAlert('You do not have permission to edit on this screen.', 'warning', 'Not allowed');
+                return;
+                }
+
+                currentLocationId = id;
+                $('#locationModalLabel').text('Edit Location');
+                $('#submitButtonText').text('Update Location');
+                $('#LocationID').val(id);
+                $('#RackName').val(rackName);
+                $('#ShellName').val(shellName);
+                $('#BinName').val(binName);
+                $('#ActiveStatus').prop('checked', activeStatus === 'True');
+                $('#locationForm').removeClass('was-validated');
+
+                $('#FactoryDropdown').val(CURRENT_FACTORY_CODE);
+                $('#FactoryCodeHidden').val(CURRENT_FACTORY_CODE);
+                loadWarehouses(warehouseCode);
+
+                $('#RackName, #ShellName, #BinName').removeClass('is-valid is-invalid');
+
+                // Show who created / last modified this record
+                $('#auditInfo').html(`
+                Saved by: <strong>${createdBy || '-'}</strong>
+                ${createdOn ? '(' + new Date(createdOn).toLocaleString() + ')' : ''}<br>
+                Last edited by: <strong>${modifiedBy || '-'}</strong>
+                ${lastUpdated ? '(' + new Date(lastUpdated).toLocaleString() + ')' : ''}
+                `);
+
+                $('#locationModal').modal('show');
+                }
+
+                function confirmLocationDelete(id, name) {
+                if (!PERM.canDelete) {
+                showAlert('You do not have permission to delete on this screen.', 'warning', 'Not allowed');
+                return;
+                }
+
+                currentLocationId = id;
+                $('#deleteMessage').html(`Are you sure you want to delete location <strong>${name}</strong>? This action cannot be undone.`);
+                $('#deleteModal').modal('show');
+                }
+
+                function deleteLocation() {
+                $.ajax({
+                url: `/Location/Delete/${currentLocationId}`,
+                type: 'POST',
+                headers: {
+                'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                },
+                success: function () {
+                $('#deleteModal').modal('hide');
+                showAlert('Location has been deleted successfully.', 'success', 'Delete Successful');
+                setTimeout(() => window.location.reload(), 1500);
+                },
+                error: function (xhr) {
+                $('#deleteModal').modal('hide');
+                showAlert(`Failed to delete location: ${xhr.responseText}`, 'danger', 'Delete Failed');
+                }
+                });
+                }
+
+                function validateOptionalField(field) {
+                const value = field.value.trim();
+                field.classList.remove('is-invalid');
+                field.classList.add('is-valid');
+                return true;
+                }
+
+                function submitLocationForm() {
+                const submitBtn = $('#submitButtonText');
+                const spinner = $('#submitButtonSpinner');
+
+                const factoryCode = $('#FactoryCodeHidden').val();   // from logged-in user
+                const warehouseCode = $('#WarehouseDropdown').val();
+
+                if (!factoryCode) {
+                showAlert('Your session has expired. Please login again.', 'danger', 'Session Expired');
+                return;
+                }
+
+                if (!warehouseCode) {
+                showAlert('Please select a warehouse', 'warning', 'Validation Error');
+                return;
+                }
+
+                const rackName = ($('#RackName').val() || '').trim();
+                const shellName = ($('#ShellName').val() || '').trim();
+                const binName = ($('#BinName').val() || '').trim();
+
+                if (!rackName && !shellName && !binName) {
+                showAlert('Please provide at least one of: Rack Name, Shell Name, or Bin Name.', 'warning', 'Validation Error');
+                return;
+                }
+
+                submitBtn.hide();
+                spinner.show();
+
+                const formData = {
+                LocationID: $('#LocationID').val(),
+                FactoryCode: factoryCode,
+                WareHouseCode: warehouseCode,
+                RackName: rackName || null,
+                ShellName: shellName || null,
+                BinName: binName || null,
+                ActiveStatus: $('#ActiveStatus').is(':checked'),
+                __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+                };
+
+                const isUpdate = formData.LocationID !== '0';
+                const url = isUpdate ? '/Location/Edit' : '/Location/Create';
+
+                $.ajax({
+                url: url,
+                type: 'POST',
+                data: formData,
+                success: function () {
+                spinner.hide();
+                submitBtn.show();
+                $('#locationModal').modal('hide');
+
+                const action = isUpdate ? 'updated' : 'saved';
+                showAlert(`Location has been ${action} successfully.`, 'success', 'Operation Successful');
+                setTimeout(() => window.location.reload(), 1500);
+                },
+                error: function (xhr) {
+                spinner.hide();
+                submitBtn.show();
+                const errorMsg = xhr.responseJSON?.message || xhr.responseText || 'An unknown error occurred';
+                showAlert(errorMsg, 'danger', 'Operation Failed');
+                }
+                });
+                }
+
+                function showAlert(message, type, title = '') {
+                const alertId = 'alert-' + Date.now();
+                let iconClass;
+
+                switch (type) {
+                case 'success':
+                iconClass = 'fas fa-check-circle';
+                title = title || 'Success!';
+                break;
+                case 'danger':
+                iconClass = 'fas fa-times-circle';
+                title = title || 'Error!';
+                break;
+                case 'warning':
+                iconClass = 'fas fa-exclamation-triangle';
+                title = title || 'Warning!';
+                break;
+                default:
+                iconClass = 'fas fa-info-circle';
+                title = title || 'Info';
+                }
+
+                if ($('.alert-overlay').length === 0) {
+                $('body').append('<div class="alert-overlay"></div>');
+                }
+
+                const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                <div class="alert-icon"><i class="${iconClass}"></i></div>
+                <div class="alert-content">
+                <div class="alert-title">${title}</div>
+                <div class="alert-message">${message}</div>
+                </div>
+                <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>`;
+
+                $('body').append(alertHtml);
+                $('.alert-overlay').addClass('show');
+
+                setTimeout(() => $(`#${alertId}`).addClass('show'), 10);
+
+                if (type === 'success') {
+                setTimeout(() => removeAlert(alertId), 5000);
+                }
+                }
+
+                function removeAlert(alertId) {
+                const alertElement = $(`#${alertId}`);
+                if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+
+                setTimeout(() => {
+                alertElement.remove();
+                if ($('.alert-notification').length === 0) {
+                $('.alert-overlay').remove();
+                }
+                }, 300);
+                }
+                }
+            </script>
+        }

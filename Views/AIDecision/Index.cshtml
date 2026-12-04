@@ -1,0 +1,284 @@
+@model StoresManagementSystem.Models.AIDecisionViewModel
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Based Decision — StoresMS Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #2563eb;
+            --dark: #1e293b;
+            --gray: #64748b;
+            --gray-light: #e2e8f0;
+            --ai: #7c3aed;
+            --ai-dark: #6d28d9;
+            --ai-light: #ede9fe;
+            --danger: #ef4444;
+            --danger-bg: #fef2f2;
+            --warning: #f59e0b;
+            --warning-bg: #fffbeb;
+            --amber: #d97706;
+            --amber-bg: #fef3c7;
+            --success: #10b981;
+            --success-bg: #d1fae5;
+            --info: #3b82f6;
+            --info-bg: #dbeafe;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f1f5f9;
+            color: var(--dark);
+            line-height: 1.6;
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 0 20px 40px; }
+
+        nav {
+            background: linear-gradient(135deg, var(--ai), var(--ai-dark));
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 12px;
+            margin: 15px 0 20px;
+            box-shadow: 0 4px 20px rgba(124, 58, 237, 0.25);
+        }
+        nav .nav-left-group { display: flex; align-items: center; gap: 12px; }
+        nav h2 { color: #fff; font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .btn-home-nav {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 34px; height: 34px; border-radius: 50%;
+            background: rgba(255,255,255,0.18); color: #fff; text-decoration: none;
+            font-size: 0.95rem; transition: all 0.3s ease;
+        }
+        .btn-home-nav:hover { background: rgba(255,255,255,0.35); transform: translateY(-2px); }
+        nav .generated-on { color: rgba(255,255,255,0.85); font-size: 0.78rem; }
+
+        .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--gray); margin-bottom: 14px; }
+        .breadcrumb a { color: var(--ai); text-decoration: none; font-weight: 500; }
+        .breadcrumb a:hover { text-decoration: underline; }
+        .breadcrumb .sep { color: var(--gray-light); }
+
+        .page-header { margin-bottom: 14px; }
+        .page-header h1 { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .page-header h1 i { color: var(--ai); }
+        .page-header p { color: var(--gray); font-size: 0.85rem; margin-top: 4px; }
+
+        .disclaimer {
+            background: var(--ai-light); border: 1px solid #ddd6fe; color: #5b21b6;
+            border-radius: 10px; padding: 10px 16px; font-size: 0.8rem; margin-bottom: 20px;
+            display: flex; align-items: center; gap: 8px;
+        }
+
+        .tab-nav {
+            display: flex; gap: 5px; background: #fff; border-radius: 12px; padding: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--gray-light);
+            margin-bottom: 20px; max-width: 420px;
+        }
+        .tab-btn {
+            flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 10px 16px; border: none; border-radius: 9px; font-size: 0.88rem; font-weight: 600;
+            font-family: inherit; cursor: pointer; background: transparent; color: var(--gray);
+            transition: all 0.25s ease;
+        }
+        .tab-btn:hover { color: var(--dark); }
+        .tab-btn.active { background: linear-gradient(135deg, var(--ai), var(--ai-dark)); color: #fff; box-shadow: 0 4px 14px rgba(124,58,237,0.3); }
+
+        .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 22px; }
+        .summary-card {
+            background: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            border: 1px solid var(--gray-light); display: flex; align-items: center; gap: 12px;
+        }
+        .summary-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+        .summary-icon.red { background: var(--danger-bg); color: var(--danger); }
+        .summary-icon.amber { background: var(--amber-bg); color: var(--amber); }
+        .summary-icon.blue { background: var(--info-bg); color: var(--info); }
+        .summary-icon.green { background: var(--success-bg); color: var(--success); }
+        .summary-content h3 { font-size: 1.3rem; font-weight: 700; }
+        .summary-content p { font-size: 0.72rem; color: var(--gray); text-transform: uppercase; letter-spacing: 0.4px; }
+
+        .table-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--gray-light); margin-bottom: 24px; overflow: hidden; }
+        .table-card-header { padding: 14px 20px; border-bottom: 1px solid var(--gray-light); display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, var(--ai-light), #fff); flex-wrap: wrap; gap: 8px; }
+        .table-card-header h3 { font-size: 0.98rem; font-weight: 700; color: var(--ai-dark); display: flex; align-items: center; gap: 8px; }
+        .table-card-header p { font-size: 0.75rem; color: var(--gray); width: 100%; }
+        .count-badge { font-size: 0.7rem; padding: 2px 10px; border-radius: 20px; font-weight: 600; color: #fff; background: var(--ai); }
+
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        thead { background: #f8fafc; }
+        thead th { padding: 10px 16px; text-align: left; font-size: 0.72rem; font-weight: 700; color: var(--gray); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid var(--gray-light); white-space: nowrap; }
+        tbody tr { border-bottom: 1px solid #f1f5f9; }
+        tbody tr:hover { background: #faf8ff; }
+        tbody td { padding: 10px 16px; font-size: 0.84rem; white-space: nowrap; }
+        tbody td.wrap { white-space: normal; }
+
+        .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+        .badge.critical { background: var(--danger-bg); color: var(--danger); }
+        .badge.high { background: var(--amber-bg); color: var(--amber); }
+        .badge.medium { background: #fef9c3; color: #a16207; }
+        .badge.shortage { background: var(--danger-bg); color: var(--danger); }
+        .badge.excess { background: var(--info-bg); color: var(--info); }
+        .badge.balanced { background: var(--success-bg); color: var(--success); }
+        .badge.up { background: var(--success-bg); color: var(--success); }
+        .badge.down { background: var(--danger-bg); color: var(--danger); }
+        .badge.flat { background: #f1f5f9; color: var(--gray); }
+        .badge.new { background: var(--info-bg); color: var(--info); }
+        .badge.stopped { background: #f1f5f9; color: var(--gray); }
+
+        .empty-state { padding: 40px 20px; text-align: center; color: var(--gray); }
+        .empty-state i { font-size: 1.8rem; color: var(--gray-light); margin-bottom: 8px; }
+        .empty-state p { font-size: 0.85rem; }
+
+        .pagination {
+            display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+            padding: 12px 20px; border-top: 1px solid var(--gray-light);
+        }
+        .pagination .page-info { font-size: 0.75rem; color: var(--gray); margin-right: auto; }
+        .pagination .page-btn {
+            min-width: 30px; height: 30px; padding: 0 8px; border: 1px solid var(--gray-light);
+            background: #fff; color: var(--dark); border-radius: 6px; font-size: 0.8rem;
+            font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.2s ease;
+        }
+        .pagination .page-btn:hover:not(:disabled) { border-color: var(--ai); color: var(--ai); }
+        .pagination .page-btn.active { background: var(--ai); border-color: var(--ai); color: #fff; }
+        .pagination .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        @@media (max-width: 768px) {
+            .tab-btn { padding: 10px 10px; font-size: 0.8rem; }
+            .summary { grid-template-columns: repeat(2, 1fr); }
+            nav { flex-direction: column; gap: 8px; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <nav>
+        <div class="nav-left-group">
+            <h2><i class="fas fa-brain"></i> AI Based Decision</h2>
+            <a href="/Home/Index" class="btn-home-nav" title="Go to Home"><i class="fas fa-home"></i></a>
+        </div>
+        <span class="generated-on"><i class="far fa-clock"></i> Generated @Model.GeneratedOn.ToString("dd-MMM-yyyy HH:mm")</span>
+    </nav>
+
+    <div class="breadcrumb">
+        <a href="/Home/Index">Home</a>
+        <span class="sep">/</span>
+        <span>Analytics &amp; Reports</span>
+        <span class="sep">/</span>
+        <span>AI Based Decision</span>
+    </div>
+
+    <div class="page-header">
+        <h1><i class="fas fa-brain"></i> AI Based Decision</h1>
+        <p>Automated, data-driven insights to support stock and purchasing decisions.</p>
+    </div>
+
+    <div class="disclaimer">
+        <i class="fas fa-circle-info"></i>
+        Computed live from actual stock, issuance and requirement data (last 90 days of movement). Rule-based analysis, not a trained prediction model — treat as a decision aid, not a final answer.
+    </div>
+
+    <div class="tab-nav">
+        <button class="tab-btn active" id="tabFabric" onclick="showType('fabric')"><i class="fas fa-scroll"></i> Fabric</button>
+        <button class="tab-btn" id="tabAccessories" onclick="showType('accessories')"><i class="fas fa-shapes"></i> Accessories</button>
+    </div>
+
+    <partial name="_TypeInsights" model="Model.Fabric"
+             view-data="@(new ViewDataDictionary(ViewData) { ["Id"] = "fabric", ["Label"] = "Fabric", ["Visible"] = true })" />
+
+    <partial name="_TypeInsights" model="Model.Accessories"
+             view-data="@(new ViewDataDictionary(ViewData) { ["Id"] = "accessories", ["Label"] = "Accessories", ["Visible"] = false })" />
+
+</div>
+
+<script>
+    function showType(type) {
+        document.getElementById('section-fabric').style.display = type === 'fabric' ? '' : 'none';
+        document.getElementById('section-accessories').style.display = type === 'accessories' ? '' : 'none';
+        document.getElementById('tabFabric').classList.toggle('active', type === 'fabric');
+        document.getElementById('tabAccessories').classList.toggle('active', type === 'accessories');
+    }
+
+    // ── Client-side pagination for every insight table (10 rows/page) ──
+    function paginateTable(tableId, pageSize) {
+        var table = document.getElementById(tableId);
+        if (!table) return;
+        var tbody = table.querySelector('tbody');
+        if (!tbody) return;
+        var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+        var pgContainer = document.getElementById('pg-' + tableId);
+        if (rows.length === 0) { if (pgContainer) pgContainer.remove(); return; }
+        if (rows.length <= pageSize) { if (pgContainer) pgContainer.remove(); return; }
+
+        var currentPage = 1;
+        var totalPages = Math.ceil(rows.length / pageSize);
+
+        function render() {
+            rows.forEach(function (row, idx) {
+                var page = Math.floor(idx / pageSize) + 1;
+                row.style.display = (page === currentPage) ? '' : 'none';
+            });
+            renderControls();
+        }
+
+        function renderControls() {
+            if (!pgContainer) return;
+            pgContainer.innerHTML = '';
+
+            var info = document.createElement('span');
+            info.className = 'page-info';
+            info.textContent = 'Page ' + currentPage + ' of ' + totalPages + ' (' + rows.length + ' items)';
+            pgContainer.appendChild(info);
+
+            var prev = document.createElement('button');
+            prev.type = 'button';
+            prev.className = 'page-btn';
+            prev.innerHTML = '<i class="fas fa-chevron-left"></i>';
+            prev.disabled = currentPage === 1;
+            prev.onclick = function () { currentPage--; render(); };
+            pgContainer.appendChild(prev);
+
+            var maxButtons = 7;
+            var start = Math.max(1, currentPage - 3);
+            var end = Math.min(totalPages, start + maxButtons - 1);
+            start = Math.max(1, end - maxButtons + 1);
+            for (var p = start; p <= end; p++) {
+                (function (pageNum) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'page-btn' + (pageNum === currentPage ? ' active' : '');
+                    btn.textContent = pageNum;
+                    btn.onclick = function () { currentPage = pageNum; render(); };
+                    pgContainer.appendChild(btn);
+                })(p);
+            }
+
+            var next = document.createElement('button');
+            next.type = 'button';
+            next.className = 'page-btn';
+            next.innerHTML = '<i class="fas fa-chevron-right"></i>';
+            next.disabled = currentPage === totalPages;
+            next.onclick = function () { currentPage++; render(); };
+            pgContainer.appendChild(next);
+        }
+
+        render();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        ['fabric', 'accessories'].forEach(function (type) {
+            ['reorder', 'trend', 'slow', 'gap'].forEach(function (section) {
+                paginateTable('tbl-' + type + '-' + section, 10);
+            });
+        });
+    });
+</script>
+</body>
+</html>

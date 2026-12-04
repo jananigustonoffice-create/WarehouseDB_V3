@@ -1,0 +1,1297 @@
+﻿@model IEnumerable<StoresManagementSystem.Models.ItemMaster>
+@inject StoresManagementSystem.Services.IPermissionService Perms
+
+@{
+    ViewData["Title"] = "Item Master Management";
+
+    // Rights of the logged-in user's role on the ITEM screen
+    var p = await Perms.GetFlagsAsync(User, "ITEM");
+
+    // Logged-in username (shown in the UI and saved by the controller)
+    var currentUser = User?.Identity?.Name ?? "SYSTEM";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Item Master Management</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+        @if (p.CanAdd)
+        {
+            <button type="button" class="btn btn-light btn-icon-split" onclick="showAddItemForm()">
+                <span class="icon text-white-50"><i class="fas fa-plus"></i></span>
+                <span class="text">Add New Item</span>
+            </button>
+        }
+    </div>
+
+    <!-- Alert Container -->
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Item Master tabs: Item List (manage all items) vs Accessories Summary
+         (Received/Update/Issue/Hold/Reject/Balance Qty - Accessories only,
+         since Fabric has no Update Qty column and no clean Hold/Reject rule). -->
+    <ul class="nav nav-tabs mb-3" id="itemMasterTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-btn-itemlist" data-bs-toggle="tab" data-bs-target="#tab-itemlist"
+                    type="button" role="tab" aria-controls="tab-itemlist" aria-selected="true">
+                <i class="fas fa-cube me-1"></i>Item List
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-btn-accsummary" data-bs-toggle="tab" data-bs-target="#tab-accsummary"
+                    type="button" role="tab" aria-controls="tab-accsummary" aria-selected="false"
+                    onclick="if (!accSummaryLoaded) { accSummaryLoaded = true; loadAccSummary(1); }">
+                <i class="fas fa-boxes-stacked me-1"></i>Accessories Summary
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="itemMasterTabContent">
+    <div class="tab-pane fade show active" id="tab-itemlist" role="tabpanel" aria-labelledby="tab-btn-itemlist">
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <div>
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-cube me-2"></i>Item List
+                </h6>
+            </div>
+            <div class="d-flex">
+                <!-- Item Type Filter -->
+                <div class="me-3">
+                    <select id="itemTypeFilter" class="form-select form-select-sm" style="min-width: 160px;" aria-label="Filter by item type">
+                        <option value="">All Item Types</option>
+                        <option value="Fabric">Fabric</option>
+                        <option value="Accessories">Accessories</option>
+                    </select>
+                </div>
+                <!-- Search Form -->
+                <div class="me-3">
+                    <form id="searchForm" class="d-flex" onsubmit="event.preventDefault(); loadItems(1);">
+                        <div class="input-group">
+                            <input type="text" id="itemSearch" class="form-control form-control-sm"
+                                   placeholder="Search by item name or code..." aria-label="Search">
+                            <button class="btn btn-primary btn-sm" type="submit">
+                                <i class="fas fa-search"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm" type="button" id="clearSearch" title="Clear search">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <button class="btn btn-sm btn-outline-success me-2" onclick="exportToExcel()">
+                    <i class="fas fa-file-excel me-1"></i> Export to Excel
+                </button>
+                <!-- Gear dropdown -->
+                <div class="dropdown no-arrow">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="dropdownMenuButton"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="dropdownMenuButton">
+                        <li><h6 class="dropdown-header">Actions</h6></li>
+                        @if (p.CanAdd)
+                        {
+                            <li><a class="dropdown-item" href="#" onclick="showAddItemForm()"><i class="fas fa-plus me-2"></i>Add Item</a></li>
+                        }
+                        <li><a class="dropdown-item" href="#" onclick="exportToExcel()"><i class="fas fa-file-export me-2"></i>Export Data</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" onclick="refreshTable()"><i class="fas fa-sync-alt me-2"></i>Refresh</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="itemTable" width="100%" cellspacing="0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Item Code</th>
+                            <th>Item Name</th>
+                            <th>Item Type</th>
+                            <th>Category</th>
+                            <th>SubCategory</th>
+                            <th>Quality</th>
+                            <th>Color</th>
+                            <th>UOM</th>
+                            <th class="text-end">Total Qty</th>
+                            <th class="text-end">Issued Qty</th>
+                            <th class="text-end">Return Qty</th>
+                            <th class="text-end">Available Qty</th>
+                            <th>Audit (User)</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemTableBody">
+                        <tr><td colspan="14" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div> Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pagination Controls -->
+        <div class="card-footer bg-white py-3">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <span class="text-muted" id="tableInfo">Loading...</span>
+                </div>
+                <div class="col-md-6">
+                    <nav class="float-end">
+                        <ul class="pagination mb-0" id="paginationControls"></ul>
+                    </nav>
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-md-6">
+                    <label class="text-muted me-2">Rows per page:</label>
+                    <select id="pageSizeSelect" class="form-select form-select-sm d-inline-block w-auto">
+                        <option value="5">5</option>
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- ============ Accessories Summary tab ============ -->
+    <div class="tab-pane fade" id="tab-accsummary" role="tabpanel" aria-labelledby="tab-btn-accsummary">
+        <div class="card border-0 shadow-lg overflow-hidden">
+            <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-boxes-stacked me-2"></i>Accessories Item Code Summary
+                </h6>
+                <div class="d-flex">
+                    <div class="me-3">
+                        <form id="accSearchForm" class="d-flex" onsubmit="event.preventDefault(); loadAccSummary(1);">
+                            <div class="input-group">
+                                <input type="text" id="accItemSearch" class="form-control form-control-sm"
+                                       placeholder="Search by item name or code..." aria-label="Search">
+                                <button class="btn btn-primary btn-sm" type="submit">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm" type="button" id="accClearSearch" title="Clear search">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    <button class="btn btn-sm btn-outline-success" onclick="exportAccSummaryToExcel()">
+                        <i class="fas fa-file-excel me-1"></i> Export to Excel
+                    </button>
+                </div>
+            </div>
+            <p class="text-muted small px-3 pt-2 mb-0">
+                <i class="fas fa-info-circle me-1"></i>
+                Received Qty and Update Qty sum every barcode for the item code (parent and split children).
+                Update Qty uses each barcode's own Update Qty when it's a real non-zero value, else that barcode's own Qty.
+                Hold/Reject come from each barcode's Location Rack.
+                Return Qty is accessories returned by Item Code (Module Management &rarr; Return).
+                <strong>Balance Qty = Update Qty &minus; (Hold Qty + Reject Qty + (Issue Qty &minus; Return Qty)).</strong>
+            </p>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="accSummaryTable" width="100%" cellspacing="0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Item Code</th>
+                                <th>Item Name</th>
+                                <th>Category</th>
+                                <th>SubCategory</th>
+                                <th>UOM</th>
+                                <th class="text-end">Received Qty</th>
+                                <th class="text-end">Update Qty</th>
+                                <th class="text-end">Issue Qty</th>
+                                <th class="text-end">Hold Qty</th>
+                                <th class="text-end">Reject Qty</th>
+                                <th class="text-end">Return Qty</th>
+                                <th class="text-end pe-4">Balance Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="accSummaryTableBody">
+                            <tr><td colspan="12" class="text-center py-5 text-muted">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pagination Controls -->
+            <div class="card-footer bg-white py-3">
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <span class="text-muted" id="accTableInfo">Loading...</span>
+                    </div>
+                    <div class="col-md-6">
+                        <nav class="float-end">
+                            <ul class="pagination mb-0" id="accPaginationControls"></ul>
+                        </nav>
+                    </div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col-md-6">
+                        <label class="text-muted me-2">Rows per page:</label>
+                        <select id="accPageSizeSelect" class="form-select form-select-sm d-inline-block w-auto">
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+</div>
+
+<!-- Add/Edit Item Modal -->
+<div class="modal fade" id="itemModal" tabindex="-1" aria-labelledby="itemModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="max-height: 90vh;">
+        <div class="modal-content border-0 shadow" style="height: 85vh; display: flex; flex-direction: column;">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="itemModalLabel">Add New Item</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0" style="flex: 1; overflow: hidden;">
+                <form id="itemForm" method="post" style="height: 100%; display: flex; flex-direction: column;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="ItemID" name="ItemID">
+
+                    <ul class="nav nav-tabs nav-fill nav-tabs-custom shadow-sm" id="itemFormTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="fabric-tab" data-bs-toggle="tab" data-bs-target="#fabric" type="button" role="tab">
+                                <i class="fas fa-tshirt me-2"></i><span>Item</span>
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content p-3" id="itemFormTabsContent" style="flex: 1; overflow-y: auto;">
+                        <!-- Fabric Tab -->
+                        <div class="tab-pane fade show active" id="fabric" role="tabpanel">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="ItemCode" class="form-label fw-bold">Item Code <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light"><i class="fas fa-barcode"></i></span>
+                                        <input type="text" class="form-control" id="ItemCode" name="ItemCode" required maxlength="50">
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="ItemName" class="form-label fw-bold">Item Name <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light"><i class="fas fa-tag"></i></span>
+                                        <input type="text" class="form-control" id="ItemName" name="ItemName" required maxlength="200">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="ItemTypeDropdown" class="form-label fw-bold">Item Type <span class="text-danger">*</span></label>
+                                    <select id="ItemTypeDropdown" name="ItemType" class="form-select" required>
+                                        <option value="Fabric" selected>Fabric</option>
+                                        <option value="Accessories">Accessories</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="CategoryDropdown" class="form-label fw-bold">Category <span class="text-danger">*</span></label>
+                                    <select id="CategoryDropdown" name="CategoryID" class="form-select" required onchange="loadSubCategories()">
+                                        <option value="">-- Select Category --</option>
+                                        @foreach (var cat in ViewBag.Categories)
+                                        {
+                                            <option value="@cat.CategoryID">@cat.CategoryName</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="SubCategoryDropdown" class="form-label fw-bold">SubCategory <span class="text-danger">*</span></label>
+                                    <select id="SubCategoryDropdown" name="SubCategoryID" class="form-select" required>
+                                        <option value="">-- Select SubCategory --</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3 uom-container" id="uomContainer">
+                                    <label for="UOM" class="form-label fw-bold">Receiving UOM <span class="text-danger">*</span></label>
+                                    <div class="position-relative">
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-light"><i class="fas fa-balance-scale"></i></span>
+                                            <input type="text" class="form-control" id="UOM" name="UOM" required 
+                                                   placeholder="Type to search UOM..." 
+                                                   autocomplete="off"
+                                                   data-valid-uom="false">
+                                        </div>
+                                        <!-- UOM Autocomplete Dropdown -->
+                                        <ul id="uomDropdown" class="list-group position-absolute w-100 d-none shadow-sm bg-white" 
+                                            style="z-index: 1055; max-height: 200px; overflow-y: auto; top: 100%; left: 0; margin-top: 2px;">
+                                        </ul>
+                                    </div>
+                                    <div class="invalid-feedback">Please select a valid UOM from the list.</div>
+                                </div>
+                                <div class="col-md-6 mb-3 uom-container" id="secondaryUomContainer">
+                                    <label for="SecondaryUOM" class="form-label fw-bold">Issuing UOM <span class="text-danger">*</span></label>
+                                    <div class="position-relative">
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-light"><i class="fas fa-ruler"></i></span>
+                                            <input type="text" class="form-control" id="SecondaryUOM" name="SecondaryUOM" 
+                                                   required
+                                                   placeholder="Type to search Secondary UOM..." 
+                                                   autocomplete="off"
+                                                   data-valid-uom="false">
+                                        </div>
+                                        <!-- Secondary UOM Autocomplete Dropdown -->
+                                        <ul id="secondaryUomDropdown" class="list-group position-absolute w-100 d-none shadow-sm bg-white" 
+                                            style="z-index: 1055; max-height: 200px; overflow-y: auto; top: 100%; left: 0; margin-top: 2px;">
+                                        </ul>
+                                    </div>
+                                    <div class="invalid-feedback">Please select a valid Secondary UOM from the list.</div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="Quality" class="form-label fw-bold">Quality</label>
+                                    <input type="text" class="form-control" id="Quality" name="Quality" maxlength="100">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="Color" class="form-label fw-bold">Color</label>
+                                    <input type="text" class="form-control" id="Color" name="Color" maxlength="100">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-12 mb-3">
+                                    <label for="Description" class="form-label fw-bold">Description</label>
+                                    <textarea class="form-control" id="Description" name="Description" rows="2" maxlength="255"></textarea>
+                                </div>
+                            </div>
+                            <div class="row mt-2">
+                                <div class="col-12">
+                                    <div class="card border-0 shadow-sm bg-light">
+                                        <div class="card-body p-3">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="ItemActiveStatus" name="ActiveStatus" checked>
+                                                <label class="form-check-label fw-bold" for="ItemActiveStatus">Active Status</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Audit info (read-only, filled by the server) -->
+                            <div class="row mt-2">
+                                <div class="col-12">
+                                    <div class="alert alert-light border d-flex align-items-center py-2" role="alert">
+                                        <i class="fas fa-user-shield text-primary me-2"></i>
+                                        <div class="small">
+                                            This record will be saved as user
+                                            <strong>@currentUser</strong>
+                                            <div id="auditInfo" class="text-muted mt-1"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0 bg-light py-2">
+                <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary px-4" onclick="submitItemForm()">Save Item</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body p-4 text-center">
+                <div class="icon-shape icon-xl bg-light-danger text-danger rounded-circle mb-4 mx-auto">
+                    <i class="fas fa-exclamation fa-2x"></i>
+                </div>
+                <h5 class="mb-3">Confirm Deletion</h5>
+                <p class="mb-4" id="deleteMessage">Are you sure you want to delete this item?</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger px-4" id="confirmDeleteBtn">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --primary-color: #4e73df; --secondary-color: #1cc88a; --danger-color: #e74a3b; --purple-color: #6f42c1; }
+        .bg-gradient-primary { background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%); }
+        .table-hover tbody tr:hover { background-color: rgba(78, 115, 223, 0.05); }
+        .btn-icon { width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; }
+        .badge { font-weight: 500; letter-spacing: 0.5px; }
+        .nav-tabs-custom .nav-link { position: relative; }
+        .nav-tabs-custom .nav-link.active::after { content: ''; position: absolute; bottom: -2px; left: 0; width: 100%; height: 3px; background-color: var(--primary-color); }
+        .color-indicator { box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .qty-cell { font-family: 'Segoe UI', sans-serif; font-weight: 600; font-size: 0.9rem; }
+        
+        .uom-container {
+            position: relative;
+            z-index: 10;
+            transition: margin-bottom 0.2s ease;
+        }
+        .uom-container.dropdown-open {
+            margin-bottom: 220px !important;
+            z-index: 1050;
+        }
+        #uomDropdown,
+        #secondaryUomDropdown {
+            background-color: white !important;
+            border: 1px solid #dee2e6 !important;
+            border-radius: 0.5rem !important;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+        }
+        .uom-dropdown-item {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.15s ease;
+            user-select: none;
+        }
+        .uom-dropdown-item:last-child { border-bottom: none; }
+        .uom-dropdown-item:hover { background-color: #e9ecef; }
+        .uom-dropdown-item.active { background-color: var(--primary-color); color: white; }
+        .uom-dropdown-item.active .uom-name { color: rgba(255,255,255,0.8); }
+        .uom-code { font-weight: 600; font-size: 0.9rem; }
+        .uom-name { color: #6c757d; font-size: 0.8rem; margin-left: 0.5rem; }
+        .uom-no-results { padding: 0.75rem 1rem; color: #6c757d; font-style: italic; font-size: 0.85rem; }
+        .uom-loading { padding: 0.75rem 1rem; text-align: center; }
+        .uom-input-valid { border-color: var(--secondary-color) !important; box-shadow: 0 0 0 0.2rem rgba(28, 200, 138, 0.25) !important; }
+        .uom-input-invalid { border-color: var(--danger-color) !important; box-shadow: 0 0 0 0.2rem rgba(231, 74, 59, 0.25) !important; }
+
+        .alert-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.5); z-index: 1099; display: none;
+            cursor: pointer; backdrop-filter: blur(2px);
+        }
+        .alert-overlay.show { display: flex; align-items: center; justify-content: center; }
+        .alert-notification { 
+            position: relative; background: white; border-left: 5px solid; 
+            border-radius: 0.75rem; padding: 1.5rem 2rem; 
+            box-shadow: 0 1rem 3rem rgba(0,0,0,0.3); display: flex; 
+            align-items: center; gap: 1rem;
+            opacity: 0; transform: scale(0.8) translateY(-20px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+            pointer-events: none; max-width: 450px; width: 100%; margin: 0 auto;
+        }
+        .alert-notification.show { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
+        .alert-success { border-left-color: var(--secondary-color); }
+        .alert-danger { border-left-color: var(--danger-color); }
+        .alert-info { border-left-color: var(--primary-color); }
+        .alert-warning { border-left-color: #f6c23e; }
+        .alert-icon { font-size: 2rem; flex-shrink: 0; }
+        .alert-success .alert-icon { color: var(--secondary-color); }
+        .alert-danger .alert-icon { color: var(--danger-color); }
+        .alert-info .alert-icon { color: var(--primary-color); }
+        .alert-warning .alert-icon { color: #f6c23e; }
+        .alert-title { font-weight: 700; font-size: 1.1rem; margin-bottom: 0.25rem; }
+        .alert-message { color: #6c757d; font-size: 0.9rem; margin-bottom: 0; }
+
+        .table-responsive { overflow-x: visible; }
+        #itemTable {
+            table-layout: auto;
+            font-size: clamp(0.68rem, 0.9vw, 0.85rem);
+            width: 100%;
+        }
+        #itemTable th, #itemTable td {
+            padding: 0.4rem 0.5rem;
+            white-space: normal;
+            word-break: break-word;
+            vertical-align: middle;
+        }
+        #itemTable .badge {
+            font-size: clamp(0.6rem, 0.75vw, 0.72rem);
+            padding: 0.25rem 0.45rem;
+            white-space: normal;
+        }
+        #itemTable .icon-shape.icon-sm {
+            width: 1.6rem;
+            height: 1.6rem;
+            font-size: 0.7rem;
+            flex-shrink: 0;
+        }
+        #itemTable .btn-icon {
+            width: 1.85rem;
+            height: 1.85rem;
+            font-size: 0.75rem;
+        }
+        #itemTable h6 { font-size: 0.85em; }
+        @@media (max-width: 1600px) {
+            #itemTable { font-size: 0.75rem; }
+            #itemTable .badge { font-size: 0.68rem; padding: 0.2rem 0.4rem; }
+        }
+        @@media (max-width: 1200px) {
+            #itemTable { font-size: 0.68rem; }
+            #itemTable th, #itemTable td { padding: 0.3rem 0.35rem; }
+            #itemTable .badge { font-size: 0.62rem; padding: 0.15rem 0.35rem; }
+            #itemTable .btn-icon { width: 1.6rem; height: 1.6rem; font-size: 0.65rem; }
+        }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        // Rights of the current role on this screen
+        const PERM = {
+            canView: @(p.CanView.ToString().ToLower()),
+            canAdd: @(p.CanAdd.ToString().ToLower()),
+            canEdit: @(p.CanEdit.ToString().ToLower()),
+            canDelete: @(p.CanDelete.ToString().ToLower())
+        };
+
+        // ============================================
+        // Global variables
+        // ============================================
+        let currentPage = 1;
+        let pageSize = 10;
+        let totalCount = 0;
+        let currentSearch = "";
+        let deleteItemId = null;
+
+        // Accessories Summary tab - loaded lazily the first time that tab is opened.
+        let accSummaryLoaded = false;
+        let accCurrentPage = 1;
+        let accPageSize = 10;
+        let accTotalCount = 0;
+        let accCurrentSearch = "";
+        
+        let uomTimeout = null;
+        let secondaryUomTimeout = null;
+        let uomActiveIndex = -1;
+        let secondaryUomActiveIndex = -1;
+        const UOM_DEBOUNCE_DELAY = 300;
+        const UOM_LIMIT = 10;
+        let uomAjaxRequest = null;
+        let secondaryUomAjaxRequest = null;
+        let uomRequestId = 0;
+        let secondaryUomRequestId = 0;
+        let uomCache = {};
+        const UOM_CACHE_TIMEOUT = 5 * 60 * 1000;
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+
+        function generateAlertId() {
+            return 'alert-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        function showAlert(message, type = 'info', title = '') {
+            const id = generateAlertId();
+            const iconMap = {
+                success: 'fa-check-circle',
+                danger: 'fa-times-circle',
+                warning: 'fa-exclamation-triangle',
+                info: 'fa-info-circle'
+            };
+            const titleMap = {
+                success: 'Success',
+                danger: 'Error',
+                warning: 'Warning',
+                info: 'Information'
+            };
+            const alertTitle = title || titleMap[type] || 'Notice';
+
+            const html = `
+                <div class="alert-overlay show" id="overlay-${id}">
+                    <div class="alert-notification alert-${type} show" id="${id}">
+                        <div class="alert-icon"><i class="fas ${iconMap[type] || iconMap.info}"></i></div>
+                        <div class="alert-content">
+                            <div class="alert-title">${escapeHtml(alertTitle)}</div>
+                            <div class="alert-message">${escapeHtml(message)}</div>
+                        </div>
+                        <button type="button" class="btn-close ms-auto" onclick="removeAlert('${id}')"></button>
+                    </div>
+                </div>
+            `;
+            $('#alertContainer').append(html);
+            setTimeout(() => removeAlert(id), 4000);
+        }
+
+        function removeAlert(id) {
+            const $overlay = $(`#overlay-${id}`);
+            const $notification = $(`#${id}`);
+            $notification.removeClass('show');
+            setTimeout(() => $overlay.fadeOut(300, function() { $(this).remove(); }), 300);
+        }
+
+        $(document).ready(function () {
+            loadItems(1);
+
+            $('#clearSearch').on('click', function() {
+                $('#itemSearch').val('');
+                currentSearch = '';
+                loadItems(1);
+            });
+
+            $('#itemTypeFilter').on('change', function() {
+                loadItems(1);
+            });
+
+            $('#accClearSearch').on('click', function() {
+                $('#accItemSearch').val('');
+                accCurrentSearch = '';
+                loadAccSummary(1);
+            });
+
+            $('#accPageSizeSelect').on('change', function() {
+                accPageSize = parseInt($(this).val());
+                loadAccSummary(1);
+            });
+
+            $('#pageSizeSelect').on('change', function() {
+                pageSize = parseInt($(this).val());
+                loadItems(1);
+            });
+
+            $('#confirmDeleteBtn').on('click', function() {
+                if (deleteItemId) deleteItem(deleteItemId);
+            });
+
+            $(document).on('click', '.alert-overlay', function(e) {
+                if ($(e.target).hasClass('alert-overlay')) {
+                    const alertBox = $(this).find('.alert-notification').last();
+                    if (alertBox.attr('id')) {
+                        removeAlert(alertBox.attr('id'));
+                    }
+                }
+            });
+
+            // UOM Autocomplete - PRIMARY
+            $('#UOM').on('focus', function(e) {
+                e.preventDefault();
+                const searchTerm = $(this).val().trim();
+                fetchUOMs(searchTerm, 'uomDropdown');
+            });
+
+            $('#UOM').on('input', function() {
+                const searchTerm = $(this).val().trim();
+                $(this).attr('data-valid-uom', 'false');
+                $(this).removeClass('uom-input-valid uom-input-invalid');
+                clearTimeout(uomTimeout);
+                uomActiveIndex = -1;
+                uomTimeout = setTimeout(() => {
+                    fetchUOMs(searchTerm, 'uomDropdown');
+                }, UOM_DEBOUNCE_DELAY);
+            });
+
+            $('#UOM').on('keydown', function(e) {
+                handleUomKeyNavigation(e, 'uomDropdown');
+            });
+
+            $('#UOM').on('blur', function() {
+                setTimeout(() => {
+                    $('#uomDropdown').addClass('d-none');
+                    $('#uomContainer').removeClass('dropdown-open');
+                    uomActiveIndex = -1;
+                    validateUomField('#UOM');
+                }, 300);
+            });
+
+            // Secondary UOM
+            $('#SecondaryUOM').on('focus', function(e) {
+                e.preventDefault();
+                const searchTerm = $(this).val().trim();
+                fetchUOMs(searchTerm, 'secondaryUomDropdown');
+            });
+
+            $('#SecondaryUOM').on('input', function() {
+                const searchTerm = $(this).val().trim();
+                $(this).attr('data-valid-uom', 'false');
+                $(this).removeClass('uom-input-valid uom-input-invalid');
+                clearTimeout(secondaryUomTimeout);
+                secondaryUomActiveIndex = -1;
+                secondaryUomTimeout = setTimeout(() => {
+                    fetchUOMs(searchTerm, 'secondaryUomDropdown');
+                }, UOM_DEBOUNCE_DELAY);
+            });
+
+            $('#SecondaryUOM').on('keydown', function(e) {
+                handleUomKeyNavigation(e, 'secondaryUomDropdown');
+            });
+
+            $('#SecondaryUOM').on('blur', function() {
+                setTimeout(() => {
+                    $('#secondaryUomDropdown').addClass('d-none');
+                    $('#secondaryUomContainer').removeClass('dropdown-open');
+                    secondaryUomActiveIndex = -1;
+                    validateUomField('#SecondaryUOM');
+                }, 300);
+            });
+
+            $(document).on('mousedown', function(e) {
+                if (!$(e.target).closest('#UOM, #uomDropdown, #uomContainer').length) {
+                    $('#uomDropdown').addClass('d-none');
+                    $('#uomContainer').removeClass('dropdown-open');
+                }
+                if (!$(e.target).closest('#SecondaryUOM, #secondaryUomDropdown, #secondaryUomContainer').length) {
+                    $('#secondaryUomDropdown').addClass('d-none');
+                    $('#secondaryUomContainer').removeClass('dropdown-open');
+                }
+            });
+
+            $('#itemModal').on('shown.bs.modal', function() {
+                fetchUOMs('', 'uomDropdown');
+                fetchUOMs('', 'secondaryUomDropdown');
+            });
+
+            $('#itemModal').on('hidden.bs.modal', function() {
+                $('#uomDropdown, #secondaryUomDropdown').addClass('d-none');
+                $('#uomContainer, #secondaryUomContainer').removeClass('dropdown-open');
+                uomActiveIndex = -1;
+                secondaryUomActiveIndex = -1;
+                if (uomAjaxRequest) { uomAjaxRequest.abort(); uomAjaxRequest = null; }
+                if (secondaryUomAjaxRequest) { secondaryUomAjaxRequest.abort(); secondaryUomAjaxRequest = null; }
+            });
+        });
+
+        // ============================================
+        // UOM autocomplete (used by both the Receiving UOM and Issuing UOM fields)
+        // ============================================
+        function fetchUOMs(searchTerm, dropdownId) {
+            const isPrimary = dropdownId === 'uomDropdown';
+            const cacheKey = (searchTerm || '').toLowerCase();
+            const cached = uomCache[cacheKey];
+
+            if (cached && (Date.now() - cached.timestamp) < UOM_CACHE_TIMEOUT) {
+                renderUOMDropdown(cached.data, dropdownId);
+                return;
+            }
+
+            if (isPrimary) {
+                if (uomAjaxRequest) uomAjaxRequest.abort();
+                uomRequestId++;
+            } else {
+                if (secondaryUomAjaxRequest) secondaryUomAjaxRequest.abort();
+                secondaryUomRequestId++;
+            }
+            const requestId = isPrimary ? uomRequestId : secondaryUomRequestId;
+
+            $('#' + dropdownId)
+                .html('<li class="uom-loading"><span class="spinner-border spinner-border-sm"></span></li>')
+                .removeClass('d-none');
+            $('#' + (isPrimary ? 'uomContainer' : 'secondaryUomContainer')).addClass('dropdown-open');
+
+            const req = $.ajax({
+                url: '/ItemMaster/GetUOMCodes',
+                type: 'GET',
+                data: { search: searchTerm || '', limit: UOM_LIMIT },
+                success: function (data) {
+                    if ((isPrimary && requestId !== uomRequestId) || (!isPrimary && requestId !== secondaryUomRequestId)) return;
+                    uomCache[cacheKey] = { data: data || [], timestamp: Date.now() };
+                    renderUOMDropdown(data || [], dropdownId);
+                },
+                error: function (xhr) {
+                    if (xhr.statusText === 'abort') return;
+                    $('#' + dropdownId).html('<li class="uom-no-results">Failed to load UOMs</li>').removeClass('d-none');
+                }
+            });
+
+            if (isPrimary) uomAjaxRequest = req; else secondaryUomAjaxRequest = req;
+        }
+
+        function renderUOMDropdown(uomList, dropdownId) {
+            const isPrimary = dropdownId === 'uomDropdown';
+            const inputSelector = isPrimary ? '#UOM' : '#SecondaryUOM';
+            const $dropdown = $('#' + dropdownId);
+
+            if (isPrimary) uomActiveIndex = -1; else secondaryUomActiveIndex = -1;
+
+            if (!uomList.length) {
+                $dropdown.html('<li class="uom-no-results">No matching UOM found</li>').removeClass('d-none');
+                return;
+            }
+
+            let html = '';
+            uomList.forEach(function (u, idx) {
+                html += `<li class="list-group-item uom-dropdown-item" data-index="${idx}" data-code="${escapeHtml(u.uomCode)}">
+                            <span class="uom-code">${escapeHtml(u.uomCode)}</span>
+                            <span class="uom-name">${escapeHtml(u.uomName)}</span>
+                         </li>`;
+            });
+            $dropdown.html(html).removeClass('d-none');
+
+            $dropdown.find('.uom-dropdown-item').on('mousedown', function (e) {
+                e.preventDefault();
+                const code = $(this).data('code');
+                $(inputSelector).val(code).attr('data-valid-uom', 'true')
+                    .removeClass('uom-input-invalid').addClass('uom-input-valid');
+                $dropdown.addClass('d-none');
+                $('#' + (isPrimary ? 'uomContainer' : 'secondaryUomContainer')).removeClass('dropdown-open');
+            });
+        }
+
+        function handleUomKeyNavigation(e, dropdownId) {
+            const isPrimary = dropdownId === 'uomDropdown';
+            const $dropdown = $('#' + dropdownId);
+            if ($dropdown.hasClass('d-none')) return;
+
+            const $items = $dropdown.find('.uom-dropdown-item');
+            if (!$items.length) return;
+
+            let activeIndex = isPrimary ? uomActiveIndex : secondaryUomActiveIndex;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIndex = Math.min(activeIndex + 1, $items.length - 1);
+                highlightUomItem(dropdownId, activeIndex);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIndex = Math.max(activeIndex - 1, 0);
+                highlightUomItem(dropdownId, activeIndex);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (activeIndex >= 0 && activeIndex < $items.length) {
+                    $items.eq(activeIndex).trigger('mousedown');
+                }
+            } else if (e.key === 'Escape') {
+                $dropdown.addClass('d-none');
+                $('#' + (isPrimary ? 'uomContainer' : 'secondaryUomContainer')).removeClass('dropdown-open');
+            }
+        }
+
+        function highlightUomItem(dropdownId, index) {
+            const isPrimary = dropdownId === 'uomDropdown';
+            if (isPrimary) uomActiveIndex = index; else secondaryUomActiveIndex = index;
+
+            const $items = $('#' + dropdownId).find('.uom-dropdown-item');
+            $items.removeClass('active');
+            const $active = $items.eq(index).addClass('active');
+            if ($active.length) $active[0].scrollIntoView({ block: 'nearest' });
+        }
+
+        function validateUomField(selector) {
+            const $field = $(selector);
+            const isValid = $field.attr('data-valid-uom') === 'true' && $field.val().trim() !== '';
+            $field.removeClass('uom-input-valid uom-input-invalid');
+            if ($field.val().trim() !== '') {
+                $field.addClass(isValid ? 'uom-input-valid' : 'uom-input-invalid');
+            }
+            return isValid;
+        }
+
+        function loadSubCategories(callback) {
+            const categoryId = $('#CategoryDropdown').val();
+            const $subCatDropdown = $('#SubCategoryDropdown');
+            $subCatDropdown.html('<option value="">-- Loading --</option>').prop('disabled', true);
+            if (!categoryId) {
+                $subCatDropdown.html('<option value="">-- Select SubCategory --</option>').prop('disabled', false);
+                if (callback) callback();
+                return;
+            }
+            $.ajax({
+                url: '/ItemMaster/GetSubCategories',
+                type: 'GET',
+                data: { categoryId: categoryId },
+                success: function(data) {
+                    let html = '<option value="">-- Select SubCategory --</option>';
+                    if (data && data.length > 0) {
+                        data.forEach(function(sub) {
+                            html += `<option value="${escapeHtml(sub.subCategoryID)}">${escapeHtml(sub.subCategoryName)}</option>`;
+                        });
+                    }
+                    $subCatDropdown.html(html).prop('disabled', false);
+                    if (callback) callback();
+                },
+                error: function() {
+                    $subCatDropdown.html('<option value="">-- Error loading --</option>').prop('disabled', false);
+                    if (callback) callback();
+                }
+            });
+        }
+
+        function loadItems(page) {
+            currentPage = page;
+            currentSearch = $('#itemSearch').val();
+            const currentItemType = $('#itemTypeFilter').val();
+            $('#itemTableBody').html('<tr><td colspan="14" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div> Loading...</td></tr>');
+            $.ajax({
+                url: '/ItemMaster/GetItems',
+                type: 'GET',
+                data: { page: currentPage, pageSize: pageSize, search: currentSearch, itemType: currentItemType },
+                success: function(response) {
+                    if (response.success) {
+                        totalCount = response.totalCount;
+                        renderTableRows(response.items);
+                        renderPagination();
+                        $('#tableInfo').text(`Showing ${response.items.length} of ${totalCount} entries`);
+                    } else {
+                        showAlert(response.message || 'Failed to load items.', 'danger');
+                        $('#itemTableBody').html('<tr><td colspan="14" class="text-center text-danger py-4">Failed to load data.</td></tr>');
+                    }
+                },
+                error: function() {
+                    $('#itemTableBody').html('<tr><td colspan="14" class="text-center text-danger py-4">Error loading items.</td></tr>');
+                    showAlert('Could not load items. Please try again.', 'danger');
+                }
+            });
+        }
+
+        function renderTableRows(items) {
+            if (!items || items.length === 0) {
+                $('#itemTableBody').html('<tr><td colspan="14" class="text-center py-4 text-muted">No items found.</td></tr>');
+                return;
+            }
+            let html = '';
+            items.forEach(item => {
+                const itemTypeColor = item.itemType === 'Fabric' ? 'primary' : 'success';
+                const itemTypeBadge = item.itemType
+                    ? `<span class="badge bg-${itemTypeColor} bg-opacity-10 text-${itemTypeColor} py-2 px-3 rounded-pill">${escapeHtml(item.itemType)}</span>`
+                    : '<span class="text-muted">-</span>';
+                const categoryBadge = item.categoryName
+                    ? `<span class="badge bg-info bg-opacity-10 text-info py-2 px-3 rounded-pill">${escapeHtml(item.categoryName)}</span>`
+                    : '<span class="text-muted">-</span>';
+                const subCategoryBadge = item.subCategoryName
+                    ? `<span class="badge bg-warning bg-opacity-10 text-warning py-2 px-3 rounded-pill">${escapeHtml(item.subCategoryName)}</span>`
+                    : '<span class="text-muted">-</span>';
+                const qualityText = item.quality
+                    ? `<span>${escapeHtml(item.quality)}</span>`
+                    : '<span class="text-muted">-</span>';
+                const colorHtml = item.color
+                    ? `<div class="d-flex align-items-center"><div class="color-indicator me-2" style="background-color: ${escapeHtml(item.color)}; width:14px; height:14px; border-radius:50%; border:1px solid #dee2e6; flex-shrink:0;"></div><span>${escapeHtml(item.color)}</span></div>`
+                    : '<span class="text-muted">-</span>';
+                const totalQty = item.totalQty !== null ? item.totalQty.toFixed(2) : '0.00';
+                const issuedQty = item.issuedQty !== null ? item.issuedQty.toFixed(2) : '0.00';
+                const returnQty = item.returnQty !== null ? item.returnQty.toFixed(2) : '0.00';
+                const availableQty = item.availableQty !== null ? item.availableQty.toFixed(2) : '0.00';
+                let availQtyClass = 'text-secondary';
+                let availQtyIcon = 'fa-minus';
+                if (item.availableQty < 0) {
+                    availQtyClass = 'text-danger fw-bold';
+                    availQtyIcon = 'fa-arrow-down';
+                } else if (item.availableQty > 0) {
+                    availQtyClass = 'text-success';
+                    availQtyIcon = 'fa-arrow-up';
+                }
+                const savedByText = item.createdBy ? escapeHtml(item.createdBy) : '-';
+                const editedByText = item.modifiedBy ? escapeHtml(item.modifiedBy) : '-';
+                const editBtnHtml = PERM.canEdit
+                    ? `<button class="btn btn-sm btn-outline-primary btn-icon rounded-2" title="Edit" onclick='editItem(${item.itemID})'>
+                            <i class="fas fa-pencil-alt"></i>
+                       </button>`
+                    : '';
+                const deleteBtnHtml = PERM.canDelete
+                    ? `<button class="btn btn-sm btn-outline-danger btn-icon rounded-2" title="Delete" onclick='confirmDelete(${item.itemID}, "${escapeHtml(item.itemName)}")'>
+                            <i class="fas fa-trash-alt"></i>
+                       </button>`
+                    : '';
+                html += `
+                    <tr id="row-${item.itemID}" data-item-id="${item.itemID}">
+                        <td class="ps-4"><span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3 rounded-pill text-nowrap">${escapeHtml(item.itemCode)}</span></td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="icon-shape icon-sm bg-light-primary text-primary rounded-3 me-2"><i class="fas fa-cube"></i></div>
+                                <div><h6 class="mb-0">${escapeHtml(item.itemName)}</h6><small class="text-muted">ID: ${item.itemID}</small></div>
+                            </div>
+                        </td>
+                        <td>${itemTypeBadge}</td>
+                        <td>${categoryBadge}</td>
+                        <td>${subCategoryBadge}</td>
+                        <td>${qualityText}</td>
+                        <td>${colorHtml}</td>
+                        <td><span class="badge bg-secondary bg-opacity-10 text-secondary py-2 px-3 rounded-pill">${escapeHtml(item.uom)}</span></td>
+                        <td class="text-end qty-cell text-primary">${totalQty}</td>
+                        <td class="text-end qty-cell text-warning">${issuedQty}</td>
+                        <td class="text-end qty-cell text-info">${returnQty}</td>
+                        <td class="text-end qty-cell ${availQtyClass}">
+                            <i class="fas ${availQtyIcon} me-1"></i>${availableQty}
+                        </td>
+                        <td class="audit-cell">
+                            <div class="small">
+                                <div><i class="fas fa-save text-success me-1"></i><span class="text-muted">Saved by:</span> <strong>${savedByText}</strong></div>
+                                <div><i class="fas fa-pencil-alt text-primary me-1"></i><span class="text-muted">Edited by:</span> <strong>${editedByText}</strong></div>
+                            </div>
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="btn-group" role="group">
+                                ${editBtnHtml}
+                                ${deleteBtnHtml}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            $('#itemTableBody').html(html);
+        }
+
+        function renderPagination() {
+            const totalPages = Math.ceil(totalCount / pageSize);
+            if (totalPages <= 1) { $('#paginationControls').html(''); return; }
+            let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><a class="page-link" href="#" onclick="loadItems(${currentPage - 1}); return false;">Previous</a></li>`;
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${i === currentPage ? 'active' : ''}"><a class="page-link" href="#" onclick="loadItems(${i}); return false;">${i}</a></li>`;
+            }
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><a class="page-link" href="#" onclick="loadItems(${currentPage + 1}); return false;">Next</a></li>`;
+            $('#paginationControls').html(html);
+        }
+
+        // ============================================
+        // Accessories Summary tab
+        // ============================================
+        function loadAccSummary(page) {
+            accCurrentPage = page;
+            accCurrentSearch = $('#accItemSearch').val();
+            $('#accSummaryTableBody').html('<tr><td colspan="12" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div> Loading...</td></tr>');
+            $.ajax({
+                url: '/ItemMaster/GetAccessoriesItemSummary',
+                type: 'GET',
+                data: { page: accCurrentPage, pageSize: accPageSize, search: accCurrentSearch },
+                success: function (response) {
+                    if (response.success) {
+                        accTotalCount = response.totalCount;
+                        renderAccSummaryRows(response.items);
+                        renderAccPagination();
+                        $('#accTableInfo').text(`Showing ${response.items.length} of ${accTotalCount} entries`);
+                    } else {
+                        showAlert(response.message || 'Failed to load accessories summary.', 'danger');
+                        $('#accSummaryTableBody').html('<tr><td colspan="12" class="text-center text-danger py-4">Failed to load data.</td></tr>');
+                    }
+                },
+                error: function () {
+                    $('#accSummaryTableBody').html('<tr><td colspan="12" class="text-center text-danger py-4">Error loading data.</td></tr>');
+                    showAlert('Could not load accessories summary. Please try again.', 'danger');
+                }
+            });
+        }
+
+        function renderAccSummaryRows(items) {
+            if (!items || items.length === 0) {
+                $('#accSummaryTableBody').html('<tr><td colspan="12" class="text-center py-4 text-muted">No items found.</td></tr>');
+                return;
+            }
+            let html = '';
+            items.forEach(item => {
+                const n2 = v => (parseFloat(v) || 0).toFixed(2);
+                const balanceClass = (parseFloat(item.balanceQty) || 0) <= 0 ? 'text-danger' : 'text-success';
+                html += `<tr>
+                    <td class="ps-4 fw-semibold" style="font-family:'Courier New',monospace;color:#5a32a3;">${escapeHtml(item.itemCode)}</td>
+                    <td>${escapeHtml(item.itemName)}</td>
+                    <td>${escapeHtml(item.categoryName || '-')}</td>
+                    <td>${escapeHtml(item.subCategoryName || '-')}</td>
+                    <td>${escapeHtml(item.uom || '-')}</td>
+                    <td class="text-end text-muted">${n2(item.receivedQty)}</td>
+                    <td class="text-end text-muted">${n2(item.updateQty)}</td>
+                    <td class="text-end">${n2(item.issueQty)}</td>
+                    <td class="text-end ${(parseFloat(item.holdQty) || 0) > 0 ? 'text-warning fw-semibold' : 'text-muted'}">${n2(item.holdQty)}</td>
+                    <td class="text-end ${(parseFloat(item.rejectQty) || 0) > 0 ? 'text-danger fw-semibold' : 'text-muted'}">${n2(item.rejectQty)}</td>
+                    <td class="text-end ${(parseFloat(item.returnQty) || 0) > 0 ? 'text-primary fw-semibold' : 'text-muted'}">${n2(item.returnQty)}</td>
+                    <td class="text-end fw-bold pe-4 ${balanceClass}">${n2(item.balanceQty)}</td>
+                </tr>`;
+            });
+            $('#accSummaryTableBody').html(html);
+        }
+
+        function renderAccPagination() {
+            const totalPages = Math.ceil(accTotalCount / accPageSize);
+            if (totalPages <= 1) { $('#accPaginationControls').html(''); return; }
+            let html = `<li class="page-item ${accCurrentPage === 1 ? 'disabled' : ''}"><a class="page-link" href="#" onclick="loadAccSummary(${accCurrentPage - 1}); return false;">Previous</a></li>`;
+            let startPage = Math.max(1, accCurrentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<li class="page-item ${i === accCurrentPage ? 'active' : ''}"><a class="page-link" href="#" onclick="loadAccSummary(${i}); return false;">${i}</a></li>`;
+            }
+            html += `<li class="page-item ${accCurrentPage === totalPages ? 'disabled' : ''}"><a class="page-link" href="#" onclick="loadAccSummary(${accCurrentPage + 1}); return false;">Next</a></li>`;
+            $('#accPaginationControls').html(html);
+        }
+
+        function exportAccSummaryToExcel() {
+            const params = new URLSearchParams({ search: accCurrentSearch || '' });
+            window.location.href = '/ItemMaster/ExportAccessoriesItemSummaryToExcel?' + params.toString();
+        }
+
+        function showAddItemForm() {
+            if (!PERM.canAdd) {
+                showAlert('You do not have permission to add on this screen.', 'warning');
+                return;
+            }
+
+            $('#itemModalLabel').text('Add New Item');
+            $('#itemForm')[0].reset();
+            $('#ItemID').val('');
+            $('#ItemCode').prop('readonly', false);
+            $('#ItemTypeDropdown').val('Fabric');
+            $('#ItemActiveStatus').prop('checked', true);
+            $('#UOM').val('').attr('data-valid-uom', 'false').removeClass('uom-input-valid uom-input-invalid');
+            $('#SecondaryUOM').val('').attr('data-valid-uom', 'false').removeClass('uom-input-valid uom-input-invalid');
+            $('#SubCategoryDropdown').html('<option value="">-- Select SubCategory --</option>');
+            $('#uomDropdown, #secondaryUomDropdown').addClass('d-none');
+            $('#uomContainer, #secondaryUomContainer').removeClass('dropdown-open');
+            $('#itemForm').removeClass('was-validated');
+            $('#auditInfo').html('');
+            $('#itemModal').modal('show');
+        }
+
+        function editItem(id) {
+            if (!PERM.canEdit) {
+                showAlert('You do not have permission to edit on this screen.', 'warning');
+                return;
+            }
+
+            $.ajax({
+                url: `/ItemMaster/Edit/${id}`,
+                type: 'GET',
+                success: function(data) {
+                    $('#itemModalLabel').text('Edit Item');
+                    $('#ItemID').val(data.itemID);
+                    $('#ItemCode').val(data.itemCode).prop('readonly', true);
+                    $('#ItemName').val(data.itemName);
+                    $('#ItemTypeDropdown').val(data.itemType || 'Fabric');
+                    $('#CategoryDropdown').val(data.categoryID);
+                    $('#UOM').val(data.uOM).attr('data-valid-uom', 'true').removeClass('uom-input-invalid').addClass('uom-input-valid');
+                    $('#SecondaryUOM').val(data.secondaryUOM).attr('data-valid-uom', 'true').removeClass('uom-input-invalid').addClass('uom-input-valid');
+                    $('#Quality').val(data.quality || '');
+                    $('#Color').val(data.color || '');
+                    $('#Description').val(data.description || '');
+                    $('#ItemActiveStatus').prop('checked', data.activeStatus);
+                    loadSubCategories(function() {
+                        $('#SubCategoryDropdown').val(data.subCategoryID);
+                    });
+                    $('#uomDropdown, #secondaryUomDropdown').addClass('d-none');
+                    $('#uomContainer, #secondaryUomContainer').removeClass('dropdown-open');
+                    $('#itemForm').removeClass('was-validated');
+
+                    // Show who created / last modified this record
+                    $('#auditInfo').html(`
+                        Saved by: <strong>${data.createdBy || '-'}</strong>
+                        ${data.createdOn ? '(' + new Date(data.createdOn).toLocaleString() + ')' : ''}<br>
+                        Last edited by: <strong>${data.modifiedBy || '-'}</strong>
+                        ${data.lastUpdated ? '(' + new Date(data.lastUpdated).toLocaleString() + ')' : ''}
+                    `);
+
+                    $('#itemModal').modal('show');
+                },
+                error: function() {
+                    showAlert('Failed to load item details.', 'danger');
+                }
+            });
+        }
+
+        function confirmDelete(id, name) {
+            if (!PERM.canDelete) {
+                showAlert('You do not have permission to delete on this screen.', 'warning');
+                return;
+            }
+
+            deleteItemId = id;
+            $('#deleteMessage').html(`Are you sure you want to delete item <strong>${escapeHtml(name)}</strong>? This action cannot be undone.`);
+            $('#deleteModal').modal('show');
+        }
+
+        function deleteItem(id) {
+            const token = $('input[name="__RequestVerificationToken"]').first().val();
+            $('#confirmDeleteBtn').html('<span class="spinner-border spinner-border-sm me-2"></span>Deleting...').prop('disabled', true);
+            $.ajax({
+                url: '/ItemMaster/Delete/' + id,
+                type: 'POST',
+                data: { __RequestVerificationToken: token },
+                success: function(response) {
+                    $('#deleteModal').modal('hide');
+                    if (response.success) {
+                        showAlert(response.message, 'success');
+                        loadItems(currentPage);
+                    } else {
+                        showAlert(response.message, 'danger');
+                    }
+                },
+                error: function(xhr) {
+                    $('#deleteModal').modal('hide');
+                    showAlert(xhr.responseJSON?.message || 'Delete failed.', 'danger');
+                },
+                complete: function() {
+                    $('#confirmDeleteBtn').html('Delete').prop('disabled', false);
+                    deleteItemId = null;
+                }
+            });
+        }
+
+        function submitItemForm() {
+            const form = $('#itemForm')[0];
+            const uomValid = validateUomField('#UOM');
+            const secondaryUomValid = validateUomField('#SecondaryUOM');
+            if (!uomValid || !secondaryUomValid) {
+                showAlert('Please select valid UOM values from the dropdown list.', 'warning');
+                return;
+            }
+            if (!form.checkValidity()) {
+                form.classList.add('was-validated');
+                return;
+            }
+            const formData = {
+                ItemID: $('#ItemID').val() || null,
+                ItemCode: $('#ItemCode').val(),
+                ItemName: $('#ItemName').val(),
+                ItemType: $('#ItemTypeDropdown').val(),
+                CategoryID: $('#CategoryDropdown').val(),
+                SubCategoryID: $('#SubCategoryDropdown').val(),
+                UOM: $('#UOM').val(),
+                SecondaryUOM: $('#SecondaryUOM').val(),
+                Quality: $('#Quality').val(),
+                Color: $('#Color').val(),
+                Description: $('#Description').val(),
+                ActiveStatus: $('#ItemActiveStatus').is(':checked'),
+                __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').first().val()
+            };
+            const isUpdate = !!formData.ItemID;
+            const url = isUpdate ? '/ItemMaster/Edit' : '/ItemMaster/Create';
+            const $saveBtn = $('#itemModal .modal-footer .btn-primary');
+            const originalText = $saveBtn.html();
+            $saveBtn.html('<span class="spinner-border spinner-border-sm me-2"></span>Saving...').prop('disabled', true);
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: formData,
+                success: function(response) {
+                    $('#itemModal').modal('hide');
+                    if (response.success) {
+                        showAlert(response.message, 'success');
+                        loadItems(isUpdate ? currentPage : 1);
+                    } else {
+                        showAlert(response.message, 'danger');
+                    }
+                },
+                error: function(xhr) {
+                    const msg = xhr.responseJSON?.message || 'An error occurred while saving.';
+                    showAlert(msg, 'danger');
+                },
+                complete: function() {
+                    $saveBtn.html(originalText).prop('disabled', false);
+                }
+            });
+        }
+
+        // Export to Excel (called by both buttons)
+        function exportToExcel() {
+            const currentItemType = $('#itemTypeFilter').val();
+            window.location.href = '/ItemMaster/ExportToExcel?search=' + encodeURIComponent(currentSearch) + '&itemType=' + encodeURIComponent(currentItemType);
+        }
+
+        function refreshTable() {
+            loadItems(currentPage);
+            showAlert('Table refreshed successfully.', 'info');
+        }
+    </script>
+}

@@ -1,0 +1,147 @@
+@{
+    ViewData["Title"] = "Accessories Reconciliation";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Accessories Reconciliation</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-50 start-50 translate-middle" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <ul class="nav nav-tabs card-header-tabs" id="reconTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="upload-bom-tab" data-bs-toggle="tab" data-bs-target="#upload-bom" type="button" role="tab" aria-controls="upload-bom" aria-selected="true">
+                        <i class="fas fa-upload me-2"></i>Upload BOM
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-4">
+            <div class="tab-content" id="reconTabContent">
+                <!-- ===================== Upload BOM Tab ===================== -->
+                <div class="tab-pane fade show active" id="upload-bom" role="tabpanel" aria-labelledby="upload-bom-tab">
+                    <div class="row">
+                        <div class="col-lg-8 mx-auto">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0"><i class="fas fa-upload me-2"></i>Upload BOM Excel File</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <form id="bomUploadForm">
+                                        <div class="mb-4">
+                                            <label for="bomExcelFile" class="form-label fw-bold">
+                                                Select Excel File <span class="text-danger">*</span>
+                                            </label>
+                                            <input type="file" class="form-control" id="bomExcelFile" name="excelFile" accept=".xlsx,.xls" required>
+                                            <div class="form-text">
+                                                Required columns: <strong>Style</strong>, <strong>Item Code</strong>, <strong>Required Qty</strong>.
+                                                Optional: Item Name, UOM (looked up automatically if left blank).
+                                            </div>
+                                        </div>
+                                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                            <button type="submit" class="btn btn-primary" id="bomUploadButton">
+                                                <span id="bomUploadButtonText"><i class="fas fa-upload me-1"></i> Upload BOM</span>
+                                                <span id="bomUploadButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        :root {
+            --primary-color: #4e73df;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+
+        .nav-tabs .nav-link {
+            border-radius: 0.5rem 0.5rem 0 0;
+            border: none;
+            color: #6c757d;
+            font-weight: 500;
+            padding: 0.75rem 1.25rem;
+        }
+
+            .nav-tabs .nav-link.active {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.1);
+                border-bottom: 3px solid var(--primary-color);
+            }
+
+            .nav-tabs .nav-link:hover:not(.active) {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.05);
+            }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            function showAlert(message, type) {
+                var container = document.getElementById('alertContainer');
+                var div = document.createElement('div');
+                div.className = 'alert alert-' + type + ' alert-dismissible fade show shadow';
+                div.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+                container.innerHTML = '';
+                container.appendChild(div);
+                setTimeout(function () { div.remove(); }, 5000);
+            }
+
+            // ===== Upload BOM =====
+            var bomForm = document.getElementById('bomUploadForm');
+            bomForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var fileInput = document.getElementById('bomExcelFile');
+                if (!fileInput.files.length) return;
+
+                var formData = new FormData();
+                formData.append('excelFile', fileInput.files[0]);
+
+                document.getElementById('bomUploadButtonText').innerHTML = '<i class="fas fa-upload me-1"></i> Uploading...';
+                document.getElementById('bomUploadButtonSpinner').style.display = 'inline-block';
+
+                fetch('@Url.Action("UploadBOM", "AccessoriesReconciliation")', { method: 'POST', body: formData })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        showAlert(data.message, data.success ? 'success' : 'danger');
+                        if (data.success) bomForm.reset();
+                    })
+                    .catch(function () { showAlert('An error occurred while uploading the file.', 'danger'); })
+                    .finally(function () {
+                        document.getElementById('bomUploadButtonText').innerHTML = '<i class="fas fa-upload me-1"></i> Upload BOM';
+                        document.getElementById('bomUploadButtonSpinner').style.display = 'none';
+                    });
+            });
+
+        })();
+    </script>
+}

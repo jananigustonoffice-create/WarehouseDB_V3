@@ -1,0 +1,898 @@
+﻿@using System.Linq
+@using StoresManagementSystem.Models.AccessoriesUnloading
+@model WarehouseMapViewModel
+@{
+    ViewData["Title"] = "Accessories Warehouse Map";
+}
+
+<div class="container-fluid px-4">
+
+    <!-- Header with Gradient Background -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">
+                <i class="fas fa-map-location-dot me-2"></i>Warehouse Map
+            </h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+
+        <form method="get" class="d-flex align-items-center gap-2 bg-white rounded-3 shadow-sm px-3 py-2">
+            <i class="fas fa-industry text-primary"></i>
+            <label class="small fw-bold text-muted mb-0 d-none d-md-inline">Factory</label>
+            <select name="factoryCode" class="form-select form-select-sm border-0 fw-bold"
+                    style="min-width:190px;" onchange="document.getElementById('warehouseCodeFilter').value=''; this.form.submit();">
+                <option value="">— Select Factory —</option>
+                @foreach (var f in Model.FactoryCodes)
+                {
+                    if (f == Model.SelectedFactoryCode)
+                    {
+                        <option value="@f" selected>@f</option>
+                    }
+                    else
+                    {
+                        <option value="@f">@f</option>
+                    }
+                }
+            </select>
+
+            <i class="fas fa-warehouse text-primary ms-2"></i>
+            <label class="small fw-bold text-muted mb-0 d-none d-md-inline">Warehouse</label>
+            <select name="warehouseCode" id="warehouseCodeFilter" class="form-select form-select-sm border-0 fw-bold"
+                    style="min-width:220px;" onchange="this.form.submit();" @(Model.HasSelection ? "" : "disabled")>
+                <option value="">— All Warehouses —</option>
+                @foreach (var w in Model.Warehouses)
+                {
+                    if (w.WareHouseCode == Model.SelectedWarehouseCode)
+                    {
+                        <option value="@w.WareHouseCode" selected>@w.Display</option>
+                    }
+                    else
+                    {
+                        <option value="@w.WareHouseCode">@w.Display</option>
+                    }
+                }
+            </select>
+            <noscript><button class="btn btn-primary btn-sm" type="submit">Go</button></noscript>
+        </form>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" type="button" data-tab="location">
+                <i class="fas fa-map-location-dot me-1"></i>Location-wise Item
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" type="button" data-tab="item">
+                <i class="fas fa-magnifying-glass-location me-1"></i>Item-wise Location
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-pane" id="pane-location">
+    @if (!Model.HasSelection)
+    {
+        <!-- Blank state: nothing is queried until a factory is chosen -->
+        <div class="card border-0 shadow-lg">
+            <div class="card-body text-center py-5">
+                <div class="icon-shape icon-xl bg-light-primary text-primary rounded-circle mb-4 mx-auto">
+                    <i class="fas fa-warehouse fa-2x"></i>
+                </div>
+                <h5 class="mb-2">Select a factory to load its warehouse</h5>
+                <p class="text-muted mb-0">Only the racks and bins belonging to the chosen factory will be drawn.</p>
+            </div>
+        </div>
+    }
+    else if (Model.Racks.Count == 0)
+    {
+        <div class="card border-0 shadow-lg">
+            <div class="card-body text-center py-5">
+                <div class="icon-shape icon-xl bg-light-warning text-warning rounded-circle mb-4 mx-auto">
+                    <i class="fas fa-triangle-exclamation fa-2x"></i>
+                </div>
+                <h5 class="mb-2">No locations found for @Model.SelectedFactoryCode</h5>
+                <p class="text-muted mb-0">No warehouse in the Location master matches this factory code.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Summary cards -->
+        <div class="row g-3 mb-3">
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm summary-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon bg-primary-soft text-primary"><i class="fas fa-grip"></i></div>
+                        <div class="ms-3">
+                            <div class="summary-value">@Model.TotalBins</div>
+                            <div class="summary-label">Total Bins</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm summary-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon bg-success-soft text-success"><i class="fas fa-boxes-stacked"></i></div>
+                        <div class="ms-3">
+                            <div class="summary-value">@Model.OccupiedBins</div>
+                            <div class="summary-label">Occupied</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm summary-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon bg-warning-soft text-warning"><i class="fas fa-square"></i></div>
+                        <div class="ms-3">
+                            <div class="summary-value">@Model.EmptyBins</div>
+                            <div class="summary-label">Empty</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm summary-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon bg-info-soft text-info"><i class="fas fa-tags"></i></div>
+                        <div class="ms-3">
+                            <div class="summary-value">@Model.DistinctItems</div>
+                            <div class="summary-label">Distinct Items</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Balance Qty by UOM strip -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+                <span class="uom-strip-label">
+                    <i class="fas fa-scale-balanced me-1 text-info"></i>Balance Qty by UOM:
+                </span>
+                @if (Model.GrandUomTotals.Count == 0)
+                {
+                    <span class="text-muted small">No stock on hand</span>
+                }
+                else
+                {
+                    foreach (var u in Model.GrandUomTotals)
+                    {
+                        <span class="uom-pill"><strong>@u.Qty.ToString("N2")</strong><span class="u">@u.Uom</span></span>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <!-- MAP -->
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-lg h-100">
+                    <div class="card-header bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <h6 class="m-0 font-weight-bold text-primary">
+                            <i class="fas fa-warehouse me-2"></i>@Model.SelectedFactoryCode
+                            @if (!string.IsNullOrWhiteSpace(Model.SelectedWarehouseCode))
+                            {
+                                var wh = Model.Warehouses.FirstOrDefault(w => w.WareHouseCode == Model.SelectedWarehouseCode);
+                                <text> / @(wh?.Display ?? Model.SelectedWarehouseCode)</text>
+                            }
+                            &mdash; Racks &amp; Bins
+                        </h6>
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+                                <span class="legend-key"><span class="swatch sw-empty"></span>Empty</span>
+                                <span class="legend-key"><span class="swatch sw-low"></span>&lt; 10 items</span>
+                                <span class="legend-key"><span class="swatch sw-mid"></span>10&ndash;50 items</span>
+                                <span class="legend-key"><span class="swatch sw-high"></span>&gt; 50 items</span>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-success" onclick="exportWarehouseToExcel()">
+                                <i class="fas fa-file-excel me-1"></i> Export to Excel
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-3 map-scroll">
+                        @foreach (var rack in Model.Racks)
+                        {
+                            <div class="rack">
+                                <div class="rack-head">
+                                    <span class="rack-title"><i class="fas fa-pallet me-2"></i>@rack.Title</span>
+                                    <span class="rack-meta">
+                                        <span class="rack-bar"><span style="width:@(rack.OccupancyPct)%"></span></span>
+                                        <strong>@rack.Occupied</strong>/@rack.Total
+                                    </span>
+                                </div>
+                                <div class="rack-body">
+                                    @foreach (var bin in rack.Bins)
+                                    {
+                                        var cls = bin.LineCount == 0 ? "b-empty"
+                                                : bin.SequenceCount < 10 ? "b-low"
+                                                : bin.SequenceCount <= 50 ? "b-mid" : "b-high";
+
+                                        var payload = new
+                                        {
+                                            loc = bin.LocationDisplay,
+                                            refNo = bin.LocationRefNo,
+                                            lines = bin.LineCount,
+                                            seqCount = bin.SequenceCount,
+                                            items = bin.LiveItems.Select(i => new
+                                            {
+                                                r = i.SequenceNumber,
+                                                code = i.ItemCode,
+                                                name = i.ItemName,
+                                                po = i.PONumber,
+                                                batch = i.BatchNo,
+                                                uom = i.UOM,
+                                                bal = i.BalanceQty
+                                            }),
+                                            totals = bin.UomTotals.Select(t => new { uom = t.Uom, qty = t.Qty })
+                                        };
+
+                                        <button type="button" class="bin @cls"
+                                                data-bin='@Json.Serialize(payload)'
+                                                title="@bin.LocationDisplay">
+                                            <span class="bin-top">@bin.BinLabel</span>
+                                            @if (bin.LineCount > 0)
+                                            {
+                                                <span class="bin-qty">@bin.TileQty</span>
+                                                <span class="bin-dot">@bin.LineCount</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="bin-qty muted">empty</span>
+                                            }
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- DETAILS PANEL -->
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-lg details-card">
+                    <div class="card-header bg-gradient-primary py-3 d-flex align-items-center justify-content-between">
+                        <div class="text-white">
+                            <h6 class="m-0 fw-bold" id="dLoc">Bin Details</h6>
+                            <small class="opacity-75" id="dRef">Hover a bin</small>
+                        </div>
+                        <span class="badge bg-light text-primary" id="dPin" style="visibility:hidden;">
+                            <i class="fas fa-thumbtack me-1"></i>Pinned
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <div id="dEmpty" class="text-center text-muted py-5">
+                            <div class="icon-shape icon-xl bg-light-primary text-primary rounded-circle mb-3 mx-auto">
+                                <i class="fas fa-hand-pointer fa-2x"></i>
+                            </div>
+                            <p class="mb-0 small">Move your mouse over any bin to see the items stored there.<br>Click to pin the panel.</p>
+                        </div>
+
+                        <div id="dContent" style="display:none;">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                <div class="bin-stat">
+                                    <div class="bin-stat-value" id="sItemCount">0</div>
+                                    <div class="bin-stat-label">Item Count</div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2" id="sTotals"></div>
+                            </div>
+                            <div class="table-responsive details-scroll">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Item</th>
+                                            <th>R No / PO</th>
+                                            <th class="text-end">Balance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dRows"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    </div>
+
+    <div class="tab-pane d-none" id="pane-item">
+        @if (!Model.HasSelection)
+        {
+            <div class="card border-0 shadow-lg">
+                <div class="card-body text-center py-5">
+                    <div class="icon-shape icon-xl bg-light-primary text-primary rounded-circle mb-4 mx-auto">
+                        <i class="fas fa-warehouse fa-2x"></i>
+                    </div>
+                    <h5 class="mb-2">Select a factory first</h5>
+                    <p class="text-muted mb-0">Item locations are looked up within the chosen factory's warehouse.</p>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-white py-3">
+                    <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-box-open me-2"></i>Find an Item's Locations (FIFO release order)</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-5">
+                            <span class="field-label">Item Code</span>
+                            <input type="text" id="item-search" class="form-control" list="item-code-list"
+                                   placeholder="Select or type an Item Code" autocomplete="off"
+                                   data-factory="@Model.SelectedFactoryCode" />
+                            <datalist id="item-code-list"></datalist>
+                        </div>
+                    </div>
+
+                    <div id="item-loc-empty" class="text-center text-muted py-5">
+                        <div class="icon-shape icon-xl bg-light-primary text-primary rounded-circle mb-3 mx-auto">
+                            <i class="fas fa-hand-pointer fa-2x"></i>
+                        </div>
+                        <p class="mb-0 small">Type or pick an Item Code above to see every location holding it,<br>oldest stock first (FIFO release order).</p>
+                    </div>
+
+                    <div id="item-loc-content" class="row g-3" style="display:none;">
+                        <!-- Item summary: locations count, item (sequence) count, and
+                             UOM-wise Qty summed across every location holding this item. -->
+                        <div class="col-12">
+                            <div class="d-flex flex-wrap align-items-center gap-3 mb-1">
+                                <div class="bin-stat">
+                                    <div class="bin-stat-value" id="ilLocCount">0</div>
+                                    <div class="bin-stat-label">Locations</div>
+                                </div>
+                                <div class="bin-stat">
+                                    <div class="bin-stat-value" id="ilItemCount">0</div>
+                                    <div class="bin-stat-label">Item Count</div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2" id="ilTotals"></div>
+                            </div>
+                        </div>
+
+                        <!-- FIFO flow: same bin-tile visual language as the Location-wise
+                             map, laid out in release order with a connecting arrow so the
+                             sequence reads left-to-right, top-to-bottom. -->
+                        <div class="col-lg-8">
+                            <div class="fifo-legend mb-2 small text-muted">
+                                <span class="legend-key"><span class="swatch sw-first"></span>Release first</span>
+                                <span class="legend-key"><span class="swatch sw-next"></span>Next in line</span>
+                                <i class="fas fa-arrow-right-long ms-2 me-1"></i>Follow the arrows in FIFO order
+                            </div>
+                            <div class="fifo-flow" id="item-loc-flow"></div>
+                        </div>
+
+                        <!-- DETAILS PANEL - mirrors the Location-wise tab's panel -->
+                        <div class="col-lg-4">
+                            <div class="card border-0 shadow-lg details-card">
+                                <div class="card-header bg-gradient-primary py-3 d-flex align-items-center justify-content-between">
+                                    <div class="text-white">
+                                        <h6 class="m-0 fw-bold" id="iLoc">Location Details</h6>
+                                        <small class="opacity-75" id="iRef">Hover a tile</small>
+                                    </div>
+                                    <span class="badge bg-light text-primary" id="iPin" style="visibility:hidden;">
+                                        <i class="fas fa-thumbtack me-1"></i>Pinned
+                                    </span>
+                                </div>
+                                <div class="card-body">
+                                    <div id="iEmpty" class="text-center text-muted py-5">
+                                        <div class="icon-shape icon-xl bg-light-primary text-primary rounded-circle mb-3 mx-auto">
+                                            <i class="fas fa-hand-pointer fa-2x"></i>
+                                        </div>
+                                        <p class="mb-0 small">Move your mouse over any tile to see the full details.<br>Click to pin the panel.</p>
+                                    </div>
+                                    <div id="iContent" style="display:none;">
+                                        <dl class="row mb-0 detail-list">
+                                            <dt class="col-5">R Number</dt><dd class="col-7" id="iRNumber"></dd>
+                                            <dt class="col-5">PO Number</dt><dd class="col-7" id="iPo"></dd>
+                                            <dt class="col-5">Batch No</dt><dd class="col-7" id="iBatch"></dd>
+                                            <dt class="col-5">Container No</dt><dd class="col-7" id="iContainer"></dd>
+                                            <dt class="col-5">Balance Qty</dt><dd class="col-7" id="iBalance"></dd>
+                                            <dt class="col-5">Received</dt><dd class="col-7" id="iReceived"></dd>
+                                        </dl>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+            --warning-color: #f6c23e;
+            --info-color: #36b9cc;
+        }
+
+        /* Same gradient header as the Factory screen */
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .card { border-radius: 0.75rem; overflow: hidden; }
+
+        .icon-shape {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 3rem;
+            height: 3rem;
+        }
+        .icon-shape.icon-xl { width: 5rem; height: 5rem; }
+
+        .bg-light-primary { background-color: rgba(78,115,223,.1); }
+        .bg-light-warning { background-color: rgba(246,194,62,.1); }
+
+        /* Summary cards - matches Inventory Status screen */
+        .summary-card .card-body { padding: 1rem 1.25rem; }
+        .summary-icon {
+            width: 48px; height: 48px; border-radius: 12px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 1.25rem; flex-shrink: 0;
+        }
+        .summary-value { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+        .summary-label { font-size: .8rem; color: #858796; }
+        .bg-primary-soft { background: #eaeffb; }
+        .bg-info-soft { background: #e4f6f9; }
+        .bg-success-soft { background: #e3f7ee; }
+        .bg-warning-soft { background: #fdf6e3; }
+
+        /* UOM pills */
+        .uom-strip-label { font-size: .85rem; color: #5a5c69; font-weight: 600; }
+        .uom-pill {
+            display: inline-flex; align-items: baseline; gap: 6px;
+            background: #eef2ff; border: 1px solid #dfe4ff;
+            border-radius: 999px; padding: .3rem .8rem;
+        }
+        .uom-pill strong { font-size: 1rem; font-weight: 700; color: #2e3a6e; }
+        .uom-pill .u {
+            font-size: .68rem; text-transform: uppercase; letter-spacing: .03em;
+            color: #6b7bb3; font-weight: 600;
+        }
+
+        /* Legend */
+        .legend-key { display: inline-flex; align-items: center; gap: 6px; }
+        .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1px solid rgba(0,0,0,.08); }
+        .sw-empty { background: #f8f9fc; border-color: #e3e6f0; }
+        .sw-low   { background: #d2f4e6; border-color: #1cc88a; }
+        .sw-mid   { background: #fdf0cd; border-color: #f6c23e; }
+        .sw-high  { background: #fbdedb; border-color: #e74a3b; }
+
+        /* Map */
+        .map-scroll { max-height: 68vh; overflow-y: auto; }
+
+        .rack {
+            border: 1px solid #e3e6f0; border-radius: .75rem;
+            margin-bottom: 1rem; overflow: hidden;
+        }
+        .rack:last-child { margin-bottom: 0; }
+        .rack-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: .6rem 1rem;
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+        .rack-title { color: #fff; font-weight: 600; font-size: .85rem; letter-spacing: .3px; }
+        .rack-title i { color: rgba(255,255,255,.7); }
+        .rack-meta {
+            display: flex; align-items: center; gap: 10px;
+            color: rgba(255,255,255,.75); font-size: .75rem; font-weight: 600;
+        }
+        .rack-meta strong { color: #fff; }
+        .rack-bar {
+            width: 70px; height: 6px; background: rgba(255,255,255,.25);
+            border-radius: 99px; overflow: hidden;
+        }
+        .rack-bar span {
+            display: block; height: 100%; border-radius: 99px;
+            background: var(--secondary-color);
+        }
+        .rack-body {
+            display: flex; flex-wrap: wrap; gap: 9px;
+            padding: 1rem; background: #f8f9fc;
+        }
+
+        /* Bin tiles */
+        .bin {
+            position: relative; width: 82px; min-height: 64px;
+            border-radius: .5rem; border: 1px solid transparent;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+            cursor: pointer; font-family: inherit; padding: 6px 4px;
+            transition: all .2s ease;
+        }
+        .bin-top { font-size: .78rem; font-weight: 700; }
+        .bin-qty { font-size: .62rem; font-weight: 600; opacity: .85; }
+        .bin-qty.muted { opacity: .55; }
+        .bin-dot {
+            position: absolute; top: -6px; right: -6px;
+            min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px;
+            background: var(--primary-color); color: #fff;
+            font-size: .62rem; font-weight: 700;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 6px rgba(78,115,223,.4);
+        }
+        .bin:hover, .bin.active {
+            transform: translateY(-3px);
+            box-shadow: 0 .5rem 1rem rgba(0,0,0,.15);
+        }
+        .bin.active { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+
+        .bin.b-empty { background: #fff; border-color: #e3e6f0; color: #b7b9cc; }
+        .bin.b-low   { background: rgba(28,200,138,.12); border-color: rgba(28,200,138,.45); color: #0f6848; }
+        .bin.b-mid   { background: rgba(246,194,62,.15); border-color: rgba(246,194,62,.5); color: #856404; }
+        .bin.b-high  { background: rgba(231,74,59,.12); border-color: rgba(231,74,59,.45); color: #96281b; }
+
+        /* Bin Summary card */
+        .bin-stat {
+            display: inline-flex; flex-direction: column; align-items: flex-start;
+            background: #eaeffb; border-radius: .6rem; padding: .6rem 1rem;
+        }
+        .bin-stat-value { font-size: 1.6rem; font-weight: 700; line-height: 1; color: #2e3a6e; }
+        .bin-stat-label {
+            font-size: .68rem; text-transform: uppercase; letter-spacing: .04em;
+            color: #6b7bb3; font-weight: 600; margin-top: 2px;
+        }
+
+        /* Details panel */
+        .details-card { position: sticky; top: 1rem; }
+        .details-scroll { max-height: 46vh; overflow-y: auto; }
+        .details-scroll thead th {
+            position: sticky; top: 0; z-index: 2; background: #f8f9fc;
+            font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: #858796;
+        }
+        .table-hover tbody tr:hover { background-color: rgba(78,115,223,.05); }
+        .t-code { font-weight: 600; color: #3a3b45; }
+        .t-sub { font-size: .72rem; color: #858796; }
+        .t-bal { font-weight: 700; color: var(--secondary-color); white-space: nowrap; }
+        .t-uom { font-size: .65rem; color: #858796; font-weight: 600; text-transform: uppercase; }
+
+        /* Item-wise Location tab */
+        .nav-tabs .nav-link { font-weight: 600; color: #6e707e; border: none; border-radius: .5rem .5rem 0 0; }
+        .nav-tabs .nav-link.active { color: var(--primary-color); border-bottom: 3px solid var(--primary-color); background: transparent; }
+        .field-label {
+            font-size: .72rem; font-weight: 700; color: #4e5155;
+            text-transform: uppercase; letter-spacing: .3px; margin-bottom: 4px; display: block;
+        }
+
+        /* FIFO flow - same bin-tile visual language as the Location-wise map */
+        .fifo-legend .legend-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+        .fifo-legend .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1px solid rgba(0,0,0,.08); }
+        .fifo-legend .sw-first { background: rgba(28,200,138,.18); border-color: var(--secondary-color); }
+        .fifo-legend .sw-next  { background: rgba(78,115,223,.1); border-color: rgba(78,115,223,.4); }
+
+        .fifo-flow {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            padding: 1.25rem; background: #f8f9fc; border: 1px solid #e3e6f0; border-radius: .75rem;
+            min-height: 140px;
+        }
+        .fifo-tile {
+            position: relative; width: 132px; min-height: 92px;
+            border-radius: .6rem; border: 1px solid rgba(78,115,223,.35);
+            background: rgba(78,115,223,.06); color: #2e3a6e;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+            cursor: pointer; padding: 10px 8px; text-align: center;
+            transition: all .2s ease;
+        }
+        .fifo-tile:hover, .fifo-tile.active {
+            transform: translateY(-3px);
+            box-shadow: 0 .5rem 1rem rgba(0,0,0,.15);
+        }
+        .fifo-tile.active { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+        .fifo-tile.tile-first {
+            border-color: var(--secondary-color); background: rgba(28,200,138,.12); color: #0f6848;
+        }
+        .fifo-rank {
+            position: absolute; top: -10px; left: -10px;
+            min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px;
+            background: var(--primary-color); color: #fff; font-weight: 700; font-size: .78rem;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 6px rgba(78,115,223,.4);
+        }
+        .fifo-tile.tile-first .fifo-rank { background: var(--secondary-color); box-shadow: 0 2px 6px rgba(28,200,138,.45); }
+        .fifo-loc { font-weight: 700; font-size: .82rem; }
+        .fifo-qty { font-size: .78rem; font-weight: 600; opacity: .9; }
+        .fifo-sub { font-size: .68rem; opacity: .75; }
+        .fifo-tag {
+            font-size: .58rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+            color: #0f6848; background: rgba(255,255,255,.8); border-radius: 999px; padding: .1rem .4rem; margin-top: 2px;
+        }
+        .fifo-arrow { color: #b7b9cc; font-size: 1.1rem; }
+
+        .detail-list dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: #858796; font-weight: 700; margin-bottom: .5rem; }
+        .detail-list dd { font-size: .88rem; color: #3a3b45; margin-bottom: .5rem; }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        var CURRENT_FACTORY_CODE = '@Model.SelectedFactoryCode';
+        var CURRENT_WAREHOUSE_CODE = '@Model.SelectedWarehouseCode';
+
+        // Downloads a flat, one-row-per-item Excel of every rack/bin for this factory (and warehouse, if filtered)
+        function exportWarehouseToExcel() {
+            if (!CURRENT_FACTORY_CODE) return;
+            var url = '/AccessoriesWarehouseMap/ExportToExcel?factoryCode=' + encodeURIComponent(CURRENT_FACTORY_CODE);
+            if (CURRENT_WAREHOUSE_CODE) url += '&warehouseCode=' + encodeURIComponent(CURRENT_WAREHOUSE_CODE);
+            window.location.href = url;
+        }
+
+        (function () {
+            var bins = document.querySelectorAll('.bin');
+            if (!bins.length) return;
+
+            var pinned = false;
+            var dEmpty = document.getElementById('dEmpty');
+            var dContent = document.getElementById('dContent');
+            var dLoc = document.getElementById('dLoc');
+            var dRef = document.getElementById('dRef');
+            var dRows = document.getElementById('dRows');
+            var dPin = document.getElementById('dPin');
+            var sItemCount = document.getElementById('sItemCount');
+            var sTotals = document.getElementById('sTotals');
+
+            function esc(s) {
+                return (s === null || s === undefined ? '' : String(s))
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+            function fmt(n) {
+                return Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function render(d) {
+                dLoc.textContent = d.loc || d.refNo;
+                dRef.textContent = 'Ref ' + (d.refNo || '-') + ' \u00B7 ' + d.lines + ' line(s)';
+
+                sItemCount.textContent = d.seqCount || 0;
+
+                if (!d.items || !d.items.length) {
+                    sTotals.innerHTML = '<span class="text-muted small">Empty bin \u2014 nothing on hand.</span>';
+                    dRows.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">No items stored here.</td></tr>';
+                } else {
+                    var t = '';
+                    for (var k = 0; k < d.totals.length; k++) {
+                        t += '<span class="uom-pill"><strong>' + fmt(d.totals[k].qty) +
+                             '</strong><span class="u">' + esc(d.totals[k].uom) + '</span></span>';
+                    }
+                    sTotals.innerHTML = t;
+
+                    var rows = '';
+                    for (var i = 0; i < d.items.length; i++) {
+                        var it = d.items[i];
+                        rows += '<tr>' +
+                            '<td><div class="t-code">' + esc(it.code) + '</div>' +
+                                '<div class="t-sub">' + esc(it.name) + '</div></td>' +
+                            '<td><div class="small">' + esc(it.r) + '</div>' +
+                                '<div class="t-sub">' + esc(it.po) + '</div></td>' +
+                            '<td class="text-end"><div class="t-bal">' + fmt(it.bal) + '</div>' +
+                                '<div class="t-uom">' + esc(it.uom) + '</div></td>' +
+                        '</tr>';
+                    }
+                    dRows.innerHTML = rows;
+                }
+
+                dEmpty.style.display = 'none';
+                dContent.style.display = '';
+            }
+
+            function activate(b) {
+                for (var k = 0; k < bins.length; k++) bins[k].classList.remove('active');
+                b.classList.add('active');
+            }
+
+            for (var i = 0; i < bins.length; i++) {
+                (function (b) {
+                    var data = JSON.parse(b.getAttribute('data-bin'));
+
+                    b.addEventListener('mouseenter', function () {
+                        if (pinned) return;
+                        activate(b);
+                        render(data);
+                    });
+
+                    b.addEventListener('click', function () {
+                        if (pinned && b.classList.contains('active')) {
+                            pinned = false;
+                            dPin.style.visibility = 'hidden';
+                            return;
+                        }
+                        pinned = true;
+                        dPin.style.visibility = 'visible';
+                        activate(b);
+                        render(data);
+                    });
+                })(bins[i]);
+            }
+        })();
+
+        // ---------------- tabs + item-wise location (FIFO) ----------------
+        (function () {
+            document.querySelectorAll('.nav-tabs .nav-link[data-tab]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.querySelectorAll('.nav-tabs .nav-link[data-tab]').forEach(function (b) { b.classList.remove('active'); });
+                    btn.classList.add('active');
+                    document.getElementById('pane-location').classList.toggle('d-none', btn.dataset.tab !== 'location');
+                    document.getElementById('pane-item').classList.toggle('d-none', btn.dataset.tab !== 'item');
+                });
+            });
+
+            var input = document.getElementById('item-search');
+            if (!input) return; // no factory selected yet - tab 2 shows a placeholder only
+
+            var factoryCode = input.dataset.factory;
+            var list = document.getElementById('item-code-list');
+            var empty = document.getElementById('item-loc-empty');
+            var content = document.getElementById('item-loc-content');
+            var flow = document.getElementById('item-loc-flow');
+            var suggestTimer, lastSearched = '';
+            var iPinned = false;
+
+            var iEmpty = document.getElementById('iEmpty');
+            var iContent = document.getElementById('iContent');
+            var iLoc = document.getElementById('iLoc');
+            var iRef = document.getElementById('iRef');
+            var iPin = document.getElementById('iPin');
+
+            function esc(s) {
+                return (s === null || s === undefined ? '' : String(s))
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+            function fmt(n) {
+                return Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            function fmtDate(s) {
+                if (!s) return '-';
+                var d = new Date(s);
+                return isNaN(d) ? '-' : d.toLocaleDateString();
+            }
+
+            function refreshSuggestions() {
+                var q = input.value.trim();
+                fetch('/AccessoriesWarehouseMap/GetItemCodes?factoryCode=' + encodeURIComponent(factoryCode) + '&search=' + encodeURIComponent(q))
+                    .then(function (r) { return r.json(); })
+                    .then(function (items) {
+                        list.innerHTML = (items || []).map(function (it) {
+                            return '<option value="' + esc(it.itemCode) + '">' + esc(it.itemName || '') + '<\/option>';
+                        }).join('');
+                    })
+                    .catch(function (err) { console.error('GetItemCodes failed', err); });
+            }
+
+            function showEmpty(message) {
+                empty.querySelector('p').innerHTML = message ||
+                    'Type or pick an Item Code above to see every location holding it,<br>oldest stock first (FIFO release order).';
+                empty.style.display = '';
+                content.style.display = 'none';
+            }
+
+            function renderDetails(r) {
+                iLoc.textContent = r.locationDisplay || r.locationRefNo;
+                iRef.textContent = 'Release #' + r.rank + ' · Ref ' + (r.locationRefNo || '-');
+                document.getElementById('iRNumber').textContent = r.sequenceNumber || '-';
+                document.getElementById('iPo').textContent = r.poNumber || '-';
+                document.getElementById('iBatch').textContent = r.batchNo || '-';
+                document.getElementById('iContainer').textContent = r.containerNo || '-';
+                document.getElementById('iBalance').textContent = fmt(r.balanceQty) + ' ' + (r.uom || '');
+                document.getElementById('iReceived').textContent = fmtDate(r.receivedDate);
+                iEmpty.style.display = 'none';
+                iContent.style.display = '';
+            }
+
+            function activateTile(el) {
+                flow.querySelectorAll('.fifo-tile').forEach(function (t) { t.classList.remove('active'); });
+                el.classList.add('active');
+            }
+
+            function search() {
+                var code = input.value.trim();
+                if (!code || code === lastSearched) return;
+                lastSearched = code;
+
+                fetch('/AccessoriesWarehouseMap/GetItemLocations?factoryCode=' + encodeURIComponent(factoryCode) + '&itemCode=' + encodeURIComponent(code))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (!data || !data.length) {
+                            showEmpty('No stock on hand for "' + esc(code) + '" in this factory.');
+                            return;
+                        }
+
+                        // Reset the details panel and pin state for the new search.
+                        iPinned = false;
+                        iPin.style.visibility = 'hidden';
+                        iEmpty.style.display = '';
+                        iContent.style.display = 'none';
+                        iLoc.textContent = 'Location Details';
+                        iRef.textContent = 'Hover a tile';
+
+                        // Summary: distinct locations, distinct sequence numbers (item count),
+                        // and Qty summed per UOM across every location holding this item.
+                        var locSet = {}, seqSet = {}, uomTotals = {}, uomOrder = [];
+                        for (var s = 0; s < data.length; s++) {
+                            var row = data[s];
+                            if (row.locationRefNo) locSet[row.locationRefNo] = true;
+                            if (row.sequenceNumber) seqSet[row.sequenceNumber] = true;
+                            var uKey = row.uom || '-';
+                            if (!(uKey in uomTotals)) { uomTotals[uKey] = 0; uomOrder.push(uKey); }
+                            uomTotals[uKey] += Number(row.balanceQty) || 0;
+                        }
+                        document.getElementById('ilLocCount').textContent = Object.keys(locSet).length;
+                        document.getElementById('ilItemCount').textContent = Object.keys(seqSet).length;
+                        document.getElementById('ilTotals').innerHTML = uomOrder.map(function (u) {
+                            return '<span class="uom-pill"><strong>' + fmt(uomTotals[u]) + '</strong><span class="u">' + esc(u) + '</span></span>';
+                        }).join('');
+
+                        var html = '';
+                        for (var i = 0; i < data.length; i++) {
+                            var r = data[i];
+                            var isFirst = r.rank === 1;
+                            html += '<div class="fifo-tile' + (isFirst ? ' tile-first' : '') + '" data-idx="' + i + '">' +
+                                '<span class="fifo-rank">' + r.rank + '<\/span>' +
+                                '<span class="fifo-loc">' + esc(r.locationDisplay) + '<\/span>' +
+                                '<span class="fifo-qty">' + fmt(r.balanceQty) + ' ' + esc(r.uom) + '<\/span>' +
+                                '<span class="fifo-sub">' + esc(r.sequenceNumber) + '<\/span>' +
+                                (isFirst ? '<span class="fifo-tag">Release First</span>' : '') +
+                                '<\/div>';
+                            if (i < data.length - 1) {
+                                html += '<span class="fifo-arrow"><i class="fas fa-arrow-right-long"><\/i><\/span>';
+                            }
+                        }
+                        flow.innerHTML = html;
+
+                        flow.querySelectorAll('.fifo-tile').forEach(function (el) {
+                            var r = data[parseInt(el.dataset.idx, 10)];
+                            el.addEventListener('mouseenter', function () {
+                                if (iPinned) return;
+                                activateTile(el);
+                                renderDetails(r);
+                            });
+                            el.addEventListener('click', function () {
+                                if (iPinned && el.classList.contains('active')) {
+                                    iPinned = false;
+                                    iPin.style.visibility = 'hidden';
+                                    return;
+                                }
+                                iPinned = true;
+                                iPin.style.visibility = 'visible';
+                                activateTile(el);
+                                renderDetails(r);
+                            });
+                        });
+
+                        // Preview the release-first tile immediately.
+                        var firstTile = flow.querySelector('.fifo-tile');
+                        if (firstTile) { activateTile(firstTile); renderDetails(data[0]); }
+
+                        empty.style.display = 'none';
+                        content.style.display = '';
+                    })
+                    .catch(function (err) {
+                        console.error('GetItemLocations failed', err);
+                        showEmpty('Lookup failed. Check the browser console for details.');
+                    });
+            }
+
+            input.addEventListener('input', function () {
+                lastSearched = '';
+                clearTimeout(suggestTimer);
+                suggestTimer = setTimeout(refreshSuggestions, 200);
+            });
+            input.addEventListener('change', search);
+            input.addEventListener('blur', search);
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); search(); }
+            });
+
+            refreshSuggestions();
+        })();
+    </script>
+}

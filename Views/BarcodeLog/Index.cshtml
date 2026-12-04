@@ -1,0 +1,214 @@
+@{
+    ViewData["Title"] = "Barcodewise Log";
+    var startBarcode = ViewBag.Barcode as string ?? "";
+}
+
+<style>
+    .bg-gradient-primary { background: linear-gradient(135deg, #4e73df 0%, #224abe 100%); }
+    .bl-kind { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; font-size: .85rem; }
+    .k-received { background: #2563eb; } .k-split-in, .k-split-out { background: #7c3aed; } .k-excess, .k-adjust { background: #d97706; }
+    .k-store, .k-move { background: #0d9488; } .k-inspect { background: #0891b2; } .k-mismatch { background: #dc2626; }
+    .k-issue { background: #ea580c; } .k-return { background: #16a34a; } .k-stocktake { background: #475569; }
+
+    .bl-timeline { position: relative; padding-left: 0; list-style: none; margin: 0; }
+    .bl-timeline::before { content: ''; position: absolute; left: 16px; top: 6px; bottom: 6px; width: 2px; background: #e2e8f0; }
+    .bl-event { position: relative; display: flex; gap: 14px; padding: 0 0 18px 0; }
+    .bl-card { flex: 1; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; }
+    .bl-card .bl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .bl-card .bl-title { font-weight: 700; color: #0f172a; }
+    .bl-card .bl-when { font-size: .78rem; color: #64748b; white-space: nowrap; }
+    .bl-card .bl-qty { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .bl-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 18px; margin-top: 6px; font-size: .82rem; }
+    .bl-details span { color: #64748b; } .bl-details b { color: #0f172a; font-weight: 600; }
+    .bl-link { cursor: pointer; color: #2563eb; text-decoration: underline; }
+    .bl-qtybox { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 14px; min-width: 110px; }
+    .bl-qtybox .v { font-size: 1.25rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .bl-qtybox .l { font-size: .75rem; color: #64748b; }
+    .bl-chip { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 3px 10px; font-size: .78rem; cursor: pointer; }
+    .bl-chip.off { opacity: .45; text-decoration: line-through; }
+    .bl-family .badge { cursor: pointer; font-weight: 600; }
+    @@media print {
+        .no-print { display: none !important; }
+        .bl-card { break-inside: avoid; }
+    }
+</style>
+
+<div class="container-fluid px-4">
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow no-print">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-barcode me-2"></i>Barcodewise Log</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home"><i class="fas fa-home"></i></a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3 no-print">
+        <div class="card-body">
+            <label class="form-label fw-bold">Barcode / Ref No</label>
+            <div class="input-group" style="max-width: 520px;">
+                <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                <input type="text" class="form-control" id="blBarcode" placeholder="Scan or type a fabric roll or accessories Ref No" autocomplete="off" value="@startBarcode" autofocus>
+                <button class="btn btn-primary" type="button" id="blSearch"><i class="fas fa-search me-1"></i>Show log</button>
+            </div>
+            <div class="form-text">Shows everything that happened to the barcode: received, stored, location moves, split, Update Qty corrections, issues (with MRN No), returns and stock take counts.</div>
+        </div>
+    </div>
+
+    <div id="blMessage" class="alert d-none"></div>
+
+    <div id="blResult" class="d-none">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <h4 class="mb-0 fw-bold" id="blCode"></h4>
+                            <span class="badge" id="blType"></span>
+                            <span class="badge bg-light text-dark border" id="blStatus"></span>
+                        </div>
+                        <div class="fw-semibold" id="blItem"></div>
+                        <div class="text-muted small mt-1"><i class="fas fa-location-dot me-1"></i><span id="blLocation"></span></div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap" id="blQtys"></div>
+                </div>
+                <div class="bl-details mt-3" id="blFields"></div>
+                <div class="bl-family mt-3 small" id="blFamily"></div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-timeline me-2"></i>History <span class="text-muted fs-6" id="blCount"></span></h5>
+                    <div class="d-flex gap-2 align-items-center flex-wrap no-print">
+                        <div class="d-flex gap-1 flex-wrap" id="blFilters"></div>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" id="blOrder"><i class="fas fa-arrow-down-short-wide me-1"></i>Oldest first</button>
+                        <button class="btn btn-sm btn-outline-primary" type="button" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button>
+                    </div>
+                </div>
+                <ul class="bl-timeline" id="blTimeline"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const KINDS = {
+                'received':  { label: 'Received',   icon: 'fa-truck-ramp-box' },
+                'split-in':  { label: 'Split',      icon: 'fa-code-branch' },
+                'split-out': { label: 'Split',      icon: 'fa-code-branch' },
+                'excess':    { label: 'Mismatch',   icon: 'fa-plus-minus' },
+                'adjust':    { label: 'Mismatch',   icon: 'fa-plus-minus' },
+                'store':     { label: 'Location',   icon: 'fa-warehouse' },
+                'move':      { label: 'Location',   icon: 'fa-location-dot' },
+                'inspect':   { label: 'Arriving',   icon: 'fa-magnifying-glass' },
+                'mismatch':  { label: 'Arriving',   icon: 'fa-triangle-exclamation' },
+                'issue':     { label: 'Issue',      icon: 'fa-dolly' },
+                'return':    { label: 'Return',     icon: 'fa-rotate-left' },
+                'stocktake': { label: 'Stock take', icon: 'fa-clipboard-check' }
+            };
+            let data = null, newestFirst = false;
+            const hidden = new Set();
+
+            const $ = id => document.getElementById(id);
+            const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const num = n => n == null ? '' : Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+            const when = d => d ? new Date(d).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date not recorded';
+
+            function message(text, type) {
+                const m = $('blMessage');
+                m.className = 'alert alert-' + type;
+                m.textContent = text;
+            }
+
+            function load(barcode, push) {
+                barcode = (barcode || '').trim();
+                if (!barcode) { message('Scan or type a barcode.', 'warning'); return; }
+                $('blBarcode').value = barcode;
+                message('Loading ' + barcode + '...', 'info');
+                fetch('/BarcodeLog/Get?barcode=' + encodeURIComponent(barcode), { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(res => {
+                        if (!res.success) { $('blResult').classList.add('d-none'); message(res.message, 'warning'); return; }
+                        $('blMessage').className = 'alert d-none';
+                        data = res;
+                        render();
+                        if (push) history.pushState({ barcode: res.barcode }, '', '?barcode=' + encodeURIComponent(res.barcode));
+                    })
+                    .catch(() => message('Could not load the log. Please try again.', 'danger'));
+            }
+
+            function render() {
+                $('blResult').classList.remove('d-none');
+                $('blCode').textContent = data.barcode;
+                $('blType').textContent = data.type;
+                $('blType').className = 'badge ' + (data.type === 'Fabric' ? 'bg-primary' : 'bg-success');
+                $('blStatus').textContent = data.summary.status || '';
+                $('blItem').textContent = [data.summary.itemCode, data.summary.itemName].filter(Boolean).join(' - ');
+                $('blLocation').textContent = data.summary.location || 'Not stored in a location';
+
+                $('blQtys').innerHTML = data.summary.qtys.map(q =>
+                    '<div class="bl-qtybox"><div class="v">' + num(q[1]) + ' <small class="text-muted fw-normal">' + esc(data.uom || '') + '</small></div><div class="l">' + esc(q[0]) + '</div></div>').join('');
+                $('blFields').innerHTML = data.summary.fields.map(f => '<div><span>' + esc(f[0]) + ':</span> <b>' + esc(f[1]) + '</b></div>').join('');
+
+                let fam = '';
+                if (data.parent) fam += '<span class="me-2 text-muted">Parent:</span><span class="badge bg-secondary me-3 bl-go" data-b="' + esc(data.parent) + '">' + esc(data.parent) + '</span>';
+                if (data.children.length) {
+                    fam += '<span class="me-2 text-muted">' + (data.type === 'Fabric' ? 'Split rolls:' : 'Split / excess barcodes:') + '</span>' +
+                        data.children.map(c => '<span class="badge ' + (c.how === 'Excess' ? 'bg-warning text-dark' : 'bg-info text-dark') + ' me-1 bl-go" data-b="' + esc(c.barcode) + '" title="' + esc(c.how) + '">' +
+                            esc(c.barcode) + (c.qty != null ? ' · ' + num(c.qty) : '') + '</span>').join('');
+                }
+                $('blFamily').innerHTML = fam;
+
+                // Filter chips for the kinds present.
+                const labels = [...new Set(data.events.map(e => (KINDS[e.kind] || {}).label || e.kind))];
+                $('blFilters').innerHTML = labels.map(l => '<button type="button" class="bl-chip' + (hidden.has(l) ? ' off' : '') + '" data-l="' + esc(l) + '">' + esc(l) + '</button>').join('');
+
+                renderTimeline();
+            }
+
+            function renderTimeline() {
+                let events = data.events.filter(e => !hidden.has((KINDS[e.kind] || {}).label || e.kind));
+                if (newestFirst) events = events.slice().reverse();
+                $('blCount').textContent = '(' + events.length + ' of ' + data.events.length + ')';
+                $('blTimeline').innerHTML = events.length ? events.map(e => {
+                    const k = KINDS[e.kind] || { icon: 'fa-circle' };
+                    const details = (e.details || []).map(d => {
+                        const isCode = d[0] === 'New barcode' || d[0] === 'New roll' || d[0] === 'From parent' || d[0] === 'From parent roll' || d[0] === 'Against barcode' || d[0] === 'Excess label';
+                        return '<div><span>' + esc(d[0]) + ':</span> <b' + (isCode ? ' class="bl-link bl-go" data-b="' + esc(d[1]) + '"' : '') + '>' + esc(d[1]) + '</b></div>';
+                    }).join('');
+                    return '<li class="bl-event">' +
+                        '<div class="bl-kind k-' + esc(e.kind) + '"><i class="fas ' + k.icon + '"></i></div>' +
+                        '<div class="bl-card"><div class="bl-head">' +
+                            '<div><span class="bl-title">' + esc(e.title) + '</span>' +
+                            (e.qty != null ? ' <span class="bl-qty ms-2">' + (e.kind === 'adjust' && e.qty > 0 ? '+' : '') + num(e.qty) + ' ' + esc(data.uom || '') + '</span>' : '') + '</div>' +
+                            '<div class="bl-when"><i class="far fa-clock me-1"></i>' + when(e.date) + (e.by ? ' &middot; <i class="far fa-user me-1"></i>' + esc(e.by) : '') + '</div>' +
+                        '</div>' + (details ? '<div class="bl-details">' + details + '</div>' : '') + '</div></li>';
+                }).join('') : '<li class="text-muted">Nothing to show for the selected filters.</li>';
+            }
+
+            document.addEventListener('click', e => {
+                const go = e.target.closest('.bl-go');
+                if (go) { load(go.getAttribute('data-b'), true); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+                const chip = e.target.closest('.bl-chip');
+                if (chip) {
+                    const l = chip.getAttribute('data-l');
+                    hidden.has(l) ? hidden.delete(l) : hidden.add(l);
+                    chip.classList.toggle('off');
+                    renderTimeline();
+                }
+            });
+            $('blSearch').addEventListener('click', () => load($('blBarcode').value, true));
+            $('blBarcode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); load($('blBarcode').value, true); } });
+            $('blOrder').addEventListener('click', function () {
+                newestFirst = !newestFirst;
+                this.innerHTML = newestFirst ? '<i class="fas fa-arrow-down-wide-short me-1"></i>Newest first' : '<i class="fas fa-arrow-down-short-wide me-1"></i>Oldest first';
+                if (data) renderTimeline();
+            });
+            window.addEventListener('popstate', e => { if (e.state && e.state.barcode) load(e.state.barcode, false); });
+
+            if ($('blBarcode').value.trim()) load($('blBarcode').value, false);
+        })();
+    </script>
+}

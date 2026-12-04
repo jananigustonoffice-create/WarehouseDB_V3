@@ -1,0 +1,793 @@
+﻿@model IEnumerable<StoresManagementSystem.Models.SizeMaster>
+@inject StoresManagementSystem.Services.IPermissionService Perms
+@{
+    ViewData["Title"] = "Size Management";
+    var categories = ViewData["Categories"] as List<StoresManagementSystem.Models.Category> ?? new List<StoresManagementSystem.Models.Category>();
+    var allSizes = Model?.ToList() ?? new List<StoresManagementSystem.Models.SizeMaster>();
+
+    // Rights of the logged-in user's role on the SIZE screen
+    var p = await Perms.GetFlagsAsync(User, "SIZE");
+
+    // Logged-in username (shown in the UI and saved by the controller)
+    var currentUser = User?.Identity?.Name ?? "SYSTEM";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">
+                <i class="fas fa-ruler-combined me-2"></i>Size Management
+            </h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+        @if (p.CanAdd)
+        {
+            <button type="button" class="btn btn-light btn-icon-split" onclick="showAddForm()">
+                <span class="icon text-white-50"><i class="fas fa-plus"></i></span>
+                <span class="text">Add New Size</span>
+            </button>
+        }
+    </div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <div>
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-list me-2"></i>Size List
+                </h6>
+            </div>
+            <div class="d-flex">
+                <div class="me-3">
+                    <div class="input-group">
+                        <input type="text" id="sizeSearch" class="form-control form-control-sm"
+                               placeholder="Search by size code, category..."
+                               onkeydown="if(event.key==='Enter'){event.preventDefault();applyFilters();}">
+                        <button class="btn btn-primary btn-sm" type="button" onclick="applyFilters()">
+                            <i class="fas fa-search"></i>
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" type="button" onclick="clearAllFilters()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="me-3">
+                    <select class="form-select form-select-sm" id="categoryFilter" 
+                            onchange="applyFilters()" style="min-width: 180px;">
+                        <option value="">All Categories</option>
+                        @foreach (var cat in categories)
+                        {
+                            <option value="@cat.CategoryCode">@cat.CategoryCode - @cat.CategoryName</option>
+                        }
+                    </select>
+                </div>
+                <button class="btn btn-sm btn-outline-success me-2" onclick="exportToExcel()">
+                    <i class="fas fa-file-excel me-1"></i> Export to Excel
+                </button>
+                <div class="dropdown no-arrow">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow">
+                        <li><h6 class="dropdown-header">Actions</h6></li>
+                        @if (p.CanAdd)
+                        {
+                            <li><a class="dropdown-item" href="#" onclick="showAddForm(); return false;">
+                                <i class="fas fa-plus me-2"></i>Add Size</a></li>
+                        }
+                        <li><a class="dropdown-item" href="#" onclick="exportToExcel(); return false;">
+                            <i class="fas fa-file-export me-2"></i>Export Data</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="location.reload(); return false;">
+                            <i class="fas fa-sync-alt me-2"></i>Refresh</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="sizeTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4" style="width: 60px;">#</th>
+                            <th>Size Code</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Audit (User)</th>
+                            <th class="text-end pe-4" style="width: 120px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sizeTableBody">
+                        @if (allSizes.Any())
+                        {
+                            int rowNo = 1;
+                            @foreach (var size in allSizes)
+                            {
+                                <tr class="data-row"
+                                    data-sizecode="@size.SizeCode"
+                                    data-description="@(size.Description ?? "")"
+                                    data-category="@size.CategoryCode"
+                                    data-categoryname="@(size.Category?.CategoryName ?? "")">
+                                    <td class="ps-4"><span class="text-muted fw-bold row-num">@rowNo</span></td>
+                                    <td>
+                                        <span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3 rounded-pill fw-semibold">
+                                            <i class="fas fa-ruler me-1"></i>@size.SizeCode
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(size.Description))
+                                        {
+                                            <span>@size.Description</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted fst-italic">No description</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-success bg-opacity-10 text-success py-2 px-3 rounded-pill">
+                                            <i class="fas fa-tag me-1"></i>@(size.Category?.CategoryName ?? size.CategoryCode)
+                                        </span>
+                                    </td>
+                                    <td class="audit-cell">
+                                        <div class="small">
+                                            <div>
+                                                <i class="fas fa-save text-success me-1"></i>
+                                                <span class="text-muted">Saved by:</span>
+                                                <strong>@(string.IsNullOrWhiteSpace(size.CreatedBy) ? "-" : size.CreatedBy)</strong>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-pencil-alt text-primary me-1"></i>
+                                                <span class="text-muted">Edited by:</span>
+                                                <strong>@(string.IsNullOrWhiteSpace(size.ModifiedBy) ? "-" : size.ModifiedBy)</strong>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group" role="group">
+                                            @if (p.CanEdit)
+                                            {
+                                                <button class="btn btn-sm btn-outline-primary btn-icon rounded-2"
+                                                        title="Edit" onclick="showEditForm(@size.SizeID)">
+                                                    <i class="fas fa-pencil-alt"></i>
+                                                </button>
+                                            }
+                                            @if (p.CanDelete)
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger btn-icon rounded-2"
+                                                        title="Delete" onclick="confirmDelete(@size.SizeID, '@Html.Raw(size.SizeCode)')">
+                                                    <i class="fas fa-trash-alt"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                                rowNo++;
+                            }
+                        }
+                        else
+                        {
+                            <tr id="emptyStateRow">
+                                <td colspan="7" class="text-center py-5">
+                                    <div class="text-muted">
+                                        <i class="fas fa-ruler-combined fa-4x mb-3 opacity-50"></i>
+                                        <h5>No sizes found</h5>
+                                        <p class="mb-3">Click "Add New Size" to create your first size.</p>
+                                        <button class="btn btn-primary btn-sm" onclick="showAddForm()">
+                                            <i class="fas fa-plus me-1"></i>Add New Size
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <span class="text-muted" id="footerInfo">Showing 0 entries</span>
+                </div>
+                <div class="col-md-6">
+                    <ul class="pagination pagination-sm justify-content-end mb-0" id="sizePagination"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Size Modal -->
+<div class="modal fade" id="sizeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="sizeModalLabel">
+                    <i class="fas fa-ruler-combined me-2"></i>Add New Size
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="sizeForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="sizeId" name="SizeID" value="0" />
+
+                    <div class="mb-4">
+                        <label for="SizeCode" class="form-label fw-bold">Size Code <span class="text-danger">*</span></label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-light"><i class="fas fa-ruler text-primary"></i></span>
+                            <input type="text" class="form-control" id="SizeCode" name="SizeCode"
+                                   placeholder="E.g. S, M, L, XL, 42, 44..." required maxlength="50" autocomplete="off">
+                        </div>
+                        <div class="invalid-feedback">Please provide a size code.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="CategoryCode" class="form-label fw-bold">Category <span class="text-danger">*</span></label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-light"><i class="fas fa-tag text-success"></i></span>
+                            <select class="form-select" id="CategoryCode" name="CategoryCode" required>
+                                <option value="">Select a Category</option>
+                                @foreach (var cat in categories)
+                                {
+                                    <option value="@cat.CategoryCode">@cat.CategoryCode - @cat.CategoryName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="invalid-feedback">Please select a category.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="Description" class="form-label fw-bold">
+                            Description <span class="text-danger">*</span>
+                        </label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-light"><i class="fas fa-align-left text-info"></i></span>
+                            <textarea class="form-control" id="Description" name="Description"
+                                      rows="3" placeholder="Enter description..." maxlength="255" required></textarea>
+                            <div class="invalid-feedback">Please provide a description.</div>
+                        </div>
+                        <div class="d-flex justify-content-end mt-1">
+                            <small class="text-muted"><span id="descCharCount">0</span>/255</small>
+                        </div>
+                    </div>
+
+                    <!-- Audit info (read-only, filled by the server) -->
+                    <div class="alert alert-light border d-flex align-items-center py-2" role="alert">
+                        <i class="fas fa-user-shield text-primary me-2"></i>
+                        <div class="small">
+                            This record will be saved as user
+                            <strong>@currentUser</strong>
+                            <div id="auditInfo" class="text-muted mt-1"></div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-primary px-4" id="submitFormBtn" onclick="submitForm()">
+                    <span id="submitButtonText"><i class="fas fa-save me-1"></i>Save Size</span>
+                    <span id="submitButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display:none;"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body p-4 text-center">
+                <div class="icon-shape icon-xl bg-light-danger text-danger rounded-circle mb-4 mx-auto">
+                    <i class="fas fa-exclamation-triangle fa-2x"></i>
+                </div>
+                <h5 class="mb-2">Confirm Deletion</h5>
+                <p class="mb-1">Are you sure you want to delete size</p>
+                <p class="mb-4"><strong class="text-danger" id="deleteSizeCode"></strong>?</p>
+                <p class="text-muted small mb-4">This action cannot be undone.</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger px-4" id="confirmDeleteBtn" onclick="deleteSize()">
+                        <i class="fas fa-trash-alt me-1"></i>Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+            --warning-color: #f6c23e;
+            --info-color: #36b9cc;
+        }
+        .bg-gradient-primary { background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%); }
+        .table-hover tbody tr:hover { background-color: rgba(78, 115, 223, 0.05); }
+        .icon-shape { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; }
+        .icon-xl { width: 4rem; height: 4rem; }
+        .btn-icon { width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+        .modal-content { border: none; border-radius: 0.75rem; }
+        .modal-header { border-radius: 0.75rem 0.75rem 0 0 !important; }
+        .badge { font-weight: 500; letter-spacing: 0.5px; }
+        .card { border-radius: 0.75rem; overflow: hidden; }
+        .dropdown-menu { border: none; box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15); border-radius: 0.5rem; }
+        .dropdown-item { padding: 0.5rem 1.25rem; }
+        .dropdown-item:hover { background-color: rgba(78, 115, 223, 0.1); }
+        .bg-light-primary { background-color: rgba(78, 115, 223, 0.1); }
+        .bg-light-danger { background-color: rgba(231, 74, 59, 0.1); }
+        .bg-light-success { background-color: rgba(28, 200, 138, 0.1); }
+        .bg-light-warning { background-color: rgba(246, 194, 62, 0.1); }
+        .bg-light-info { background-color: rgba(54, 185, 204, 0.1); }
+        .input-group-text { border-right: none; }
+        .input-group .form-control, .input-group .form-select { border-left: none; }
+        .input-group:focus-within .input-group-text { border-color: var(--primary-color); }
+        .input-group:focus-within .form-control, .input-group:focus-within .form-select { border-color: var(--primary-color); box-shadow: none; }
+        .card.h-100 { transition: transform 0.2s ease; }
+        .card.h-100:hover { transform: translateY(-2px); }
+
+        .alert-notification {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100; min-width: 400px; max-width: 80%;
+            border-radius: 0.75rem; border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem; opacity: 0; transition: all 0.3s ease;
+            display: flex; align-items: center; background-color: white;
+        }
+        .alert-notification.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .alert-notification .alert-icon { font-size: 2rem; margin-right: 1.25rem; flex-shrink: 0; }
+        .alert-notification .alert-content { flex-grow: 1; }
+        .alert-notification .alert-title { font-weight: bold; margin-bottom: 0.5rem; font-size: 1.25rem; }
+        .alert-notification .alert-message { font-size: 1rem; line-height: 1.5; }
+        .alert-notification .btn-close { margin-left: 1rem; flex-shrink: 0; align-self: flex-start; }
+        .alert-notification.alert-success { border-left-color: var(--secondary-color); color: #155724; }
+        .alert-notification.alert-danger { border-left-color: var(--danger-color); color: #721c24; }
+        .alert-notification.alert-warning { border-left-color: var(--warning-color); color: #856404; }
+        .alert-notification.alert-info { border-left-color: var(--info-color); color: #0c5460; }
+        .alert-notification.alert-success .alert-icon { color: var(--secondary-color); }
+        .alert-notification.alert-danger .alert-icon { color: var(--danger-color); }
+        .alert-notification.alert-warning .alert-icon { color: var(--warning-color); }
+        .alert-notification.alert-info .alert-icon { color: var(--info-color); }
+        .alert-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); z-index: 1099;
+            opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+        }
+        .alert-overlay.show { opacity: 1; pointer-events: auto; }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/jquery/jquery.min.js"></script>
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Rights of the current role on this screen
+        var PERM = {
+            canView: @(p.CanView.ToString().ToLower()),
+            canAdd: @(p.CanAdd.ToString().ToLower()),
+            canEdit: @(p.CanEdit.ToString().ToLower()),
+            canDelete: @(p.CanDelete.ToString().ToLower())
+        };
+
+        var currentSizeId = 0;
+        var sizeDescPrefix = '';
+
+        // ========================================
+        // PAGINATION STATE (10 records per page)
+        // ========================================
+        var PAGE_SIZE = 10;
+        var currentPage = 1;
+        var lastMatchedRows = [];
+
+        $(document).ready(function () {
+            applyFilters();
+
+            $('#Description').on('input', function () {
+                $('#descCharCount').text($(this).val().length);
+            });
+
+            // Description auto-fills as "<SizeCode>-" so the user only has to
+            // type what comes after the dash. Changing the Size Code later
+            // keeps whatever was already typed after the dash.
+            $('#SizeCode').on('input', function () {
+                var code = $(this).val().trim();
+                var newPrefix = code ? code + '-' : '';
+                var current = $('#Description').val() || '';
+
+                if (!current || current === sizeDescPrefix) {
+                    $('#Description').val(newPrefix);
+                } else if (sizeDescPrefix && current.indexOf(sizeDescPrefix) === 0) {
+                    $('#Description').val(newPrefix + current.substring(sizeDescPrefix.length));
+                }
+
+                sizeDescPrefix = newPrefix;
+                $('#descCharCount').text($('#Description').val().length);
+            });
+
+            $('#sizeModal').on('hidden.bs.modal', function () {
+                resetForm();
+            });
+        });
+
+        // ========================================
+        // FILTER FUNCTION
+        // ========================================
+        function applyFilters() {
+            var searchText = document.getElementById('sizeSearch').value.trim().toLowerCase();
+            var categoryVal = document.getElementById('categoryFilter').value;
+            var rows = document.querySelectorAll('#sizeTableBody tr.data-row');
+
+            var oldNoResults = document.querySelector('.no-results-row');
+            if (oldNoResults) oldNoResults.remove();
+
+            var matched = [];
+            for (var i = 0; i < rows.length; i++) {
+                var row = rows[i];
+                var sizeCode = (row.getAttribute('data-sizecode') || '').toLowerCase();
+                var description = (row.getAttribute('data-description') || '').toLowerCase();
+                var categoryCode = (row.getAttribute('data-category') || '').toLowerCase();
+                var categoryName = (row.getAttribute('data-categoryname') || '').toLowerCase();
+
+                var shouldShow = true;
+
+                if (categoryVal !== '' && categoryCode !== categoryVal.toLowerCase()) {
+                    shouldShow = false;
+                }
+
+                if (shouldShow && searchText !== '') {
+                    var found = false;
+                    if (sizeCode.indexOf(searchText) !== -1) found = true;
+                    if (description.indexOf(searchText) !== -1) found = true;
+                    if (categoryCode.indexOf(searchText) !== -1) found = true;
+                    if (categoryName.indexOf(searchText) !== -1) found = true;
+                    if (!found) shouldShow = false;
+                }
+
+                if (shouldShow) {
+                    matched.push(row);
+                } else {
+                    row.style.display = 'none';
+                }
+            }
+
+            var emptyRow = document.getElementById('emptyStateRow');
+            if (emptyRow) {
+                emptyRow.style.display = rows.length === 0 ? '' : 'none';
+            }
+
+            currentPage = 1;
+            lastMatchedRows = matched;
+            renderPage();
+        }
+
+        function clearAllFilters() {
+            document.getElementById('sizeSearch').value = '';
+            document.getElementById('categoryFilter').value = '';
+            applyFilters();
+        }
+
+        // Downloads the current search + category filter results (or everything, if none set)
+        function exportToExcel() {
+            var search = document.getElementById('sizeSearch').value || '';
+            var category = document.getElementById('categoryFilter').value || '';
+            window.location.href = '/SizeMaster/ExportToExcel?search=' + encodeURIComponent(search) +
+                '&category=' + encodeURIComponent(category);
+        }
+
+        // ========================================
+        // PAGINATION (10 records per page)
+        // ========================================
+        function renderPage() {
+            var rows = document.querySelectorAll('#sizeTableBody tr.data-row');
+            var matched = lastMatchedRows;
+            var total = matched.length;
+            var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            for (var i = 0; i < rows.length; i++) rows[i].style.display = 'none';
+
+            var startIdx = (currentPage - 1) * PAGE_SIZE;
+            var endIdx = Math.min(startIdx + PAGE_SIZE, total);
+
+            for (var i = startIdx; i < endIdx; i++) {
+                matched[i].style.display = '';
+                var numSpan = matched[i].querySelector('.row-num');
+                if (numSpan) numSpan.textContent = i + 1;
+            }
+
+            if (total === 0 && rows.length > 0) {
+                var noResultsHtml = '<tr class="no-results-row"><td colspan="7" style="text-align:center;padding:3rem;">' +
+                    '<div style="color:#6c757d;">' +
+                    '<i class="fas fa-search" style="font-size:3rem;margin-bottom:1rem;opacity:0.5;"></i>' +
+                    '<h5>No matching sizes found</h5>' +
+                    '<p>Try changing your search or filter criteria.</p>' +
+                    '</div></td></tr>';
+                document.getElementById('sizeTableBody').insertAdjacentHTML('beforeend', noResultsHtml);
+            }
+
+            var startNum = total > 0 ? startIdx + 1 : 0;
+            var endNum = total > 0 ? endIdx : 0;
+            document.getElementById('footerInfo').textContent =
+                'Showing ' + startNum + ' to ' + endNum + ' of ' + total + ' entries';
+
+            renderPaginationControls(total, totalPages);
+        }
+
+        function renderPaginationControls(total, totalPages) {
+            var pager = document.getElementById('sizePagination');
+            if (!pager) return;
+            pager.innerHTML = '';
+            if (total === 0) return;
+
+            function pageItem(label, page, disabled, active, isEllipsis) {
+                if (isEllipsis) {
+                    return '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+                }
+                return '<li class="page-item ' + (disabled ? 'disabled' : '') + ' ' + (active ? 'active' : '') + '">' +
+                    '<a class="page-link" href="#" onclick="goToPage(' + page + '); return false;">' + label + '</a></li>';
+            }
+
+            var html = '';
+            html += pageItem('&laquo;', currentPage - 1, currentPage === 1, false, false);
+
+            var maxButtons = 5;
+            var startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+            var endPage = Math.min(totalPages, startPage + maxButtons - 1);
+            startPage = Math.max(1, Math.min(startPage, endPage - maxButtons + 1));
+
+            if (startPage > 1) {
+                html += pageItem('1', 1, false, currentPage === 1, false);
+                if (startPage > 2) html += pageItem('', 0, true, false, true);
+            }
+
+            for (var p = startPage; p <= endPage; p++) {
+                if (p === 1 && startPage > 1) continue;
+                if (p === totalPages && endPage < totalPages) continue;
+                html += pageItem(p.toString(), p, false, p === currentPage, false);
+            }
+
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) html += pageItem('', 0, true, false, true);
+                html += pageItem(totalPages.toString(), totalPages, false, currentPage === totalPages, false);
+            }
+
+            html += pageItem('&raquo;', currentPage + 1, currentPage === totalPages, false, false);
+
+            pager.innerHTML = html;
+        }
+
+        function goToPage(page) {
+            if (!page || page === currentPage) return;
+            currentPage = page;
+            renderPage();
+        }
+
+        // ========================================
+        // FORM FUNCTIONS
+        // ========================================
+        function resetForm() {
+            document.getElementById('sizeForm').reset();
+            document.getElementById('sizeForm').classList.remove('was-validated');
+            document.getElementById('sizeId').value = '0';
+            document.getElementById('descCharCount').textContent = '0';
+            document.getElementById('submitButtonText').style.display = '';
+            document.getElementById('submitButtonSpinner').style.display = 'none';
+            document.getElementById('submitFormBtn').disabled = false;
+            sizeDescPrefix = '';
+        }
+
+        function showAddForm() {
+            if (!PERM.canAdd) {
+                showAlert('You do not have permission to add on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+
+            currentSizeId = 0;
+            document.getElementById('sizeModalLabel').innerHTML = '<i class="fas fa-ruler-combined me-2"></i>Add New Size';
+            document.getElementById('submitButtonText').innerHTML = '<i class="fas fa-save me-1"></i>Save Size';
+            resetForm();
+            document.getElementById('auditInfo').innerHTML = '';
+            new bootstrap.Modal(document.getElementById('sizeModal')).show();
+            setTimeout(function () { document.getElementById('SizeCode').focus(); }, 500);
+        }
+
+        function showEditForm(sizeId) {
+            if (!PERM.canEdit) {
+                showAlert('You do not have permission to edit on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+
+            currentSizeId = sizeId;
+            document.getElementById('sizeModalLabel').innerHTML = '<i class="fas fa-edit me-2"></i>Edit Size';
+            document.getElementById('submitButtonText').innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Loading...';
+            document.getElementById('sizeId').value = sizeId;
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/SizeMaster/Get/' + sizeId, true);
+            xhr.onload = function () {
+                if (xhr.status === 200) {
+                    var response = JSON.parse(xhr.responseText);
+                    if (response.id !== undefined) {
+                        document.getElementById('SizeCode').value = response.sizeCode;
+                        document.getElementById('CategoryCode').value = response.categoryCode;
+                        document.getElementById('Description').value = response.description || '';
+                        document.getElementById('descCharCount').textContent = (response.description || '').length;
+                        sizeDescPrefix = response.sizeCode ? response.sizeCode + '-' : '';
+                        document.getElementById('submitButtonText').innerHTML = '<i class="fas fa-save me-1"></i>Update Size';
+
+                        document.getElementById('auditInfo').innerHTML =
+                            'Saved by: <strong>' + (response.createdBy || '-') + '</strong>' +
+                            (response.createdOn ? ' (' + new Date(response.createdOn).toLocaleString() + ')' : '') + '<br>' +
+                            'Last edited by: <strong>' + (response.modifiedBy || '-') + '</strong>' +
+                            (response.lastUpdated ? ' (' + new Date(response.lastUpdated).toLocaleString() + ')' : '');
+
+                        new bootstrap.Modal(document.getElementById('sizeModal')).show();
+                    }
+                }
+            };
+            xhr.send();
+        }
+
+        function submitForm() {
+            var form = document.getElementById('sizeForm');
+            if (!form.checkValidity()) {
+                form.classList.add('was-validated');
+                return;
+            }
+
+            var sizeCode = document.getElementById('SizeCode').value.trim();
+            var description = document.getElementById('Description').value.trim();
+            var requiredPrefix = sizeCode + '-';
+            if (description === requiredPrefix || description.indexOf(requiredPrefix) !== 0) {
+                showAlert('Please type a description after "' + requiredPrefix + '".', 'warning', 'Description Required');
+                document.getElementById('Description').focus();
+                return;
+            }
+
+            document.getElementById('submitButtonText').style.display = 'none';
+            document.getElementById('submitButtonSpinner').style.display = '';
+            document.getElementById('submitFormBtn').disabled = true;
+
+            var isUpdate = document.getElementById('sizeId').value !== '0';
+            var url = isUpdate ? '/SizeMaster/Edit/' + document.getElementById('sizeId').value : '/SizeMaster/Create';
+            var formData = new FormData(form);
+            var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', url, true);
+            xhr.setRequestHeader('RequestVerificationToken', token);
+            xhr.onload = function () {
+                document.getElementById('submitButtonText').style.display = '';
+                document.getElementById('submitButtonSpinner').style.display = 'none';
+                document.getElementById('submitFormBtn').disabled = false;
+
+                if (xhr.status === 200) {
+                    var response = JSON.parse(xhr.responseText);
+                    if (response.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('sizeModal')).hide();
+                        showAlert(response.message, 'success', isUpdate ? 'Update Successful' : 'Creation Successful');
+                        setTimeout(function () { location.reload(); }, 1500);
+                    } else {
+                        showAlert(response.message, 'danger', 'Operation Failed');
+                    }
+                }
+            };
+            xhr.onerror = function () {
+                document.getElementById('submitButtonText').style.display = '';
+                document.getElementById('submitButtonSpinner').style.display = 'none';
+                document.getElementById('submitFormBtn').disabled = false;
+                showAlert('Network error occurred.', 'danger', 'Error');
+            };
+            xhr.send(formData);
+        }
+
+        // ========================================
+        // DELETE FUNCTIONS
+        // ========================================
+        function confirmDelete(sizeId, sizeCode) {
+            if (!PERM.canDelete) {
+                showAlert('You do not have permission to delete on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+
+            currentSizeId = sizeId;
+            document.getElementById('deleteSizeCode').textContent = sizeCode;
+            new bootstrap.Modal(document.getElementById('deleteModal')).show();
+        }
+
+        function deleteSize() {
+            var btn = document.getElementById('confirmDeleteBtn');
+            var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            // Show loading state
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting...';
+            btn.disabled = true;
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/SizeMaster/Delete/' + currentSizeId, true);
+            xhr.setRequestHeader('RequestVerificationToken', token);
+            xhr.onload = function () {
+                // Reset button
+                btn.innerHTML = '<i class="fas fa-trash-alt me-1"></i>Delete';
+                btn.disabled = false;
+                bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+
+                if (xhr.status === 200) {
+                    var response = JSON.parse(xhr.responseText);
+                    if (response.success) {
+                        showAlert(response.message, 'success', 'Delete Successful');
+                        setTimeout(function () { location.reload(); }, 1500);
+                    } else {
+                        showAlert(response.message, 'danger', 'Delete Failed');
+                    }
+                } else {
+                    showAlert('Server error occurred. Status: ' + xhr.status, 'danger', 'Delete Failed');
+                }
+            };
+            xhr.onerror = function () {
+                btn.innerHTML = '<i class="fas fa-trash-alt me-1"></i>Delete';
+                btn.disabled = false;
+                bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+                showAlert('Network error occurred.', 'danger', 'Error');
+            };
+            xhr.send();
+        }
+
+        // ========================================
+        // ALERT FUNCTIONS
+        // ========================================
+        function showAlert(message, type, title) {
+            var alertId = 'alert-' + Date.now();
+            var icons = { success: 'fa-check-circle', danger: 'fa-times-circle', warning: 'fa-exclamation-triangle', info: 'fa-info-circle' };
+            var icon = icons[type] || icons.info;
+            title = title || 'Info';
+
+            if (!document.querySelector('.alert-overlay')) {
+                document.body.insertAdjacentHTML('beforeend', '<div class="alert-overlay"></div>');
+            }
+
+            var html = '<div id="' + alertId + '" class="alert-notification alert-' + type + '">' +
+                '<div class="alert-icon"><i class="fas ' + icon + '"></i></div>' +
+                '<div class="alert-content"><div class="alert-title">' + title + '</div>' +
+                '<div class="alert-message">' + message + '</div></div>' +
+                '<button type="button" class="btn-close" onclick="removeAlert(\'' + alertId + '\')"></button></div>';
+
+            document.body.insertAdjacentHTML('beforeend', html);
+            document.querySelector('.alert-overlay').classList.add('show');
+            setTimeout(function () { document.getElementById(alertId).classList.add('show'); }, 10);
+
+            if (type === 'success') {
+                setTimeout(function () { removeAlert(alertId); }, 5000);
+            }
+        }
+
+        function removeAlert(id) {
+            var el = document.getElementById(id);
+            if (el) {
+                el.classList.remove('show');
+                var overlay = document.querySelector('.alert-overlay');
+                if (overlay) overlay.classList.remove('show');
+                setTimeout(function () {
+                    el.remove();
+                    if (!document.querySelector('.alert-notification')) {
+                        var ov = document.querySelector('.alert-overlay');
+                        if (ov) ov.remove();
+                    }
+                }, 300);
+            }
+        }
+    </script>
+}

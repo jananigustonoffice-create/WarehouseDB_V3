@@ -1,0 +1,1752 @@
+﻿@* Views/Home/Index.cshtml *@
+@using Microsoft.AspNetCore.Authentication
+@using System.Security.Claims
+@using System.Linq
+@{
+    ViewData["Title"] = "Dashboard";
+    var userName = User.Identity?.Name ?? "User";
+    var roleName = User.FindFirst("RoleName")?.Value ?? "";
+    var factoryCode = User.FindFirst("FactoryCode")?.Value ?? "";
+
+    // ✅ Role code of the logged-in user (WM, WE, IM, IE, CE, PE, ME, IT)
+    var roleCode = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+
+    // ✅ ADMINS = any role whose NAME contains "Manager", plus IT.
+    //    They see User Management + Screen Privileges, and the PermissionService
+    //    grants them full rights on every screen.
+    var canManageUsers =
+        roleName.Contains("Manager", StringComparison.OrdinalIgnoreCase)
+        || roleName.Contains("IT", StringComparison.OrdinalIgnoreCase)
+        || roleCode.Equals("IT", StringComparison.OrdinalIgnoreCase);
+
+    // ✅ Password reset requests are handled by IT only, not Managers.
+    var isItAdmin = roleCode.Equals("IT", StringComparison.OrdinalIgnoreCase);
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StoresMS Dashboard</title>
+    <style>
+            /* Modern Reset */
+            *, *::before, *::after {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            :root {
+                --primary: #2563eb;
+                --primary-dark: #1e40af;
+                --primary-light: #93c5fd;
+                --secondary: #10b981;
+                --accent: #f59e0b;
+                --dark: #1e293b;
+                --light: #f8fafc;
+                --gray: #64748b;
+                --gray-light: #e2e8f0;
+                --success: #10b981;
+                --warning: #f59e0b;
+                --danger: #ef4444;
+                --info: #3b82f6;
+                --reports: #8b5cf6;
+                --reports-dark: #7c3aed;
+                --reports-light: #a78bfa;
+            }
+
+            body {
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+                background-color: #f1f5f9;
+                color: var(--dark);
+                line-height: 1.6;
+                min-height: 100vh;
+                -webkit-font-smoothing: antialiased;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .container {
+                max-width: 100%;
+                /* Full window height so the footer (margin-top: auto) sits at the
+                   bottom of the screen, not straight under the cards. Home is
+                   rendered inside _Layout's <main class="pb-3">, so body's own
+                   min-height never reaches this box; the 1rem is that pb-3. */
+                min-height: calc(100vh - 1rem);
+                margin: 0 auto;
+                padding: 0 20px;
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Navbar */
+            nav {
+                background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+                padding: 12px 20px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                border-radius: 12px;
+                margin: 15px 0 20px;
+                box-shadow: 0 4px 20px rgba(30, 64, 175, 0.2);
+                position: relative;
+                overflow: hidden;
+            }
+
+                nav::before {
+                    content: '';
+                    position: absolute;
+                    top: -50%;
+                    right: -50%;
+                    width: 100%;
+                    height: 200%;
+                    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 70%);
+                    transform: rotate(30deg);
+                }
+
+                nav h2 {
+                    color: var(--light);
+                    font-size: 1.2rem;
+                    font-weight: 700;
+                    letter-spacing: 0.5px;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    position: relative;
+                    z-index: 1;
+                }
+
+                    nav h2::before {
+                        content: '📦';
+                        font-size: 1.2em;
+                    }
+
+                nav ul {
+                    list-style: none;
+                    display: flex;
+                    gap: 12px;
+                    align-items: center;
+                    position: relative;
+                    z-index: 1;
+                }
+
+                    nav ul li a {
+                        text-decoration: none;
+                        color: var(--light);
+                        font-weight: 500;
+                        font-size: 0.8rem;
+                        transition: all 0.3s ease;
+                        padding: 6px 10px;
+                        border-radius: 6px;
+                        display: flex;
+                        align-items: center;
+                        gap: 6px;
+                    }
+
+                        nav ul li a:hover {
+                            background: rgba(255, 255, 255, 0.15);
+                            transform: translateY(-2px);
+                        }
+
+                        nav ul li a i {
+                            font-size: 0.8em;
+                        }
+
+            /* ===== User Info & Logout Styles ===== */
+            .nav-right {
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                position: relative;
+                z-index: 1;
+            }
+
+            .user-info {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                color: var(--light);
+                padding: 6px 12px;
+                background: rgba(255,255,255,0.1);
+                border-radius: 8px;
+                border: 1px solid rgba(255,255,255,0.15);
+            }
+
+            .user-avatar {
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: linear-gradient(135deg, var(--secondary), #059669);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 700;
+                font-size: 0.8rem;
+                color: white;
+                flex-shrink: 0;
+            }
+
+            .user-details {
+                display: flex;
+                flex-direction: column;
+                line-height: 1.3;
+            }
+
+            .user-details .user-name {
+                font-weight: 600;
+                font-size: 0.8rem;
+            }
+
+            .user-details .user-role {
+                font-size: 0.65rem;
+                opacity: 0.8;
+            }
+
+            .user-details .user-factory {
+                font-size: 0.6rem;
+                opacity: 0.65;
+            }
+
+            .logout-form {
+                display: inline;
+            }
+
+            .btn-logout {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 7px 14px;
+                background: rgba(239, 68, 68, 0.15);
+                border: 1px solid rgba(239, 68, 68, 0.3);
+                color: #fecaca;
+                border-radius: 8px;
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.3s ease;
+                font-family: inherit;
+                text-decoration: none;
+            }
+
+                .btn-logout:hover {
+                    background: rgba(239, 68, 68, 0.35);
+                    border-color: rgba(239, 68, 68, 0.6);
+                    color: #fff;
+                    transform: translateY(-2px);
+                    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+                }
+
+                .btn-logout i {
+                    font-size: 0.85rem;
+                }
+
+            /* Logout confirmation modal overlay */
+            .logout-modal-overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 9999;
+                justify-content: center;
+                align-items: center;
+                backdrop-filter: blur(4px);
+            }
+
+            .logout-modal-overlay.active {
+                display: flex;
+            }
+
+            .logout-modal {
+                background: white;
+                border-radius: 14px;
+                padding: 28px;
+                max-width: 380px;
+                width: 90%;
+                text-align: center;
+                box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+                animation: modalSlideIn 0.3s ease;
+            }
+
+            @@keyframes modalSlideIn {
+                from { transform: translateY(-30px); opacity: 0; }
+                to { transform: translateY(0); opacity: 1; }
+            }
+
+            .logout-modal .modal-icon {
+                width: 60px;
+                height: 60px;
+                border-radius: 50%;
+                background: linear-gradient(135deg, #fef2f2, #fee2e2);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                margin: 0 auto 16px;
+                color: var(--danger);
+                font-size: 1.5rem;
+            }
+
+            .logout-modal h4 {
+                font-size: 1.1rem;
+                color: var(--dark);
+                margin-bottom: 8px;
+            }
+
+            .logout-modal p {
+                font-size: 0.85rem;
+                color: var(--gray);
+                margin-bottom: 20px;
+            }
+
+            .logout-modal .modal-actions {
+                display: flex;
+                gap: 10px;
+                justify-content: center;
+            }
+
+            .logout-modal .btn-cancel {
+                padding: 8px 20px;
+                border-radius: 8px;
+                border: 1px solid var(--gray-light);
+                background: white;
+                color: var(--gray);
+                font-weight: 600;
+                font-size: 0.85rem;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                font-family: inherit;
+            }
+
+                .logout-modal .btn-cancel:hover {
+                    background: var(--light);
+                    border-color: var(--gray);
+                }
+
+            .logout-modal .btn-confirm-logout {
+                padding: 8px 20px;
+                border-radius: 8px;
+                border: none;
+                background: var(--danger);
+                color: white;
+                font-weight: 600;
+                font-size: 0.85rem;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                font-family: inherit;
+            }
+
+                .logout-modal .btn-confirm-logout:hover {
+                    background: #dc2626;
+                    transform: translateY(-1px);
+                    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+                }
+
+            /* ===== Invoice / Issuing Type Selection Modal ===== */
+            .invoice-modal .modal-icon {
+                background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+                color: var(--secondary);
+            }
+
+            .invoice-type-options {
+                display: flex;
+                gap: 14px;
+                justify-content: center;
+                margin-bottom: 4px;
+            }
+
+            .invoice-type-btn {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                padding: 20px 10px;
+                border-radius: 10px;
+                border: 1px solid var(--gray-light);
+                background: var(--light);
+                color: var(--dark);
+                font-weight: 600;
+                font-size: 0.85rem;
+                text-decoration: none;
+                cursor: pointer;
+                transition: all 0.25s ease;
+                font-family: inherit;
+            }
+
+                .invoice-type-btn i {
+                    font-size: 1.6rem;
+                }
+
+                .invoice-type-btn.fabric i { color: var(--primary); }
+                .invoice-type-btn.accessories i { color: var(--secondary); }
+
+                .invoice-type-btn.fabric:hover {
+                    background: var(--primary);
+                    color: white;
+                    border-color: var(--primary);
+                    transform: translateY(-3px);
+                    box-shadow: 0 8px 18px rgba(37, 99, 235, 0.25);
+                }
+
+                    .invoice-type-btn.fabric:hover i { color: white; }
+
+                .invoice-type-btn.accessories:hover {
+                    background: var(--secondary);
+                    color: white;
+                    border-color: var(--secondary);
+                    transform: translateY(-3px);
+                    box-shadow: 0 8px 18px rgba(16, 185, 129, 0.25);
+                }
+
+                    .invoice-type-btn.accessories:hover i { color: white; }
+
+            .invoice-modal .btn-cancel {
+                margin-top: 18px;
+            }
+
+            /* Warehouse Map modal icon tint */
+            .map-modal .modal-icon {
+                background: linear-gradient(135deg, #ede9fe, #ddd6fe);
+                color: var(--reports);
+            }
+
+            /* Stats Section */
+            .stats {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 12px;
+                margin-bottom: 20px;
+            }
+
+            .stat-card {
+                background: white;
+                border-radius: 10px;
+                padding: 12px;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                transition: all 0.3s ease;
+                min-width: 0;
+            }
+
+                .stat-card:hover {
+                    transform: translateY(-3px);
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                }
+
+            .stat-icon {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1rem;
+            }
+
+                .stat-icon.blue { background: #dbeafe; color: var(--primary); }
+                .stat-icon.green { background: #d1fae5; color: var(--success); }
+                .stat-icon.orange { background: #fef3c7; color: var(--warning); }
+                .stat-icon.red { background: #fee2e2; color: var(--danger); }
+
+            .stat-content h3 {
+                font-size: 1.2rem;
+                font-weight: 700;
+                color: var(--dark);
+                margin-bottom: 2px;
+            }
+
+            .stat-content p {
+                font-size: 0.75rem;
+                color: var(--gray);
+            }
+
+            /* Live KPI cards: a short "what it means" note + a status dot
+               (green = fine, amber = watch, red = act). Colour always comes
+               with the dot's tooltip text, never on its own. */
+            #kpiCards .stat-card { cursor: pointer; }
+            .stat-content { min-width: 0; }
+            .stat-note { display: block; font-size: 0.68rem; color: #94a3b8; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .kpi-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; vertical-align: middle; }
+            .kpi-dot.good { background: #0ca30c; }
+            .kpi-dot.watch { background: #fab219; }
+            .kpi-dot.act { background: #d03b3b; }
+            /* Dashboard Grid */
+            /* flex: 1 -> the card row grows to fill the screen down to the footer,
+               so there's no empty band under the cards on a tall screen. */
+            .dashboard {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                gap: 20px;
+                margin-bottom: 20px;
+                flex: 1;
+            }
+
+            /* Card */
+            .card {
+                background: #fff;
+                border-radius: 14px;
+                padding: 20px;
+                text-align: center;
+                box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+                transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+                position: relative;
+                overflow: hidden;
+                border: 1px solid var(--gray-light);
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+            }
+
+                .card::after {
+                    content: '';
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 4px;
+                    background: linear-gradient(90deg, var(--primary), var(--secondary));
+                }
+
+                .card:hover {
+                    transform: translateY(-5px);
+                    box-shadow: 0 10px 24px rgba(0,0,0,0.1);
+                    border-color: rgba(37, 99, 235, 0.2);
+                }
+
+            .card-icon {
+                width: 70px;
+                height: 70px;
+                margin: 0 auto 15px;
+                border-radius: 16px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: linear-gradient(135deg, var(--primary-light), white);
+                color: var(--primary);
+                font-size: 1.8rem;
+                transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+            }
+
+            .card:hover .card-icon {
+                background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+                color: white;
+                transform: scale(1.1) rotate(5deg);
+                box-shadow: 0 8px 20px rgba(37, 99, 235, 0.2);
+            }
+
+            .card a {
+                text-decoration: none;
+                color: var(--primary-dark);
+                font-size: 1.1rem;
+                font-weight: 700;
+                display: block;
+                margin-bottom: 8px;
+                transition: color 0.3s ease;
+            }
+
+            .card:hover a { color: var(--secondary); }
+
+            .card p {
+                font-size: 0.85rem;
+                color: var(--gray);
+                line-height: 1.5;
+                margin-bottom: 15px;
+            }
+
+            /* Every button tile in every card is the same fixed height, so all
+               four cards look consistent (68px fits a 3-line label such as
+               "Password Reset Requests"). Tiles sit right under the card text;
+               any spare card height stays at the bottom of the card. */
+            /* ...and the same fixed width (90px): each card fits as many tiles
+               per row as its width allows, rows centred. */
+            .card .sub-cards, .card .invoice-sub-cards, .card .reports-sub-cards {
+                grid-template-columns: repeat(auto-fill, 90px);
+                justify-content: center;
+                grid-auto-rows: 68px;
+                align-content: start;
+            }
+            .card .sub-cards .btn, .card .invoice-sub-cards .btn, .card .reports-sub-cards .btn {
+                height: 68px;
+                min-height: 0;
+            }
+
+            .card .btn {
+                display: inline-block;
+                padding: 6px 16px;
+                background: var(--primary-light);
+                color: var(--primary-dark);
+                border-radius: 6px;
+                font-size: 0.85rem;
+                font-weight: 600;
+                transition: all 0.3s ease;
+                border: none;
+                cursor: pointer;
+                text-decoration: none;
+            }
+
+            .card:hover .btn {
+                background: var(--primary);
+                color: white;
+                transform: translateY(-2px);
+            }
+
+            /* Sub-Cards */
+            .sub-cards {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+                gap: 8px;
+                margin-top: 12px;
+            }
+
+                .sub-cards .btn {
+                    flex: 1;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 4px;
+                    font-size: 0.75rem;
+                    background: var(--primary-light);
+                    color: var(--primary-dark);
+                    transition: all 0.3s ease;
+                    padding: 6px 4px;
+                    min-height: 50px;
+                }
+
+                    .sub-cards .btn:hover { background: var(--primary); color: white; }
+                    .sub-cards .btn i { font-size: 0.9rem; }
+
+            /* ✅ Admin-only button highlight (User Management / Screen Privileges) */
+            .sub-cards .btn.admin-only {
+                background: #fde68a;
+                color: #92400e;
+            }
+
+                .sub-cards .btn.admin-only:hover {
+                    background: var(--warning);
+                    color: white;
+                }
+
+            .invoice-sub-cards {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+                gap: 8px;
+                margin-top: 12px;
+            }
+
+                .invoice-sub-cards .btn {
+                    flex: 1;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 4px;
+                    font-size: 0.75rem;
+                    background: var(--secondary);
+                    color: white;
+                    transition: all 0.3s ease;
+                    padding: 8px 4px;
+                    min-height: 60px;
+                    border-radius: 6px;
+                    text-decoration: none;
+                    cursor: pointer;
+                    border: none;
+                    font-family: inherit;
+                }
+
+                    .invoice-sub-cards .btn:hover {
+                        background: #0d9488;
+                        transform: translateY(-2px);
+                        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+                    }
+
+                    .invoice-sub-cards .btn i { font-size: 1rem; }
+
+            .reports-sub-cards {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+                gap: 8px;
+                margin-top: 12px;
+            }
+
+                .reports-sub-cards .btn {
+                    flex: 1;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 4px;
+                    font-size: 0.75rem;
+                    background: var(--reports);
+                    color: white;
+                    transition: all 0.3s ease;
+                    padding: 8px 4px;
+                    min-height: 60px;
+                    border-radius: 6px;
+                    text-decoration: none;
+                    cursor: pointer;
+                    border: none;
+                    font-family: inherit;
+                }
+
+                    .reports-sub-cards .btn:hover {
+                        background: var(--reports-dark);
+                        transform: translateY(-2px);
+                        box-shadow: 0 4px 8px rgba(139, 92, 246, 0.2);
+                    }
+
+                    .reports-sub-cards .btn i { font-size: 1rem; }
+
+            /* Footer */
+            /* Compact one-row footer: copyright + version left, links right. */
+            footer {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 6px 16px;
+                margin-top: auto;
+                padding: 8px 20px;
+                font-size: 0.78rem;
+                color: var(--gray);
+                border-top: 1px solid var(--gray-light);
+                background: white;
+                border-radius: 10px 10px 0 0;
+            }
+
+                footer p { margin: 0; }
+            /* site.css reserves 60px under the page for the old sticky footer -
+               not used here, it just left an empty grey strip below. */
+            body { margin-bottom: 0 !important; }
+            @@media (max-width: 768px) {
+                footer { justify-content: center; text-align: center; }
+            }
+                footer .version { margin-left: 6px; opacity: .8; }
+
+            .footer-links {
+                display: flex;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 12px;
+                margin: 0;
+            }
+
+                .footer-links a {
+                    color: var(--gray);
+                    text-decoration: none;
+                    transition: color 0.3s ease;
+                    font-size: 0.8rem;
+                }
+
+                    .footer-links a:hover { color: var(--primary); }
+
+            @@media (max-width: 768px) {
+                nav { flex-direction: column; gap: 10px; padding: 10px; }
+                nav ul { flex-wrap: wrap; justify-content: center; }
+                .nav-right { flex-wrap: wrap; justify-content: center; }
+                .user-info { font-size: 0.75rem; padding: 4px 8px; }
+                .stats { grid-template-columns: repeat(2, 1fr); }
+                .dashboard { grid-template-columns: 1fr; }
+                .sub-cards { grid-template-columns: repeat(3, 1fr); }
+                .invoice-sub-cards { grid-template-columns: repeat(2, 1fr); }
+                .reports-sub-cards { grid-template-columns: repeat(2, 1fr); }
+            }
+
+            @@media (max-width: 480px) {
+                .stats { grid-template-columns: 1fr; }
+                .sub-cards { grid-template-columns: repeat(2, 1fr); }
+                .invoice-sub-cards { grid-template-columns: repeat(2, 1fr); }
+                .reports-sub-cards { grid-template-columns: repeat(2, 1fr); }
+                .footer-links { flex-direction: column; gap: 8px; }
+                .user-details .user-factory { display: none; }
+                .user-info { gap: 6px; }
+                .invoice-type-options { flex-direction: column; }
+            }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+    <div class="container">
+        <!-- ===== NAVBAR WITH USER INFO + LOGOUT ===== -->
+        <nav>
+            <h2>StoresMS Pro</h2>
+
+            <div class="nav-right">
+                <ul>
+                    <li><a href="#"><i class="fas fa-home"></i> Home</a></li>
+                    <li><a href="#"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                    <li><a href="#"><i class="fas fa-chart-bar"></i> Reports</a></li>
+                    <li><a href="#"><i class="fas fa-cog"></i> Settings</a></li>
+                </ul>
+
+                <!-- User Info Badge -->
+                <div class="user-info">
+                    <div class="user-avatar">@(userName.Substring(0, Math.Min(2, userName.Length)).ToUpper())</div>
+                    <div class="user-details">
+                        <span class="user-name"><i class="fas fa-user" style="font-size:0.65rem; margin-right:4px;"></i>@userName</span>
+                        <span class="user-role">@roleName</span>
+                        <span class="user-factory"><i class="fas fa-industry" style="font-size:0.55rem; margin-right:2px;"></i>@factoryCode</span>
+                    </div>
+                </div>
+
+                <!-- Logout Button (triggers confirmation modal) -->
+                <button type="button" class="btn-logout" id="logoutBtn" title="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- Logout Confirmation Modal -->
+        <div class="logout-modal-overlay" id="logoutModal">
+            <div class="logout-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-sign-out-alt"></i>
+                </div>
+                <h4>Confirm Logout</h4>
+                <p>Are you sure you want to logout, <strong>@userName</strong>?</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelLogout">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <form asp-controller="Login" asp-action="Logout" method="post" class="logout-form">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn-confirm-logout">
+                            <i class="fas fa-sign-out-alt"></i> Yes, Logout
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Invoice Type Selection Modal ===== -->
+        <div class="logout-modal-overlay" id="invoiceModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-file-invoice"></i>
+                </div>
+                <h4>Select Invoice Type</h4>
+                <p>Choose which type of invoice you want to create</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "Invoice")" class="invoice-type-btn fabric">
+                        <i class="fas fa-file-invoice"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Index", "Accessories")" class="invoice-type-btn accessories">
+                        <i class="fas fa-file-invoice"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelInvoice">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Location Update Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="locationUpdateTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-map-marker-alt"></i>
+                </div>
+                <h4>Select Location Update Type</h4>
+                <p>Choose which type of location update you want</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "LocationUpdate")" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Index", "AccessoriesLocationUpdate")" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelLocationUpdateType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Issuing Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="issuingTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-cut"></i>
+                </div>
+                <h4>Select Issuing Type</h4>
+                <p>Choose which type of issuing you want</p>
+                <div class="invoice-type-options">
+                    <button type="button" class="invoice-type-btn fabric" data-type="fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </button>
+                    <button type="button" class="invoice-type-btn accessories" data-type="accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </button>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelIssuingType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Factory Type Modal (Same Factory / Interfactory) ===== -->
+        <div class="logout-modal-overlay" id="factoryTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-industry"></i>
+                </div>
+                <h4>Select Factory Type</h4>
+                <p>Issue within the same factory or to another factory</p>
+                <div class="invoice-type-options">
+                    <button type="button" class="invoice-type-btn fabric" data-factory="same">
+                        <i class="fas fa-building"></i>
+                        <span>Same Factory</span>
+                    </button>
+                    <button type="button" id="interFactoryBtn" class="invoice-type-btn accessories" data-factory="inter">
+                        <i class="fas fa-exchange-alt"></i>
+                        <span>Interfactory</span>
+                    </button>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelFactoryType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Unloading Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="unloadingTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-truck-loading"></i>
+                </div>
+                <h4>Select Arriving Type</h4>
+                <p>Choose which type of arriving you want</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "Unloading")" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Index", "AccessoriesUnloading")" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelUnloadingType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Reconciliation Action Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="reconciliationActionTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-balance-scale"></i>
+                </div>
+                <h4>Select Reconciliation Type</h4>
+                <p>Choose which type of reconciliation you want</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("AddReconciliation", "Reconciliation")" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("AddReconciliation", "AccessoriesReconciliation")" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelReconciliationActionType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Split Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="splitTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-cut"></i>
+                </div>
+                <h4>Select Split Type</h4>
+                <p>Choose which type of split you want</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Split", "Issuing", new { type = "fabric" })" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Split", "Issuing", new { type = "accessories" })" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelSplitType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Return Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="returnTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-undo-alt"></i>
+                </div>
+                <h4>Select Return Type</h4>
+                <p>Choose which type of return you want</p>
+                <div class="invoice-type-options">
+                    <button type="button" class="invoice-type-btn fabric" id="returnFabricBtn" title="Fabric Return is not available yet">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </button>
+                    <a href="@Url.Action("Index", "AccessoriesReturn")" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelReturnType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Invoice Summary Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="invoiceSummaryTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                </div>
+                <h4>Select Invoice Summary Type</h4>
+                <p>Choose which invoice summary you want to view</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "InvoiceSummary")" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Index", "InvoiceSummary", new { type = "accessories" })" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelInvoiceSummaryType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Inventory Status Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="inventoryStatusTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-warehouse"></i>
+                </div>
+                <h4>Select Inventory Status Type</h4>
+                <p>Choose which inventory status you want to view</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "InventoryStatus")" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Index", "AccessoriesInventoryStatus")" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelInventoryStatusType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Warehouse Map Type Modal ===== -->
+        <div class="logout-modal-overlay" id="warehouseMapTypeModal">
+            <div class="logout-modal invoice-modal map-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-map-location-dot"></i>
+                </div>
+                <h4>Warehouse Map</h4>
+                <p>View stock graphically by rack and bin location</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "AccessoriesWarehouseMap", new { factoryCode = factoryCode })"
+                       class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelWarehouseMapType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Stock Taking Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="stockTakingTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-clipboard-list"></i>
+                </div>
+                <h4>Stock Taking</h4>
+                <p>Scan or enter stock, pause and resume, and compare against the system</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "StockTaking", new { type = "fabric" })" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Index", "StockTaking", new { type = "accessories" })" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelStockTakingType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- ===== Location Scan Type Modal (Fabric / Accessories) ===== -->
+        <div class="logout-modal-overlay" id="locationScanTypeModal">
+            <div class="logout-modal invoice-modal">
+                <div class="modal-icon">
+                    <i class="fas fa-location-crosshairs"></i>
+                </div>
+                <h4>Location Scan</h4>
+                <p>Scan a Location Ref No and see what's stored there</p>
+                <div class="invoice-type-options">
+                    <a href="@Url.Action("Index", "LocationScan")" class="invoice-type-btn fabric">
+                        <i class="fas fa-scroll"></i>
+                        <span>Fabric</span>
+                    </a>
+                    <a href="@Url.Action("Index", "AccessoriesLocationScan")" class="invoice-type-btn accessories">
+                        <i class="fas fa-boxes-stacked"></i>
+                        <span>Accessories</span>
+                    </a>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelLocationScanType">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live KPI cards (Home/Kpis) - each opens the screen where you act on it. -->
+        <div class="stats" id="kpiCards">
+            <div class="stat-card" data-open="inventoryStatusBtn" title="Open Inventory Status">
+                <div class="stat-icon blue"><i class="fas fa-warehouse"></i></div>
+                <div class="stat-content"><h3 id="kLive">&hellip;</h3><p>Live stock</p><small class="stat-note" id="kLiveNote"></small></div>
+            </div>
+            <div class="stat-card" data-open="locationUpdateBtn" title="Open Location Update">
+                <div class="stat-icon orange"><i class="fas fa-location-dot"></i></div>
+                <div class="stat-content"><h3 id="kNotStored">&hellip;</h3><p>Not stored <span class="kpi-dot" id="dNotStored"></span></p><small class="stat-note" id="kNotStoredNote"></small></div>
+            </div>
+            <div class="stat-card" data-open="inventoryStatusBtn" title="Open Inventory Status">
+                <div class="stat-icon red"><i class="fas fa-hourglass-half"></i></div>
+                <div class="stat-content"><h3 id="kAged">&hellip;</h3><p>Aged &gt; 90 days <span class="kpi-dot" id="dAged"></span></p><small class="stat-note" id="kAgedNote"></small></div>
+            </div>
+            <div class="stat-card" data-open="inventoryStatusBtn" title="Open Inventory Status (Hold / Reject tabs)">
+                <div class="stat-icon red"><i class="fas fa-ban"></i></div>
+                <div class="stat-content"><h3 id="kHoldReject">&hellip;</h3><p>Hold / Reject <span class="kpi-dot" id="dHoldReject"></span></p><small class="stat-note" id="kHoldRejectNote"></small></div>
+            </div>
+            <div class="stat-card" data-open="unloadingBtn" title="Open Arriving">
+                <div class="stat-icon green"><i class="fas fa-truck-loading"></i></div>
+                <div class="stat-content"><h3 id="kIn">&hellip;</h3><p>Received &middot; 30 days</p><small class="stat-note" id="kInNote"></small></div>
+            </div>
+            <div class="stat-card" data-open="issuingBtn" title="Open Issuing">
+                <div class="stat-icon blue"><i class="fas fa-dolly"></i></div>
+                <div class="stat-content"><h3 id="kOut">&hellip;</h3><p>Issued &middot; 30 days</p><small class="stat-note" id="kOutNote"></small></div>
+            </div>
+            <div class="stat-card" data-href="@Url.Action("Index", "LocationUtilization")" title="Open Location Utilization">
+                <div class="stat-icon orange"><i class="fas fa-table-cells"></i></div>
+                <div class="stat-content"><h3 id="kUtil">&hellip;</h3><p>Location use <span class="kpi-dot" id="dUtil"></span></p><small class="stat-note" id="kUtilNote"></small></div>
+            </div>
+            <div class="stat-card" data-open="stockTakingBtn" title="Open Stock Taking">
+                <div class="stat-icon green"><i class="fas fa-clipboard-check"></i></div>
+                <div class="stat-content"><h3 id="kTake">&hellip;</h3><p>Last stock take <span class="kpi-dot" id="dTake"></span></p><small class="stat-note" id="kTakeNote"></small></div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <!-- ============================================================ -->
+            <!--  MASTER SETUP CARD                                           -->
+            <!-- ============================================================ -->
+            <div class="card">
+                <div class="card-icon"><i class="fas fa-cogs"></i></div>
+                <a href="#">Master Setup</a>
+                <p>Manage your factories, buyers, suppliers, items, categories, and units of measure from one central setup module.</p>
+                <div class="sub-cards">
+                    <a href="@Url.Action("Index", "Factory")" class="btn"><i class="fas fa-industry"></i> Factories</a>
+                    <a href="@Url.Action("Index", "Buyer")" class="btn"><i class="fas fa-user-tie"></i> Buyers</a>
+                    <a href="@Url.Action("Index", "Supplier")" class="btn"><i class="fas fa-truck"></i> Suppliers</a>
+                    <a href="@Url.Action("Index", "Category")" class="btn"><i class="fas fa-layer-group"></i> Category</a>
+                    <a href="@Url.Action("Index", "SubCategory")" class="btn"><i class="fas fa-cubes"></i> Sub Category</a>
+                    <a href="@Url.Action("Index", "ItemMaster")" class="btn"><i class="fas fa-box"></i> Item</a>
+                    <a href="@Url.Action("Index", "StyleMaster")" class="btn"><i class="fas fa-shirt"></i> Style</a>
+
+                    <a href="@Url.Action("Index", "SizeMaster")" class="btn">
+                        <i class="fas fa-ruler"></i> Size
+                    </a>
+
+                    <a href="@Url.Action("Index", "ContainerMaster")" class="btn">
+                        <i class="fas fa-box-open"></i> Container
+                    </a>
+
+                    <a href="@Url.Action("Index", "ColorMaster")" class="btn">
+                        <i class="fas fa-palette"></i> Colour
+                    </a>
+
+                    <a href="@Url.Action("Index", "UOMMaster")" class="btn">
+                        <i class="fas fa-balance-scale"></i> UOM
+                    </a>
+
+                    <a href="@Url.Action("Index", "Location")" class="btn"><i class="fas fa-map-marker-alt"></i> Location</a>
+
+                    @* ============================================================ *@
+                    @* ✅ ADMIN ONLY — Managers (WM, IM) and IT                    *@
+                    @*    User Management  = create users, assign roles            *@
+                    @*    Screen Privileges = tick View/Add/Edit/Delete per role   *@
+                    @* ============================================================ *@
+                    @if (canManageUsers)
+                    {
+
+
+                        <a href="@Url.Action("Index", "Permission")" class="btn admin-only">
+                            <i class="fas fa-user-shield"></i> Screen Privileges
+                        </a>
+                    }
+
+                    @if (isItAdmin)
+                    {
+                        <a href="@Url.Action("ResetRequests", "Login")" class="btn admin-only">
+                            <i class="fas fa-key"></i> Password Reset Requests
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <!-- ============================================================ -->
+            <!--  MODULE MANAGEMENT CARD                                      -->
+            <!-- ============================================================ -->
+            <div class="card">
+                <div class="card-icon"><i class="fas fa-file-invoice"></i></div>
+                <a href="#">Module Management</a>
+                <p>Track and manage all invoices, unloading, inspection, requisition, and fabric issuing processes.</p>
+                <div class="invoice-sub-cards">
+                    <button type="button" class="btn" id="invoiceBtn">
+                        <i class="fas fa-file-invoice"></i> Barcoding
+                    </button>
+
+                    <button type="button" class="btn" id="locationUpdateBtn">
+                        <i class="fas fa-map-marker-alt"></i> Location Update
+                    </button>
+
+                    <button type="button" class="btn" id="unloadingBtn">
+                        <i class="fas fa-truck-loading"></i> Arriving
+                    </button>
+
+                    <a href="@Url.Action("Index", "Inspection")" class="btn"><i class="fas fa-search"></i> Inspection</a>
+                    <a href="@Url.Action("Index", "Requisition")" class="btn"><i class="fas fa-clipboard-list"></i> Requisition</a>
+                    <a href="@Url.Action("Index", "MRN")" class="btn"><i class="fas fa-box-open"></i> MRN</a>
+
+                    <button type="button" class="btn" id="issuingBtn">
+                        <i class="fas fa-cut"></i> Issuing
+                    </button>
+
+                    <button type="button" class="btn" id="reconciliationBtn">
+                        <i class="fas fa-balance-scale"></i> BOM
+                    </button>
+
+                    <button type="button" class="btn" id="reconciliationActionBtn">
+                        <i class="fas fa-balance-scale"></i> Reconciliation
+                    </button>
+
+                    <button type="button" class="btn" id="splitBtn">
+                        <i class="fas fa-cut"></i> Split
+                    </button>
+
+                    <button type="button" class="btn" id="returnBtn">
+                        <i class="fas fa-undo-alt"></i> Return
+                    </button>
+
+                    <button type="button" class="btn" id="stockTakingBtn"><i class="fas fa-clipboard-list"></i> Stock Taking</button>
+                </div>
+            </div>
+
+            <!-- ============================================================ -->
+            <!--  ANALYTICS & REPORTS CARD                                    -->
+            <!-- ============================================================ -->
+            <div class="card">
+                <div class="card-icon" style="background: linear-gradient(135deg, var(--reports-light), white); color: var(--reports);">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <a href="#" style="color: var(--reports-dark);">Analytics &amp; Reports</a>
+                <p>Generate detailed reports, analytics dashboards, and business intelligence insights.</p>
+                <div class="reports-sub-cards">
+                    <button type="button" class="btn" id="invoiceSummaryBtn"><i class="fas fa-file-invoice-dollar"></i> Invoice Summary</button>
+                    <a href="@Url.Action("Index", "InspectionSummary")" class="btn"><i class="fas fa-clipboard-check"></i> Inspection Summary</a>
+
+                    <button type="button" class="btn" id="inventoryStatusBtn"><i class="fas fa-warehouse"></i> Inventory Status</button>
+
+                    <button type="button" class="btn" id="warehouseMapBtn"><i class="fas fa-map-location-dot"></i> Warehouse Map</button>
+
+                    <a href="@Url.Action("Index", "InTransitReport")" class="btn"><i class="fas fa-chart-bar"></i> In-Transit Report</a>
+                    <a href="@Url.Action("Index", "GRNReport")" class="btn"><i class="fas fa-truck-loading"></i> GRN Report</a>
+                    <a href="@Url.Action("Index", "LocationUtilization")" class="btn"><i class="fas fa-map-marker-alt"></i> Location Utilization</a>
+
+                    <button type="button" class="btn" id="locationScanBtn"><i class="fas fa-location-crosshairs"></i> Location Scan</button>
+
+                    <a href="@Url.Action("Index", "AIDecision")" class="btn"><i class="fas fa-brain"></i> AI Based Decision</a>
+                    <a href="@Url.Action("Index", "AccessoriesWall")" class="btn" target="_blank"><i class="fas fa-tv"></i> Accessories Wall Display</a>
+                </div>
+            </div>
+
+            <!-- ============================================================ -->
+            <!--  ITEM CODE LOG CARD                                          -->
+            <!-- ============================================================ -->
+            <div class="card">
+                <div class="card-icon"><i class="fas fa-exchange-alt"></i></div>
+                <a href="/TransactionLog/Index">Logs History</a>
+                <p>Pick an item code, or scan one barcode, and see its full history - received, stored, split, Update Qty corrections, issued (MRN No), returned, counted.</p>
+                <div class="invoice-sub-cards">
+                    <a href="/TransactionLog/Index" class="btn"><i class="fas fa-exchange-alt"></i> Itemwise Logs</a>
+                    <a href="@Url.Action("Index", "BarcodeLog")" class="btn"><i class="fas fa-barcode"></i> Barcodewise Log</a>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>&copy; 2025 Stores Management System Pro | Powered by Concord IT Solutions <span class="version">v3.2.1</span></p>
+            <div class="footer-links">
+                <a href="#">About Us</a>
+                <a href="#">Documentation</a>
+                <a href="#">API</a>
+                <a href="#">Support</a>
+                <a href="#">Privacy Policy</a>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modal Scripts -->
+    <script>
+            (function () {
+                // ===== Logout Modal =====
+                const logoutBtn = document.getElementById('logoutBtn');
+                const logoutModal = document.getElementById('logoutModal');
+                const cancelLogout = document.getElementById('cancelLogout');
+
+                logoutBtn.addEventListener('click', function () {
+                    logoutModal.classList.add('active');
+                });
+
+                cancelLogout.addEventListener('click', function () {
+                    logoutModal.classList.remove('active');
+                });
+
+                logoutModal.addEventListener('click', function (e) {
+                    if (e.target === logoutModal) {
+                        logoutModal.classList.remove('active');
+                    }
+                });
+
+                // ===== Invoice Type Modal =====
+                const invoiceBtn = document.getElementById('invoiceBtn');
+                const invoiceModal = document.getElementById('invoiceModal');
+                const cancelInvoice = document.getElementById('cancelInvoice');
+
+                invoiceBtn.addEventListener('click', function () {
+                    invoiceModal.classList.add('active');
+                });
+
+                cancelInvoice.addEventListener('click', function () {
+                    invoiceModal.classList.remove('active');
+                });
+
+                invoiceModal.addEventListener('click', function (e) {
+                    if (e.target === invoiceModal) {
+                        invoiceModal.classList.remove('active');
+                    }
+                });
+
+                // ===== Location Update Type Modal (Fabric / Accessories) =====
+                const locationUpdateBtn = document.getElementById('locationUpdateBtn');
+                const locationUpdateTypeModal = document.getElementById('locationUpdateTypeModal');
+                const cancelLocationUpdateType = document.getElementById('cancelLocationUpdateType');
+
+                locationUpdateBtn.addEventListener('click', function () {
+                    locationUpdateTypeModal.classList.add('active');
+                });
+
+                cancelLocationUpdateType.addEventListener('click', function () {
+                    locationUpdateTypeModal.classList.remove('active');
+                });
+
+                locationUpdateTypeModal.addEventListener('click', function (e) {
+                    if (e.target === locationUpdateTypeModal) locationUpdateTypeModal.classList.remove('active');
+                });
+
+                // ===== Issuing flow: Issuing -> (Fabric/Accessories) -> (Same/Interfactory) =====
+                const issuingBtn = document.getElementById('issuingBtn');
+                const issuingTypeModal = document.getElementById('issuingTypeModal');
+                const factoryTypeModal = document.getElementById('factoryTypeModal');
+                const cancelIssuingType = document.getElementById('cancelIssuingType');
+                const cancelFactoryType = document.getElementById('cancelFactoryType');
+
+                const issuingUrls = {
+                    fabric: {
+                        same: '@Url.Action("Index", "Issuing")',
+                        inter: '@Url.Action("InterfactoryIndex", "Issuing")'
+                    },
+                    accessories: {
+                        same: '@Url.Action("Index", "AccessoriesIssuing")'
+                    }
+                };
+
+                let selectedIssuingType = null;
+                const interFactoryBtn = document.getElementById('interFactoryBtn');
+
+                issuingBtn.addEventListener('click', function () {
+                    selectedIssuingType = null;
+                    issuingTypeModal.classList.add('active');
+                });
+
+                issuingTypeModal.querySelectorAll('.invoice-type-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        selectedIssuingType = btn.getAttribute('data-type');
+                        issuingTypeModal.classList.remove('active');
+                        // Accessories only ever has one destination (Same Factory) - Inter
+                        // Factory issuing is fabric-only, so there's nothing to choose from
+                        // and no need to show the Same/Inter Factory modal at all.
+                        if (selectedIssuingType === 'accessories') {
+                            window.location.href = issuingUrls.accessories.same;
+                            return;
+                        }
+                        interFactoryBtn.classList.toggle('d-none', selectedIssuingType !== 'fabric');
+                        factoryTypeModal.classList.add('active');
+                    });
+                });
+
+                factoryTypeModal.querySelectorAll('.invoice-type-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const factory = btn.getAttribute('data-factory');
+                        if (selectedIssuingType && issuingUrls[selectedIssuingType]) {
+                            window.location.href = issuingUrls[selectedIssuingType][factory];
+                        }
+                    });
+                });
+
+                cancelIssuingType.addEventListener('click', function () {
+                    issuingTypeModal.classList.remove('active');
+                });
+                cancelFactoryType.addEventListener('click', function () {
+                    factoryTypeModal.classList.remove('active');
+                });
+
+                issuingTypeModal.addEventListener('click', function (e) {
+                    if (e.target === issuingTypeModal) issuingTypeModal.classList.remove('active');
+                });
+                factoryTypeModal.addEventListener('click', function (e) {
+                    if (e.target === factoryTypeModal) factoryTypeModal.classList.remove('active');
+                });
+
+                // ===== Unloading Type Modal (Fabric / Accessories) =====
+                const unloadingBtn = document.getElementById('unloadingBtn');
+                const unloadingTypeModal = document.getElementById('unloadingTypeModal');
+                const cancelUnloadingType = document.getElementById('cancelUnloadingType');
+
+                unloadingBtn.addEventListener('click', function () {
+                    unloadingTypeModal.classList.add('active');
+                });
+
+                cancelUnloadingType.addEventListener('click', function () {
+                    unloadingTypeModal.classList.remove('active');
+                });
+
+                unloadingTypeModal.addEventListener('click', function (e) {
+                    if (e.target === unloadingTypeModal) unloadingTypeModal.classList.remove('active');
+                });
+
+                // ===== BOM button - Accessories has no BOM, so this goes straight to
+                // the Fabric BOM screen instead of asking Fabric/Accessories =====
+                const reconciliationBtn = document.getElementById('reconciliationBtn');
+                reconciliationBtn.addEventListener('click', function () {
+                    window.location.href = '@Url.Action("Index", "Reconciliation")';
+                });
+
+                // ===== Reconciliation Action Type Modal (Fabric / Accessories) =====
+                const reconciliationActionBtn = document.getElementById('reconciliationActionBtn');
+                const reconciliationActionTypeModal = document.getElementById('reconciliationActionTypeModal');
+                const cancelReconciliationActionType = document.getElementById('cancelReconciliationActionType');
+
+                reconciliationActionBtn.addEventListener('click', function () {
+                    reconciliationActionTypeModal.classList.add('active');
+                });
+
+                cancelReconciliationActionType.addEventListener('click', function () {
+                    reconciliationActionTypeModal.classList.remove('active');
+                });
+
+                reconciliationActionTypeModal.addEventListener('click', function (e) {
+                    if (e.target === reconciliationActionTypeModal) reconciliationActionTypeModal.classList.remove('active');
+                });
+
+                // ===== Split Type Modal (Fabric / Accessories) =====
+                const splitBtn = document.getElementById('splitBtn');
+                const splitTypeModal = document.getElementById('splitTypeModal');
+                const cancelSplitType = document.getElementById('cancelSplitType');
+
+                splitBtn.addEventListener('click', function () {
+                    splitTypeModal.classList.add('active');
+                });
+
+                cancelSplitType.addEventListener('click', function () {
+                    splitTypeModal.classList.remove('active');
+                });
+
+                splitTypeModal.addEventListener('click', function (e) {
+                    if (e.target === splitTypeModal) splitTypeModal.classList.remove('active');
+                });
+
+                // ===== Return Type Modal (Fabric / Accessories) =====
+                const returnBtn = document.getElementById('returnBtn');
+                const returnTypeModal = document.getElementById('returnTypeModal');
+
+                returnBtn.addEventListener('click', function () {
+                    returnTypeModal.classList.add('active');
+                });
+
+                document.getElementById('cancelReturnType').addEventListener('click', function () {
+                    returnTypeModal.classList.remove('active');
+                });
+
+                document.getElementById('returnFabricBtn').addEventListener('click', function () {
+                    alert('Fabric Return is not available yet. Please select Accessories.');
+                });
+
+                returnTypeModal.addEventListener('click', function (e) {
+                    if (e.target === returnTypeModal) returnTypeModal.classList.remove('active');
+                });
+
+                // ===== Invoice Summary Type Modal (Fabric / Accessories) =====
+                const invoiceSummaryBtn = document.getElementById('invoiceSummaryBtn');
+                const invoiceSummaryTypeModal = document.getElementById('invoiceSummaryTypeModal');
+                const cancelInvoiceSummaryType = document.getElementById('cancelInvoiceSummaryType');
+
+                invoiceSummaryBtn.addEventListener('click', function () {
+                    invoiceSummaryTypeModal.classList.add('active');
+                });
+
+                cancelInvoiceSummaryType.addEventListener('click', function () {
+                    invoiceSummaryTypeModal.classList.remove('active');
+                });
+
+                invoiceSummaryTypeModal.addEventListener('click', function (e) {
+                    if (e.target === invoiceSummaryTypeModal) invoiceSummaryTypeModal.classList.remove('active');
+                });
+
+                // ===== Inventory Status Type Modal (Fabric / Accessories) =====
+                const inventoryStatusBtn = document.getElementById('inventoryStatusBtn');
+                const inventoryStatusTypeModal = document.getElementById('inventoryStatusTypeModal');
+                const cancelInventoryStatusType = document.getElementById('cancelInventoryStatusType');
+
+                inventoryStatusBtn.addEventListener('click', function () {
+                    inventoryStatusTypeModal.classList.add('active');
+                });
+
+                cancelInventoryStatusType.addEventListener('click', function () {
+                    inventoryStatusTypeModal.classList.remove('active');
+                });
+
+                inventoryStatusTypeModal.addEventListener('click', function (e) {
+                    if (e.target === inventoryStatusTypeModal) inventoryStatusTypeModal.classList.remove('active');
+                });
+
+                // ===== Warehouse Map Type Modal =====
+                const warehouseMapBtn = document.getElementById('warehouseMapBtn');
+                const warehouseMapTypeModal = document.getElementById('warehouseMapTypeModal');
+                const cancelWarehouseMapType = document.getElementById('cancelWarehouseMapType');
+
+                warehouseMapBtn.addEventListener('click', function () {
+                    warehouseMapTypeModal.classList.add('active');
+                });
+
+                cancelWarehouseMapType.addEventListener('click', function () {
+                    warehouseMapTypeModal.classList.remove('active');
+                });
+
+                warehouseMapTypeModal.addEventListener('click', function (e) {
+                    if (e.target === warehouseMapTypeModal) warehouseMapTypeModal.classList.remove('active');
+                });
+
+                // ===== Stock Taking Type Modal =====
+                const stockTakingTypeModal = document.getElementById('stockTakingTypeModal');
+                document.getElementById('stockTakingBtn').addEventListener('click', function () {
+                    stockTakingTypeModal.classList.add('active');
+                });
+                document.getElementById('cancelStockTakingType').addEventListener('click', function () {
+                    stockTakingTypeModal.classList.remove('active');
+                });
+                stockTakingTypeModal.addEventListener('click', function (e) {
+                    if (e.target === stockTakingTypeModal) stockTakingTypeModal.classList.remove('active');
+                });
+                // ===== Location Scan Type Modal =====
+                const locationScanBtn = document.getElementById('locationScanBtn');
+                const locationScanTypeModal = document.getElementById('locationScanTypeModal');
+                const cancelLocationScanType = document.getElementById('cancelLocationScanType');
+
+                locationScanBtn.addEventListener('click', function () {
+                    locationScanTypeModal.classList.add('active');
+                });
+
+                cancelLocationScanType.addEventListener('click', function () {
+                    locationScanTypeModal.classList.remove('active');
+                });
+
+                locationScanTypeModal.addEventListener('click', function (e) {
+                    if (e.target === locationScanTypeModal) locationScanTypeModal.classList.remove('active');
+                });
+
+                // ===== Escape key closes any open modal =====
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') {
+                        if (logoutModal.classList.contains('active')) logoutModal.classList.remove('active');
+                        if (invoiceModal.classList.contains('active')) invoiceModal.classList.remove('active');
+                        if (invoiceSummaryTypeModal.classList.contains('active')) invoiceSummaryTypeModal.classList.remove('active');
+                        if (locationUpdateTypeModal.classList.contains('active')) locationUpdateTypeModal.classList.remove('active');
+                        if (issuingTypeModal.classList.contains('active')) issuingTypeModal.classList.remove('active');
+                        if (factoryTypeModal.classList.contains('active')) factoryTypeModal.classList.remove('active');
+                        if (unloadingTypeModal.classList.contains('active')) unloadingTypeModal.classList.remove('active');
+                        if (inventoryStatusTypeModal.classList.contains('active')) inventoryStatusTypeModal.classList.remove('active');
+                        if (warehouseMapTypeModal.classList.contains('active')) warehouseMapTypeModal.classList.remove('active');
+                        if (locationScanTypeModal.classList.contains('active')) locationScanTypeModal.classList.remove('active');
+                        if (stockTakingTypeModal.classList.contains('active')) stockTakingTypeModal.classList.remove('active');
+                    }
+                });
+            })();
+    </script>
+
+    <!-- ===== Live KPI cards ===== -->
+    <script>
+        (function () {
+            function el(id) { return document.getElementById(id); }
+            function num(n) { return (n || 0).toLocaleString(); }
+            function pct(part, whole) { return whole > 0 ? part / whole * 100 : 0; }
+            // Lower is better: good up to g, watch up to w, act above.
+            function dot(id, value, g, w, what) {
+                var level = value <= g ? 'good' : value <= w ? 'watch' : 'act';
+                var d = el(id);
+                d.className = 'kpi-dot ' + level;
+                d.title = (level === 'good' ? 'OK' : level === 'watch' ? 'Watch' : 'Action needed') + ' - ' + what;
+            }
+            function change(cur, prev) {
+                if (!prev) return cur ? 'no data for previous 30 days' : 'nothing in 60 days';
+                var c = (cur - prev) / prev * 100;
+                return (c >= 0 ? '▲ ' : '▼ ') + Math.abs(c).toFixed(0) + '% vs previous 30 days';
+            }
+
+            // Cards open the same screens as the module buttons below.
+            Array.prototype.forEach.call(document.querySelectorAll('#kpiCards .stat-card'), function (card) {
+                card.addEventListener('click', function () {
+                    var href = card.getAttribute('data-href');
+                    if (href) { window.location.href = href; return; }
+                    var btn = document.getElementById(card.getAttribute('data-open'));
+                    if (btn) btn.click();
+                });
+            });
+
+            fetch('/Home/Kpis', { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (!res.success) throw new Error();
+                    var s = res.stock, live = s.liveFabric + s.liveAcc;
+
+                    el('kLive').textContent = num(live);
+                    el('kLiveNote').textContent = num(s.liveFabric) + ' rolls (' + num(Math.round(s.fabricMeters)) + ' m) · ' + num(s.liveAcc) + ' acc.';
+
+                    var ns = pct(s.notStored, live);
+                    el('kNotStored').textContent = num(s.notStored);
+                    el('kNotStoredNote').textContent = s.notStored ? ns.toFixed(1) + '% · oldest ' + s.notStoredOldestDays + ' days - put away' : 'everything is in a location';
+                    dot('dNotStored', ns, 2, 5, 'share of live stock with no location');
+
+                    var ag = pct(s.aged90, live);
+                    el('kAged').textContent = num(s.aged90);
+                    el('kAgedNote').textContent = ag.toFixed(1) + '% · ' + num(s.aged180) + ' over 180 days - use before buying';
+                    dot('dAged', ag, 10, 20, 'share of live stock older than 90 days');
+
+                    var hr = pct(s.hold + s.reject, live);
+                    el('kHoldReject').textContent = num(s.hold + s.reject);
+                    el('kHoldRejectNote').textContent = num(s.hold) + ' hold · ' + num(s.reject) + ' reject - release or return';
+                    dot('dHoldReject', hr, 1, 3, 'share of live stock on Hold / Reject racks');
+
+                    el('kIn').textContent = num(s.received30);
+                    el('kInNote').textContent = change(s.received30, s.receivedPrev30);
+
+                    el('kOut').textContent = num(res.issued30);
+                    var perDay = res.issued30 / 30;
+                    el('kOutNote').textContent = change(res.issued30, res.issuedPrev30) +
+                        (perDay > 0 ? ' · ~' + num(Math.round(live / perDay)) + ' days of cover' : '');
+
+                    if (res.activeLocations > 0) {
+                        var util = pct(s.usedLocations, res.activeLocations);
+                        el('kUtil').textContent = Math.round(util) + '%';
+                        el('kUtilNote').textContent = num(s.usedLocations) + ' of ' + num(res.activeLocations) + ' locations in use';
+                        dot('dUtil', util, 75, 90, 'locations in use');
+                    } else {
+                        el('kUtil').textContent = 'n/a';
+                        el('kUtilNote').textContent = 'no active locations';
+                    }
+
+                    if (res.openTakes > 0) {
+                        el('kTake').textContent = 'Running';
+                        el('kTakeNote').textContent = res.openTakes + ' stock take in progress';
+                        dot('dTake', 0, 1, 1, 'a stock take is in progress');
+                    } else if (res.lastStockTake) {
+                        var days = Math.floor((Date.now() - new Date(res.lastStockTake)) / 86400000);
+                        el('kTake').textContent = days + ' days';
+                        el('kTakeNote').textContent = days > 60 ? 'ago - schedule a count' : 'since last completed count';
+                        dot('dTake', days, 30, 60, 'days since the last completed stock take');
+                    } else {
+                        el('kTake').textContent = 'Never';
+                        el('kTakeNote').textContent = 'no completed stock take yet';
+                        dot('dTake', 99, 0, 0, 'no completed stock take');
+                    }
+                })
+                .catch(function () {
+                    ['kLive', 'kNotStored', 'kAged', 'kHoldReject', 'kIn', 'kOut', 'kUtil', 'kTake'].forEach(function (id) { el(id).textContent = '-'; });
+                    el('kLiveNote').textContent = 'Could not load live figures';
+                });
+        })();
+    </script>
+</body>
+</html>

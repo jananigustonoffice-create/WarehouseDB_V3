@@ -1,0 +1,19 @@
+# build output
+bin/
+obj/
+publish/
+# Visual Studio / local tools
+.vs/
+.claude/
+*.user
+*.suo
+# secrets - never commit
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+*.pubxml
+*.pfx
+.env
+# misc
+*.log
+*.bak

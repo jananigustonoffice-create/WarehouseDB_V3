@@ -1,0 +1,1499 @@
+﻿@{
+    ViewData["Title"] = "Fabric Reconciliation";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Fabric Reconciliation</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-50 start-50 translate-middle" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <ul class="nav nav-tabs card-header-tabs" id="reconTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="view-recon-tab" data-bs-toggle="tab" data-bs-target="#view-recon" type="button" role="tab" aria-controls="view-recon" aria-selected="true">
+                        <i class="fas fa-table me-2"></i>View Reconciliation
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="roll-recon-tab" data-bs-toggle="tab" data-bs-target="#roll-recon" type="button" role="tab" aria-controls="roll-recon" aria-selected="false">
+                        <i class="fas fa-layer-group me-2"></i>Roll Reconciliation
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="end-cut-recut-tab" data-bs-toggle="tab" data-bs-target="#end-cut-recut" type="button" role="tab" aria-controls="end-cut-recut" aria-selected="false">
+                        <i class="fas fa-cut me-2"></i>End Cut Recutting
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="recon-summary-tab" data-bs-toggle="tab" data-bs-target="#recon-summary" type="button" role="tab" aria-controls="recon-summary" aria-selected="false">
+                        <i class="fas fa-clipboard-list me-2"></i>Reconciliation Summary
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-4">
+            <div class="tab-content" id="reconTabContent">
+                <!-- ===================== View Reconciliation Tab ===================== -->
+                <div class="tab-pane fade show active" id="view-recon" role="tabpanel" aria-labelledby="view-recon-tab">
+                    <div class="row">
+                        <div class="col-lg-10 mx-auto">
+                            <div class="card border-0 shadow-sm mb-4">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filter</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="row g-3 align-items-end">
+                                        <div class="col-md-6">
+                                            <label for="viewReconStyle" class="form-label fw-bold">Style</label>
+                                            <select class="form-select" id="viewReconStyle">
+                                                <option value="">-- All Styles --</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <button type="button" class="btn btn-primary w-100" id="viewReconSearchButton">
+                                                <i class="fas fa-search me-1"></i> Search
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card border-0 shadow-sm" id="viewReconHistoryCard">
+                                <div class="card-header bg-white py-3">
+                                    <h5 class="mb-0"><i class="fas fa-history me-2"></i>Saved Reconciliations</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered table-striped align-middle">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Style</th>
+                                                    <th>Date</th>
+                                                    <th>Created By</th>
+                                                    <th>Items</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="viewReconHistoryBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===================== Roll Reconciliation Tab ===================== -->
+                <div class="tab-pane fade" id="roll-recon" role="tabpanel" aria-labelledby="roll-recon-tab">
+                    <!-- MRN header -->
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>MRN Details</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="row g-3">
+                                <div class="col-md-2">
+                                    <label for="rrMrnNo" class="form-label fw-bold">MRN No</label>
+                                    <select class="form-select" id="rrMrnNo">
+                                        <option value="">-- Select --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="rrPO" class="form-label fw-bold">PO</label>
+                                    <select class="form-select" id="rrPO" disabled>
+                                        <option value="">-- Select MRN first --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Total Receive Qty</label>
+                                    <input type="text" class="form-control" id="rrTotalReceiveQty" readonly>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Balance to Receive</label>
+                                    <input type="text" class="form-control" id="rrBalanceToReceive" readonly>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Style No</label>
+                                    <input type="text" class="form-control" id="rrStyleNo" readonly>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="rrMarkerRefNo" class="form-label fw-bold">Marker Ref No</label>
+                                    <input type="text" class="form-control" id="rrMarkerRefNo" placeholder="Auto-filled; edit if needed">
+                                </div>
+                            </div>
+                            <div class="row g-3 mt-1">
+                                <div class="col-md-2">
+                                    <label for="rrLayerLength" class="form-label fw-bold">Layer Length</label>
+                                    <input type="number" step="0.01" class="form-control" id="rrLayerLength" placeholder="Manual">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="rrLayerWidth" class="form-label fw-bold">Layer Width</label>
+                                    <input type="number" step="0.01" class="form-control" id="rrLayerWidth" placeholder="Manual">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="rrDate" class="form-label fw-bold">Date</label>
+                                    <input type="date" class="form-control" id="rrDate">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Roll entry -->
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-info text-white">
+                            <h5 class="mb-0"><i class="fas fa-scroll me-2"></i>Add Roll</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="row g-3 align-items-end">
+                                <div class="col-md-2">
+                                    <label for="rrRollNo" class="form-label fw-bold">Roll No</label>
+                                    <select class="form-select" id="rrRollNo" disabled>
+                                        <option value="">-- Select MRN first --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="rrBarcodeNo" class="form-label fw-bold">Barcode No (Ref.No)</label>
+                                    <select class="form-select" id="rrBarcodeNo" disabled>
+                                        <option value="">-- Select Roll No first --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-1">
+                                    <label class="form-label fw-bold">Qty</label>
+                                    <input type="text" class="form-control" id="rrQty" readonly>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Item Code</label>
+                                    <input type="text" class="form-control" id="rrItemCode" readonly>
+                                </div>
+                                <div class="col-md-1">
+                                    <label class="form-label fw-bold">Item Description</label>
+                                    <input type="text" class="form-control" id="rrItemDescription" readonly>
+                                </div>
+                                <div class="col-md-1">
+                                    <label for="rrLayers" class="form-label fw-bold">Layers</label>
+                                    <input type="number" class="form-control" id="rrLayers" placeholder="Manual">
+                                </div>
+                                <div class="col-md-1">
+                                    <label class="form-label fw-bold">Total Used</label>
+                                    <input type="text" class="form-control" id="rrTotalUsed" readonly>
+                                </div>
+                                <div class="col-md-1">
+                                    <label for="rrBalance" class="form-label fw-bold">Balance</label>
+                                    <input type="number" step="0.01" class="form-control" id="rrBalance" placeholder="Manual">
+                                </div>
+                                <div class="col-md-1">
+                                    <label for="rrUsableLayers" class="form-label fw-bold">Usable Layers</label>
+                                    <input type="number" class="form-control" id="rrUsableLayers" placeholder="Manual">
+                                </div>
+                            </div>
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
+                                <button type="button" class="btn btn-primary" id="rrAddRollButton">
+                                    <i class="fas fa-plus me-1"></i> Add Roll
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Roll table -->
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-white py-3">
+                            <h5 class="mb-0"><i class="fas fa-table me-2"></i>Rolls</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-striped align-middle">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Barcode No</th>
+                                            <th>Roll No</th>
+                                            <th>Item Code</th>
+                                            <th>Item Description</th>
+                                            <th class="text-end">Qty</th>
+                                            <th class="text-end">Used Amount</th>
+                                            <th class="text-end">Layers</th>
+                                            <th class="text-end">Usable Layers</th>
+                                            <th class="text-end">Difference (+/-)</th>
+                                            <th class="text-end">Balance</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rrTableBody">
+                                        <tr id="rrEmptyRow"><td colspan="11" class="text-center text-muted">No rolls added yet.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="row g-3 mt-2">
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">Total Layers</label>
+                                    <input type="text" class="form-control" id="rrTotalLayers" readonly>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">Total Qty</label>
+                                    <input type="text" class="form-control" id="rrTotalQty" readonly>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">Total Used</label>
+                                    <input type="text" class="form-control" id="rrTotalUsedSum" readonly>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">Total Balance</label>
+                                    <input type="text" class="form-control" id="rrTotalBalance" readonly>
+                                </div>
+                            </div>
+
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
+                                <button type="button" class="btn btn-success" id="rrSaveButton">
+                                    <i class="fas fa-save me-1"></i> Save Reconciliation
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===================== End Cut Recutting Tab ===================== -->
+                <!-- Recuts a roll's leftover End Cut Balance from Roll Reconciliation
+                     with a new (usually shorter) marker: pick MRN No, then a Roll No that
+                     still has balance left, enter the new marker length/ply count, and the
+                     usage/new balance compute automatically. A roll can be recut more than
+                     once - Available Balance always accounts for every recut already saved
+                     against that barcode. -->
+                <div class="tab-pane fade" id="end-cut-recut" role="tabpanel" aria-labelledby="end-cut-recut-tab">
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>Roll Details</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="row g-3">
+                                <div class="col-md-2">
+                                    <label for="ecrMrnNo" class="form-label fw-bold">MRN No</label>
+                                    <select class="form-select" id="ecrMrnNo">
+                                        <option value="">-- Select --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="ecrPO" class="form-label fw-bold">PO No</label>
+                                    <select class="form-select" id="ecrPO" disabled>
+                                        <option value="">-- Select MRN first --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="ecrItemCode" class="form-label fw-bold">Item Code</label>
+                                    <select class="form-select" id="ecrItemCode" disabled>
+                                        <option value="">-- Select PO first --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Item Description</label>
+                                    <input type="text" class="form-control" id="ecrItemDescription" readonly>
+                                    <div class="form-text">Auto</div>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="ecrRollNo" class="form-label fw-bold">Roll No</label>
+                                    <input type="text" class="form-control" id="ecrRollNo" placeholder="Scan or type Roll No / Barcode" autocomplete="off">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Qty</label>
+                                    <input type="text" class="form-control" id="ecrQty" readonly>
+                                    <div class="form-text">Auto</div>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="ecrDate" class="form-label fw-bold">Date</label>
+                                    <input type="datetime-local" class="form-control" id="ecrDate">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-info text-white">
+                            <h5 class="mb-0"><i class="fas fa-scissors me-2"></i>Recut Entry</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="row g-3 align-items-end">
+                                <div class="col-md-3">
+                                    <label for="ecrNewMarkerLength" class="form-label fw-bold">New Marker Length</label>
+                                    <input type="number" step="0.01" class="form-control" id="ecrNewMarkerLength" placeholder="Manual">
+                                    <div class="form-text">Manual</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="ecrPlyCount" class="form-label fw-bold">Ply Count</label>
+                                    <input type="number" class="form-control" id="ecrPlyCount" placeholder="Manual">
+                                    <div class="form-text">Manual</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">Cut Piece Usage</label>
+                                    <input type="text" class="form-control" id="ecrCutPieceUsage" readonly>
+                                    <div class="form-text">Auto (New marker length &times; Ply count)</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">End Cut Balance</label>
+                                    <input type="text" class="form-control" id="ecrEndCutBalance" readonly>
+                                    <div class="form-text">Auto</div>
+                                </div>
+                            </div>
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
+                                <button type="button" class="btn btn-primary" id="ecrAddRollButton">
+                                    <i class="fas fa-plus me-1"></i> Add Roll
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-white py-3">
+                            <h5 class="mb-0"><i class="fas fa-table me-2"></i>Recuts</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-striped align-middle table-sm">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>PO No / Roll No / Barcode No</th>
+                                            <th>Item Code</th>
+                                            <th>Item Description</th>
+                                            <th>Roll No</th>
+                                            <th class="text-end">Roll Qty</th>
+                                            <th class="text-end">Used Qty</th>
+                                            <th class="text-end">Balance</th>
+                                            <th class="text-end">Difference (+/-)</th>
+                                            <th class="text-end">New Marker Length</th>
+                                            <th class="text-end">Ply Count</th>
+                                            <th class="text-end">Cut Piece Usage</th>
+                                            <th class="text-end">End Cut Balance</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ecrTableBody">
+                                        <tr id="ecrEmptyRow"><td colspan="13" class="text-center text-muted">No recuts added yet.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="row g-3 mt-2">
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">Total Cut Piece Usage</label>
+                                    <input type="text" class="form-control" id="ecrTotalCutPieceUsage" readonly>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold">Total End Cut Balance</label>
+                                    <input type="text" class="form-control" id="ecrTotalEndCutBalance" readonly>
+                                </div>
+                            </div>
+
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
+                                <button type="button" class="btn btn-success" id="ecrSaveButton">
+                                    <i class="fas fa-save me-1"></i> Save Recutting
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===================== Reconciliation Summary Tab ===================== -->
+                <div class="tab-pane fade" id="recon-summary" role="tabpanel" aria-labelledby="recon-summary-tab">
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filter</h5>
+                            <div>
+                                <button type="button" class="btn btn-light btn-sm me-2" id="rsExportButton">
+                                    <i class="fas fa-file-excel me-1"></i> Export
+                                </button>
+                                <button type="button" class="btn btn-light btn-sm" id="rsReportButton">
+                                    <i class="fas fa-print me-1"></i> Report
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="row g-3">
+                                <div class="col-md-2">
+                                    <label for="rsMrnNo" class="form-label fw-bold">MRN No</label>
+                                    <select class="form-select" id="rsMrnNo">
+                                        <option value="">-- Select --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="rsPO" class="form-label fw-bold">PO</label>
+                                    <select class="form-select" id="rsPO" disabled>
+                                        <option value="">-- Select MRN first --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Total Receive</label>
+                                    <input type="text" class="form-control" id="rsTotalReceive" readonly placeholder="Auto">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Balance to Receive</label>
+                                    <input type="text" class="form-control" id="rsBalanceToReceive" readonly placeholder="Auto">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label fw-bold">Style</label>
+                                    <input type="text" class="form-control" id="rsStyle" readonly placeholder="Auto">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm mb-4" id="reconSummaryContent">
+                        <div class="card-header bg-white py-3">
+                            <h5 class="mb-0"><i class="fas fa-table me-2"></i>Reconciliation Summary</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-striped align-middle table-sm">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>PO No</th>
+                                            <th>Item Code</th>
+                                            <th>Item Descrip</th>
+                                            <th class="text-end">PO Qty</th>
+                                            <th class="text-end">BOM Consumption</th>
+                                            <th class="text-end">Marker Cons.</th>
+                                            <th class="text-end">Total Qty (BOM)</th>
+                                            <th class="text-end">Total Qty (Actual)</th>
+                                            <th class="text-end">Total Used by Cutting</th>
+                                            <th class="text-end">Balance In Cutting</th>
+                                            <th class="text-end">Difference (+/-)</th>
+                                            <th class="text-end">Deviation</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rsTableBody">
+                                        <tr id="rsEmptyRow"><td colspan="12" class="text-center text-muted">Select an MRN No and PO to view the summary.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== Reconciliation Details Modal ===== -->
+<div class="modal fade" id="reconDetailsModal" tabindex="-1" aria-labelledby="reconDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="reconDetailsModalLabel">Reconciliation Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3" id="reconDetailsMeta"></p>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>UOM</th>
+                                <th class="text-end">Required Qty</th>
+                                <th class="text-end">Issued Qty</th>
+                                <th class="text-end">Variance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reconDetailsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        :root {
+            --primary-color: #4e73df;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+
+        .nav-tabs .nav-link {
+            border-radius: 0.5rem 0.5rem 0 0;
+            border: none;
+            color: #6c757d;
+            font-weight: 500;
+            padding: 0.75rem 1.25rem;
+        }
+
+            .nav-tabs .nav-link.active {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.1);
+                border-bottom: 3px solid var(--primary-color);
+            }
+
+            .nav-tabs .nav-link:hover:not(.active) {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.05);
+            }
+    </style>
+}
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script>
+        (function () {
+            function showAlert(message, type) {
+                var container = document.getElementById('alertContainer');
+                var div = document.createElement('div');
+                div.className = 'alert alert-' + type + ' alert-dismissible fade show shadow';
+                div.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+                container.innerHTML = '';
+                container.appendChild(div);
+                setTimeout(function () { div.remove(); }, 5000);
+            }
+
+            // ===== Style dropdown (View Reconciliation) =====
+            function fillStyleSelect(select, styles, keepCurrent, placeholder) {
+                var current = select.value;
+                select.innerHTML = '<option value="">' + placeholder + '</option>';
+                (styles || []).forEach(function (style) {
+                    var opt = document.createElement('option');
+                    opt.value = style;
+                    opt.textContent = style;
+                    select.appendChild(opt);
+                });
+                if (keepCurrent && current) select.value = current;
+            }
+
+            function loadStyles() {
+                fetch('@Url.Action("GetBOMStyles", "Reconciliation")')
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        fillStyleSelect(document.getElementById('viewReconStyle'), data.data, true, '-- All Styles --');
+                    });
+            }
+            loadStyles();
+
+            // ===== View Reconciliation tab =====
+            function loadViewReconHistory() {
+                var style = document.getElementById('viewReconStyle').value;
+                var qs = style ? ('?style=' + encodeURIComponent(style)) : '';
+                fetch('@Url.Action("GetReconciliationHistory", "Reconciliation")' + qs)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        var body = document.getElementById('viewReconHistoryBody');
+                        body.innerHTML = '';
+                        (data.data || []).forEach(function (row) {
+                            var tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td>' + row.Style + '</td>' +
+                                '<td>' + row.CreatedDate + '</td>' +
+                                '<td>' + (row.CreatedBy || '') + '</td>' +
+                                '<td>' + row.ItemCount + '</td>' +
+                                '<td><button type="button" class="btn btn-outline-primary btn-sm view-recon-details" data-id="' + row.Id + '"><i class="fas fa-eye me-1"></i>View</button></td>';
+                            body.appendChild(tr);
+                        });
+                        if (!(data.data || []).length) {
+                            body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No saved reconciliations found.</td></tr>';
+                        }
+                    })
+                    .catch(function () { showAlert('An error occurred while loading saved reconciliations.', 'danger'); });
+            }
+
+            document.getElementById('viewReconSearchButton').addEventListener('click', loadViewReconHistory);
+            document.getElementById('view-recon-tab').addEventListener('shown.bs.tab', loadViewReconHistory);
+
+            document.getElementById('viewReconHistoryBody').addEventListener('click', function (e) {
+                var btn = e.target.closest('.view-recon-details');
+                if (!btn) return;
+
+                fetch('@Url.Action("GetReconciliationDetails", "Reconciliation")?id=' + encodeURIComponent(btn.dataset.id))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (!data.success) { showAlert(data.message || 'Could not load details.', 'warning'); return; }
+
+                        document.getElementById('reconDetailsMeta').textContent =
+                            'Style: ' + data.header.Style + '  |  Date: ' + data.header.CreatedDate + '  |  Created By: ' + (data.header.CreatedBy || '');
+
+                        var body = document.getElementById('reconDetailsTableBody');
+                        body.innerHTML = '';
+                        (data.data || []).forEach(function (row) {
+                            var varianceClass = row.VarianceQty < 0 ? 'text-danger' : (row.VarianceQty > 0 ? 'text-success' : '');
+                            var tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td>' + row.ItemCode + '</td>' +
+                                '<td>' + (row.ItemName || '') + '</td>' +
+                                '<td>' + (row.UOM || '') + '</td>' +
+                                '<td class="text-end">' + row.RequiredQty.toFixed(2) + '</td>' +
+                                '<td class="text-end">' + row.IssuedQty.toFixed(2) + '</td>' +
+                                '<td class="text-end ' + varianceClass + '">' + row.VarianceQty.toFixed(2) + '</td>';
+                            body.appendChild(tr);
+                        });
+
+                        var modal = new bootstrap.Modal(document.getElementById('reconDetailsModal'));
+                        modal.show();
+                    })
+                    .catch(function () { showAlert('An error occurred while loading details.', 'danger'); });
+            });
+
+            // ===== Roll Reconciliation tab =====
+            (function () {
+                var mrnSelect = document.getElementById('rrMrnNo');
+                var rollSelect = document.getElementById('rrRollNo');
+                var barcodeSelect = document.getElementById('rrBarcodeNo');
+                var qtyInput = document.getElementById('rrQty');
+                var itemCodeInput = document.getElementById('rrItemCode');
+                var itemDescInput = document.getElementById('rrItemDescription');
+                var layersInput = document.getElementById('rrLayers');
+                var totalUsedInput = document.getElementById('rrTotalUsed');
+                var balanceInput = document.getElementById('rrBalance');
+                var usableLayersInput = document.getElementById('rrUsableLayers');
+                var layerLengthInput = document.getElementById('rrLayerLength');
+                var tableBody = document.getElementById('rrTableBody');
+                var emptyRow = document.getElementById('rrEmptyRow');
+
+                var availableRolls = [];   // rolls not yet added to the table, for the current MRN
+                var addedRows = [];        // rows added to the table
+
+                document.getElementById('rrDate').value = new Date().toISOString().slice(0, 10);
+
+                function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+
+                function loadMrnList() {
+                    fetch('@Url.Action("GetMRNList", "Reconciliation")')
+                        .then(function (r) {
+                            if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' from GetMRNList');
+                            return r.json();
+                        })
+                        .then(function (data) {
+                            mrnSelect.innerHTML = '<option value="">-- Select --</option>';
+                            (data.data || []).forEach(function (mrnNo) {
+                                var opt = document.createElement('option');
+                                opt.value = mrnNo;
+                                opt.textContent = mrnNo;
+                                mrnSelect.appendChild(opt);
+                            });
+                        })
+                        .catch(function (err) {
+                            console.error('GetMRNList failed:', err);
+                            showAlert('An error occurred while loading the MRN list: ' + err.message, 'danger');
+                        });
+                }
+                loadMrnList();
+
+                function resetRollEntryFields() {
+                    barcodeSelect.innerHTML = '<option value="">-- Select --</option>';
+                    qtyInput.value = '';
+                    itemCodeInput.value = '';
+                    itemDescInput.value = '';
+                    layersInput.value = '';
+                    totalUsedInput.value = '';
+                    balanceInput.value = '';
+                    usableLayersInput.value = '';
+                }
+
+                function fillRollSelect() {
+                    var rollNos = [];
+                    availableRolls.forEach(function (r) {
+                        if (rollNos.indexOf(r.rollNo) === -1) rollNos.push(r.rollNo);
+                    });
+                    rollSelect.innerHTML = '<option value="">-- Select --</option>';
+                    rollNos.forEach(function (rollNo) {
+                        var opt = document.createElement('option');
+                        opt.value = rollNo;
+                        opt.textContent = rollNo;
+                        rollSelect.appendChild(opt);
+                    });
+                    rollSelect.disabled = rollNos.length === 0;
+                    resetRollEntryFields();
+                    barcodeSelect.disabled = true;
+                }
+
+                var poSelect = document.getElementById('rrPO');
+
+                function resetPODependentFields() {
+                    document.getElementById('rrTotalReceiveQty').value = '';
+                    document.getElementById('rrBalanceToReceive').value = '';
+                    document.getElementById('rrStyleNo').value = '';
+                    document.getElementById('rrMarkerRefNo').value = '';
+                    availableRolls = [];
+                    fillRollSelect();
+                }
+
+                mrnSelect.addEventListener('change', function () {
+                  try {
+                    var mrnNo = mrnSelect.value;
+                    poSelect.innerHTML = '<option value="">-- Select MRN first --</option>';
+                    poSelect.disabled = true;
+                    resetPODependentFields();
+
+                    if (!mrnNo) return;
+
+                    fetch('@Url.Action("GetMRNPOList", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo))
+                        .then(function (r) {
+                            if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' from GetMRNPOList');
+                            return r.json();
+                        })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message, 'warning'); return; }
+                            poSelect.innerHTML = '<option value="">-- Select --</option>';
+                            (data.data || []).forEach(function (po) {
+                                var opt = document.createElement('option');
+                                opt.value = po;
+                                opt.textContent = po;
+                                poSelect.appendChild(opt);
+                            });
+                            // Combined-PO MRN: reconcile every PO at once
+                            if ((data.data || []).length > 1) {
+                                var allOpt = document.createElement('option');
+                                allOpt.value = '__ALL__';
+                                allOpt.textContent = 'All POs (' + data.data.length + ')';
+                                poSelect.insertBefore(allOpt, poSelect.options[1] || null);
+                            }
+                            poSelect.disabled = !(data.data || []).length;
+                            if (!(data.data || []).length) showAlert('No Buyer PO found on this MRN.', 'info');
+                        })
+                        .catch(function (err) {
+                            console.error('GetMRNPOList failed:', err);
+                            showAlert('An error occurred while loading the PO list: ' + err.message, 'danger');
+                        });
+                  } catch (err) {
+                    console.error('MRN change handler failed:', err);
+                    showAlert('An unexpected error occurred while handling the MRN selection: ' + err.message, 'danger');
+                  }
+                });
+
+                poSelect.addEventListener('change', function () {
+                  try {
+                    var mrnNo = mrnSelect.value;
+                    var buyerPO = poSelect.value;
+                    resetPODependentFields();
+
+                    if (!mrnNo || !buyerPO) return;
+
+                    fetch('@Url.Action("GetMRNPODetails", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo) + '&buyerPO=' + encodeURIComponent(buyerPO))
+                        .then(function (r) {
+                            if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' from GetMRNPODetails');
+                            return r.json();
+                        })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message, 'warning'); return; }
+                            document.getElementById('rrTotalReceiveQty').value = (data.data.totalReceiveQty || 0).toFixed(2);
+                            document.getElementById('rrBalanceToReceive').value = (data.data.balanceToReceive || 0).toFixed(2);
+                            document.getElementById('rrStyleNo').value = data.data.style || '';
+                            document.getElementById('rrMarkerRefNo').value = data.data.markerRefNo || '';
+                        })
+                        .catch(function (err) {
+                            console.error('GetMRNPODetails failed:', err);
+                            showAlert('An error occurred while loading PO details: ' + err.message, 'danger');
+                        });
+
+                    fetch('@Url.Action("GetRollsForMRN", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo) + '&buyerPO=' + encodeURIComponent(buyerPO))
+                        .then(function (r) {
+                            if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' from GetRollsForMRN');
+                            return r.json();
+                        })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message, 'warning'); return; }
+                            availableRolls = data.data || [];
+                            var addedBarcodes = addedRows.map(function (r) { return r.barcodeNo; });
+                            availableRolls = availableRolls.filter(function (r) { return addedBarcodes.indexOf(r.barcode) === -1; });
+                            fillRollSelect();
+                            if (!availableRolls.length) showAlert('No barcoded rolls found for this PO\'s items.', 'info');
+                        })
+                        .catch(function (err) {
+                            console.error('GetRollsForMRN failed:', err);
+                            showAlert('An error occurred while loading rolls: ' + err.message, 'danger');
+                        });
+                  } catch (err) {
+                    console.error('PO change handler failed:', err);
+                    showAlert('An unexpected error occurred while handling the PO selection: ' + err.message, 'danger');
+                  }
+                });
+
+                rollSelect.addEventListener('change', function () {
+                    var rollNo = rollSelect.value;
+                    resetRollEntryFields();
+                    if (!rollNo) return;
+
+                    var matches = availableRolls.filter(function (r) { return r.rollNo === rollNo; });
+                    barcodeSelect.innerHTML = '<option value="">-- Select --</option>';
+                    matches.forEach(function (r) {
+                        var opt = document.createElement('option');
+                        opt.value = r.barcode;
+                        opt.textContent = r.barcode;
+                        barcodeSelect.appendChild(opt);
+                    });
+                    barcodeSelect.disabled = matches.length === 0;
+                    if (matches.length === 1) {
+                        barcodeSelect.value = matches[0].barcode;
+                        barcodeSelect.dispatchEvent(new Event('change'));
+                    }
+                });
+
+                function recomputeTotalUsed() {
+                    totalUsedInput.value = (num(layerLengthInput.value) * num(layersInput.value)).toFixed(2);
+                }
+                layersInput.addEventListener('input', recomputeTotalUsed);
+                layerLengthInput.addEventListener('input', recomputeTotalUsed);
+
+                barcodeSelect.addEventListener('change', function () {
+                    var barcode = barcodeSelect.value;
+                    if (!barcode) {
+                        qtyInput.value = ''; itemCodeInput.value = ''; itemDescInput.value = '';
+                        return;
+                    }
+                    var roll = availableRolls.filter(function (r) { return r.barcode === barcode; })[0];
+                    if (!roll) return;
+                    qtyInput.value = (roll.qty || 0).toFixed(2);
+                    itemCodeInput.value = roll.itemCode || '';
+                    itemDescInput.value = roll.itemName || '';
+                });
+
+                function renderTable() {
+                    tableBody.innerHTML = '';
+                    if (!addedRows.length) {
+                        tableBody.appendChild(emptyRow);
+                    } else {
+                        addedRows.forEach(function (row, idx) {
+                            // Difference = (Total Used Amount + Balance) - Roll Yardage (Qty).
+                            var diff = (row.usedAmount + row.balance) - row.qty;
+                            var diffClass = diff < 0 ? 'text-danger' : (diff > 0 ? 'text-success' : '');
+                            var tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td>' + row.barcodeNo + '</td>' +
+                                '<td>' + (row.rollNo || '') + '</td>' +
+                                '<td>' + row.itemCode + '</td>' +
+                                '<td>' + (row.itemDescription || '') + '</td>' +
+                                '<td class="text-end">' + row.qty.toFixed(2) + '</td>' +
+                                '<td class="text-end">' + row.usedAmount.toFixed(2) + '</td>' +
+                                '<td class="text-end">' + row.layers + '</td>' +
+                                '<td class="text-end">' + row.usableLayers + '</td>' +
+                                '<td class="text-end ' + diffClass + '">' + diff.toFixed(2) + '</td>' +
+                                '<td class="text-end">' + row.balance.toFixed(2) + '</td>' +
+                                '<td><button type="button" class="btn btn-outline-danger btn-sm rr-remove-row" data-idx="' + idx + '"><i class="fas fa-trash"></i></button></td>';
+                            tableBody.appendChild(tr);
+                        });
+                    }
+
+                    document.getElementById('rrTotalLayers').value = addedRows.reduce(function (s, r) { return s + r.layers; }, 0);
+                    document.getElementById('rrTotalQty').value = addedRows.reduce(function (s, r) { return s + r.qty; }, 0).toFixed(2);
+                    document.getElementById('rrTotalUsedSum').value = addedRows.reduce(function (s, r) { return s + r.usedAmount; }, 0).toFixed(2);
+                    document.getElementById('rrTotalBalance').value = addedRows.reduce(function (s, r) { return s + r.balance; }, 0).toFixed(2);
+                }
+
+                document.getElementById('rrAddRollButton').addEventListener('click', function () {
+                    if (!mrnSelect.value) { showAlert('Please select an MRN No.', 'warning'); return; }
+                    if (!barcodeSelect.value) { showAlert('Please select a Roll No / Barcode No.', 'warning'); return; }
+                    if (!layersInput.value) { showAlert('Please enter Layers.', 'warning'); return; }
+
+                    addedRows.push({
+                        barcodeNo: barcodeSelect.value,
+                        rollNo: rollSelect.value,
+                        itemCode: itemCodeInput.value,
+                        itemDescription: itemDescInput.value,
+                        qty: num(qtyInput.value),
+                        layers: num(layersInput.value),
+                        usedAmount: num(totalUsedInput.value),
+                        balance: num(balanceInput.value),
+                        usableLayers: num(usableLayersInput.value)
+                    });
+
+                    availableRolls = availableRolls.filter(function (r) { return r.barcode !== barcodeSelect.value; });
+                    fillRollSelect();
+                    renderTable();
+                });
+
+                tableBody.addEventListener('click', function (e) {
+                    var btn = e.target.closest('.rr-remove-row');
+                    if (!btn) return;
+                    addedRows.splice(parseInt(btn.dataset.idx, 10), 1);
+                    renderTable();
+                });
+
+                document.getElementById('rrSaveButton').addEventListener('click', function () {
+                    if (!mrnSelect.value) { showAlert('Please select an MRN No.', 'warning'); return; }
+                    if (!addedRows.length) { showAlert('Add at least one roll before saving.', 'warning'); return; }
+
+                    var payload = {
+                        mrnNo: mrnSelect.value,
+                        po: document.getElementById('rrPO').value,
+                        styleNo: document.getElementById('rrStyleNo').value,
+                        totalReceiveQty: num(document.getElementById('rrTotalReceiveQty').value),
+                        balanceToReceive: num(document.getElementById('rrBalanceToReceive').value),
+                        markerRefNo: document.getElementById('rrMarkerRefNo').value,
+                        layerLength: num(layerLengthInput.value),
+                        layerWidth: num(document.getElementById('rrLayerWidth').value),
+                        lines: addedRows.map(function (r) {
+                            return {
+                                barcodeNo: r.barcodeNo, rollNo: r.rollNo, itemCode: r.itemCode, itemDescription: r.itemDescription,
+                                qty: r.qty, layers: r.layers, usedAmount: r.usedAmount, balance: r.balance, usableLayers: r.usableLayers
+                            };
+                        })
+                    };
+
+                    fetch('@Url.Action("SaveRollReconciliation", "Reconciliation")', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    })
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            showAlert(data.message, data.success ? 'success' : 'danger');
+                            if (data.success) {
+                                addedRows = [];
+                                renderTable();
+                                document.getElementById('rrMarkerRefNo').value = '';
+                                layerLengthInput.value = '';
+                                document.getElementById('rrLayerWidth').value = '';
+                                mrnSelect.value = '';
+                                mrnSelect.dispatchEvent(new Event('change'));
+                            }
+                        })
+                        .catch(function () { showAlert('An error occurred while saving the roll reconciliation.', 'danger'); });
+                });
+            })();
+
+            // ===== End Cut Recutting tab =====
+            // MRN No -> PO No -> Item Code cascades and drives Item Description
+            // + Qty (the item's MRN qty). Roll No is a completely separate,
+            // standalone field - manual entry or a barcode scan, looked up on
+            // its own against the whole database, with NO dependency on the
+            // MRN/PO/Item Code selected above. A match overwrites Qty with
+            // that specific roll's Available Balance.
+            (function () {
+                var mrnSelect = document.getElementById('ecrMrnNo');
+                var poSelect = document.getElementById('ecrPO');
+                var itemCodeSelect = document.getElementById('ecrItemCode');
+                var rollInput = document.getElementById('ecrRollNo');
+                var itemDescInput = document.getElementById('ecrItemDescription');
+                var qtyInput = document.getElementById('ecrQty');
+                var newMarkerLengthInput = document.getElementById('ecrNewMarkerLength');
+                var plyCountInput = document.getElementById('ecrPlyCount');
+                var cutPieceUsageInput = document.getElementById('ecrCutPieceUsage');
+                var endCutBalanceInput = document.getElementById('ecrEndCutBalance');
+                var tableBody = document.getElementById('ecrTableBody');
+                var emptyRow = document.getElementById('ecrEmptyRow');
+
+                var currentItems = [];   // item codes (with description/qty) for the current MRN/PO
+                var currentRoll = null;  // last roll successfully looked up in Roll No
+                var addedRows = [];      // rows added to the table
+
+                document.getElementById('ecrDate').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+                function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+
+                function loadMrnList() {
+                    fetch('@Url.Action("GetMRNList", "Reconciliation")')
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            mrnSelect.innerHTML = '<option value="">-- Select --</option>';
+                            (data.data || []).forEach(function (mrnNo) {
+                                var opt = document.createElement('option');
+                                opt.value = mrnNo;
+                                opt.textContent = mrnNo;
+                                mrnSelect.appendChild(opt);
+                            });
+                        })
+                        .catch(function () { showAlert('An error occurred while loading the MRN list.', 'danger'); });
+                }
+                loadMrnList();
+
+                // Qty falls back to the item's MRN qty whenever no roll is
+                // currently looked up in Roll No.
+                function restoreItemQty() {
+                    var item = currentItems.filter(function (it) { return it.itemCode === itemCodeSelect.value; })[0];
+                    qtyInput.value = item ? (item.qty || 0).toFixed(2) : '';
+                }
+
+                function clearRecutEntry() {
+                    newMarkerLengthInput.value = '';
+                    plyCountInput.value = '';
+                    cutPieceUsageInput.value = '';
+                    endCutBalanceInput.value = '';
+                }
+
+                function resetItemCodeSelect() {
+                    currentItems = [];
+                    itemCodeSelect.innerHTML = '<option value="">-- Select PO first --</option>';
+                    itemCodeSelect.disabled = true;
+                    itemDescInput.value = '';
+                    if (!currentRoll) qtyInput.value = '';
+                }
+
+                mrnSelect.addEventListener('change', function () {
+                    var mrnNo = mrnSelect.value;
+                    resetItemCodeSelect();
+                    if (!mrnNo) { poSelect.innerHTML = '<option value="">-- Select MRN first --</option>'; poSelect.disabled = true; return; }
+
+                    fetch('@Url.Action("GetMRNPOList", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message, 'warning'); return; }
+                            poSelect.innerHTML = '<option value="">-- Select --</option>';
+                            (data.data || []).forEach(function (po) {
+                                var opt = document.createElement('option');
+                                opt.value = po;
+                                opt.textContent = po;
+                                poSelect.appendChild(opt);
+                            });
+                            // Combined-PO MRN: reconcile every PO at once
+                            if ((data.data || []).length > 1) {
+                                var allOpt = document.createElement('option');
+                                allOpt.value = '__ALL__';
+                                allOpt.textContent = 'All POs (' + data.data.length + ')';
+                                poSelect.insertBefore(allOpt, poSelect.options[1] || null);
+                            }
+                            poSelect.disabled = !(data.data || []).length;
+                            if (!(data.data || []).length) showAlert('No Buyer PO found on this MRN.', 'info');
+                        })
+                        .catch(function (err) {
+                            console.error('GetMRNPOList failed:', err);
+                            showAlert('An error occurred while loading the PO list: ' + err.message, 'danger');
+                        });
+                });
+
+                poSelect.addEventListener('change', function () {
+                    var mrnNo = mrnSelect.value;
+                    var po = poSelect.value;
+                    if (!mrnNo || !po) { resetItemCodeSelect(); return; }
+
+                    fetch('@Url.Action("GetItemCodesForRecut", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo) + '&po=' + encodeURIComponent(po))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message, 'warning'); return; }
+                            currentItems = data.data || [];
+                            itemCodeSelect.innerHTML = '<option value="">-- Select --</option>';
+                            currentItems.forEach(function (it) {
+                                var opt = document.createElement('option');
+                                opt.value = it.itemCode;
+                                opt.textContent = it.itemName ? (it.itemCode + ' - ' + it.itemName) : it.itemCode;
+                                itemCodeSelect.appendChild(opt);
+                            });
+                            itemCodeSelect.disabled = !currentItems.length;
+                            if (!currentItems.length) showAlert('No items found on this MRN/PO.', 'info');
+                        })
+                        .catch(function (err) {
+                            console.error('GetItemCodesForRecut failed:', err);
+                            showAlert('An error occurred while loading item codes: ' + err.message, 'danger');
+                        });
+                });
+
+                // Item Code only ever sets Item Description and (when no roll is
+                // active) Qty - it never touches Roll No or its looked-up roll.
+                itemCodeSelect.addEventListener('change', function () {
+                    var item = currentItems.filter(function (it) { return it.itemCode === itemCodeSelect.value; })[0];
+                    itemDescInput.value = item ? (item.itemName || '') : '';
+                    if (!currentRoll) restoreItemQty();
+                });
+
+                function recompute() {
+                    var usage = num(newMarkerLengthInput.value) * num(plyCountInput.value);
+                    cutPieceUsageInput.value = usage.toFixed(2);
+                    endCutBalanceInput.value = (num(qtyInput.value) - usage).toFixed(2);
+                }
+                newMarkerLengthInput.addEventListener('input', recompute);
+                plyCountInput.addEventListener('input', recompute);
+
+                function applyRoll(roll) {
+                    currentRoll = roll;
+                    clearRecutEntry();
+                    if (roll) qtyInput.value = (roll.availableBalance || 0).toFixed(2);
+                    else restoreItemQty();
+                    recompute();
+                }
+
+                // Looked up on its own, independent of MRN/PO/Item Code - a
+                // scanner sends the code then Enter (or the field just loses
+                // focus), either of which fires this.
+                function lookupRollInput() {
+                    var code = rollInput.value.trim();
+                    if (!code) { applyRoll(null); return; }
+
+                    fetch('@Url.Action("GetRollForRecut", "Reconciliation")?code=' + encodeURIComponent(code))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (!data.success) {
+                                showAlert(data.message || 'Roll No / Barcode not found.', 'warning');
+                                applyRoll(null);
+                                return;
+                            }
+                            applyRoll(data.data);
+                        })
+                        .catch(function (err) {
+                            console.error('GetRollForRecut failed:', err);
+                            showAlert('An error occurred while looking up the roll: ' + err.message, 'danger');
+                        });
+                }
+                rollInput.addEventListener('change', lookupRollInput);
+                rollInput.addEventListener('blur', lookupRollInput);
+                rollInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') { e.preventDefault(); lookupRollInput(); }
+                });
+
+                function renderTable() {
+                    tableBody.innerHTML = '';
+                    if (!addedRows.length) {
+                        tableBody.appendChild(emptyRow);
+                    } else {
+                        addedRows.forEach(function (row, idx) {
+                            var diffClass = row.differenceQty < 0 ? 'text-danger' : (row.differenceQty > 0 ? 'text-success' : '');
+                            var balClass = row.endCutBalance < 0 ? 'text-danger' : '';
+                            var tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td>' + (row.po || '&mdash;') + ' / ' + (row.rollNo || '&mdash;') + ' / ' + row.barcode + '<\/td>' +
+                                '<td>' + row.itemCode + '<\/td>' +
+                                '<td>' + (row.itemDescription || '') + '<\/td>' +
+                                '<td>' + (row.rollNo || '') + '<\/td>' +
+                                '<td class="text-end">' + row.rollQty.toFixed(2) + '<\/td>' +
+                                '<td class="text-end">' + row.usedQty.toFixed(2) + '<\/td>' +
+                                '<td class="text-end">' + row.balance.toFixed(2) + '<\/td>' +
+                                '<td class="text-end ' + diffClass + '">' + row.differenceQty.toFixed(2) + '<\/td>' +
+                                '<td class="text-end">' + row.newMarkerLength.toFixed(2) + '<\/td>' +
+                                '<td class="text-end">' + row.plyCount + '<\/td>' +
+                                '<td class="text-end">' + row.cutPieceUsage.toFixed(2) + '<\/td>' +
+                                '<td class="text-end ' + balClass + '">' + row.endCutBalance.toFixed(2) + '<\/td>' +
+                                '<td><button type="button" class="btn btn-outline-danger btn-sm ecr-remove-row" data-idx="' + idx + '"><i class="fas fa-trash"><\/i><\/button><\/td>';
+                            tableBody.appendChild(tr);
+                        });
+                    }
+
+                    document.getElementById('ecrTotalCutPieceUsage').value = addedRows.reduce(function (s, r) { return s + r.cutPieceUsage; }, 0).toFixed(2);
+                    document.getElementById('ecrTotalEndCutBalance').value = addedRows.reduce(function (s, r) { return s + r.endCutBalance; }, 0).toFixed(2);
+                }
+
+                document.getElementById('ecrAddRollButton').addEventListener('click', function () {
+                    if (!mrnSelect.value) { showAlert('Please select an MRN No.', 'warning'); return; }
+                    if (!currentRoll) { showAlert('Scan or type a valid Roll No / Barcode first.', 'warning'); return; }
+                    if (!newMarkerLengthInput.value) { showAlert('Please enter New Marker Length.', 'warning'); return; }
+                    if (!plyCountInput.value) { showAlert('Please enter Ply Count.', 'warning'); return; }
+                    if (num(cutPieceUsageInput.value) > num(qtyInput.value)) {
+                        showAlert('Cut Piece Usage cannot exceed the Available Balance.', 'warning');
+                        return;
+                    }
+                    if (addedRows.some(function (r) { return r.barcode === currentRoll.barcode; })) {
+                        showAlert('Roll No / Barcode ' + currentRoll.barcode + ' is already added.', 'danger');
+                        return;
+                    }
+
+                    addedRows.push({
+                        barcode: currentRoll.barcode,
+                        rollNo: currentRoll.rollNo,
+                        itemCode: currentRoll.itemCode,
+                        itemDescription: currentRoll.itemName,
+                        po: currentRoll.po,
+                        rollQty: num(currentRoll.qty),
+                        usedQty: num(currentRoll.usedAmount),
+                        balance: num(currentRoll.balance),
+                        differenceQty: num(currentRoll.differenceQty),
+                        availableBalance: num(qtyInput.value),
+                        newMarkerLength: num(newMarkerLengthInput.value),
+                        plyCount: num(plyCountInput.value),
+                        cutPieceUsage: num(cutPieceUsageInput.value),
+                        endCutBalance: num(endCutBalanceInput.value)
+                    });
+
+                    rollInput.value = '';
+                    applyRoll(null);
+                    renderTable();
+                });
+
+                tableBody.addEventListener('click', function (e) {
+                    var btn = e.target.closest('.ecr-remove-row');
+                    if (!btn) return;
+                    addedRows.splice(parseInt(btn.dataset.idx, 10), 1);
+                    renderTable();
+                });
+
+                document.getElementById('ecrSaveButton').addEventListener('click', function () {
+                    if (!mrnSelect.value) { showAlert('Please select an MRN No.', 'warning'); return; }
+                    if (!addedRows.length) { showAlert('Add at least one roll before saving.', 'warning'); return; }
+
+                    var payload = {
+                        mrnNo: mrnSelect.value,
+                        recutDate: document.getElementById('ecrDate').value || null,
+                        lines: addedRows.map(function (r) {
+                            return {
+                                barcodeNo: r.barcode, rollNo: r.rollNo, itemCode: r.itemCode, itemDescription: r.itemDescription,
+                                po: r.po, rollQty: r.rollQty, usedQty: r.usedQty, balance: r.balance, differenceQty: r.differenceQty,
+                                availableBalance: r.availableBalance, newMarkerLength: r.newMarkerLength, plyCount: r.plyCount,
+                                cutPieceUsage: r.cutPieceUsage, endCutBalance: r.endCutBalance
+                            };
+                        })
+                    };
+
+                    fetch('@Url.Action("SaveEndCutRecut", "Reconciliation")', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    })
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            showAlert(data.message, data.success ? 'success' : 'danger');
+                            if (data.success) {
+                                addedRows = [];
+                                renderTable();
+                                rollInput.value = '';
+                                applyRoll(null);
+                                mrnSelect.value = '';
+                                mrnSelect.dispatchEvent(new Event('change'));
+                            }
+                        })
+                        .catch(function () { showAlert('An error occurred while saving the end cut recutting.', 'danger'); });
+                });
+            })();
+
+            // ===== Reconciliation Summary tab =====
+            (function () {
+                var mrnSelect = document.getElementById('rsMrnNo');
+                var poSelect = document.getElementById('rsPO');
+                var tableBody = document.getElementById('rsTableBody');
+                var emptyRow = document.getElementById('rsEmptyRow');
+
+                // Kept from the last successful load so the Report button can build
+                // a PDF from the same data already on screen, without re-fetching.
+                var lastRows = [];
+
+                function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+                function fmt(v) { return num(v).toFixed(2); }
+
+                function loadMrnList() {
+                    fetch('@Url.Action("GetMRNList", "Reconciliation")')
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            mrnSelect.innerHTML = '<option value="">-- Select --</option>';
+                            (data.data || []).forEach(function (mrnNo) {
+                                var opt = document.createElement('option');
+                                opt.value = mrnNo;
+                                opt.textContent = mrnNo;
+                                mrnSelect.appendChild(opt);
+                            });
+                        })
+                        .catch(function () { showAlert('An error occurred while loading the MRN list.', 'danger'); });
+                }
+
+                // Load once, right away - the MRN list doesn't depend on this
+                // tab having been shown yet.
+                loadMrnList();
+
+                function resetPODependentFields() {
+                    document.getElementById('rsTotalReceive').value = '';
+                    document.getElementById('rsBalanceToReceive').value = '';
+                    document.getElementById('rsStyle').value = '';
+                    showEmpty();
+                }
+
+                function showEmpty(message) {
+                    lastRows = [];
+                    tableBody.innerHTML = '';
+                    emptyRow = document.createElement('tr');
+                    emptyRow.innerHTML = '<td colspan="12" class="text-center text-muted">' +
+                        (message || 'Select an MRN No and PO to view the summary.') + '<\/td>';
+                    tableBody.appendChild(emptyRow);
+                }
+
+                function renderTable(rows) {
+                    lastRows = rows || [];
+                    tableBody.innerHTML = '';
+                    if (!rows || !rows.length) {
+                        showEmpty('No items found for this MRN/PO.');
+                        return;
+                    }
+                    rows.forEach(function (r) {
+                        var diffClass = r.difference < 0 ? 'text-danger' : (r.difference > 0 ? 'text-success' : '');
+                        var devClass = r.deviation < 0 ? 'text-danger' : (r.deviation > 0 ? 'text-success' : '');
+                        var tr = document.createElement('tr');
+                        tr.innerHTML =
+                            '<td>' + (r.poNo || '') + '<\/td>' +
+                            '<td>' + (r.itemCode || '') + '<\/td>' +
+                            '<td>' + (r.itemDescription || '') + '<\/td>' +
+                            '<td class="text-end">' + fmt(r.poQty) + '<\/td>' +
+                            '<td class="text-end">' + fmt(r.bomConsumption) + '<\/td>' +
+                            '<td class="text-end">' + fmt(r.markerConsumption) + '<\/td>' +
+                            '<td class="text-end">' + fmt(r.totalQtyBom) + '<\/td>' +
+                            '<td class="text-end">' + fmt(r.totalQtyActual) + '<\/td>' +
+                            '<td class="text-end">' + fmt(r.totalUsedByCutting) + '<\/td>' +
+                            '<td class="text-end">' + fmt(r.balanceInCutting) + '<\/td>' +
+                            '<td class="text-end ' + diffClass + '">' + fmt(r.difference) + '<\/td>' +
+                            '<td class="text-end ' + devClass + '">' + fmt(r.deviation) + '<\/td>';
+                        tableBody.appendChild(tr);
+                    });
+                }
+
+                function loadSummary() {
+                    var mrnNo = mrnSelect.value;
+                    var buyerPO = poSelect.value;
+                    if (!mrnNo || !buyerPO) { showEmpty(); return; }
+
+                    fetch('@Url.Action("GetReconciliationSummary", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo) + '&buyerPO=' + encodeURIComponent(buyerPO))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message || 'Could not load the summary.', 'warning'); showEmpty(); return; }
+                            renderTable(data.data);
+                        })
+                        .catch(function () { showAlert('An error occurred while loading the reconciliation summary.', 'danger'); });
+                }
+
+                mrnSelect.addEventListener('change', function () {
+                    var mrnNo = mrnSelect.value;
+                    poSelect.innerHTML = '<option value="">-- Select MRN first --</option>';
+                    poSelect.disabled = true;
+                    resetPODependentFields();
+
+                    if (!mrnNo) return;
+
+                    fetch('@Url.Action("GetMRNPOList", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message, 'warning'); return; }
+                            poSelect.innerHTML = '<option value="">-- Select --</option>';
+                            (data.data || []).forEach(function (po) {
+                                var opt = document.createElement('option');
+                                opt.value = po;
+                                opt.textContent = po;
+                                poSelect.appendChild(opt);
+                            });
+                            poSelect.disabled = !(data.data || []).length;
+                            if (!(data.data || []).length) showAlert('No Buyer PO found on this MRN.', 'info');
+                        })
+                        .catch(function () { showAlert('An error occurred while loading the PO list.', 'danger'); });
+                });
+
+                poSelect.addEventListener('change', function () {
+                    var mrnNo = mrnSelect.value;
+                    var buyerPO = poSelect.value;
+                    resetPODependentFields();
+
+                    if (!mrnNo || !buyerPO) return;
+
+                    fetch('@Url.Action("GetMRNPODetails", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo) + '&buyerPO=' + encodeURIComponent(buyerPO))
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (!data.success) { showAlert(data.message, 'warning'); return; }
+                            document.getElementById('rsTotalReceive').value = (data.data.totalReceiveQty || 0).toFixed(2);
+                            document.getElementById('rsBalanceToReceive').value = (data.data.balanceToReceive || 0).toFixed(2);
+                            document.getElementById('rsStyle').value = data.data.style || '';
+                        })
+                        .catch(function () { showAlert('An error occurred while loading PO details.', 'danger'); });
+
+                    loadSummary();
+                });
+
+                document.getElementById('rsExportButton').addEventListener('click', function () {
+                    var mrnNo = mrnSelect.value;
+                    var buyerPO = poSelect.value;
+                    if (!mrnNo || !buyerPO) { showAlert('Select an MRN No and PO first.', 'warning'); return; }
+                    window.location.href = '@Url.Action("ExportReconciliationSummary", "Reconciliation")?mrnNo=' + encodeURIComponent(mrnNo) + '&buyerPO=' + encodeURIComponent(buyerPO);
+                });
+
+                // Builds a formatted PDF report from the data already loaded on
+                // screen (lastRows) - not a screenshot-style print of the page.
+                document.getElementById('rsReportButton').addEventListener('click', function () {
+                    var mrnNo = mrnSelect.value;
+                    var buyerPO = poSelect.value;
+                    if (!mrnNo || !buyerPO) { showAlert('Select an MRN No and PO first.', 'warning'); return; }
+                    if (!lastRows.length) { showAlert('No summary data to report. Load an MRN/PO first.', 'warning'); return; }
+
+                    if (!window.jspdf || !window.jspdf.jsPDF) {
+                        showAlert('PDF library did not load. Check your internet connection.', 'danger');
+                        return;
+                    }
+
+                    var jsPDF = window.jspdf.jsPDF;
+                    var doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+                    var pageWidth = doc.internal.pageSize.getWidth();
+                    var marginX = 36;
+
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(15);
+                    doc.text('Reconciliation Summary Report', pageWidth / 2, 40, { align: 'center' });
+
+                    var style = document.getElementById('rsStyle').value || '-';
+                    var totalReceive = document.getElementById('rsTotalReceive').value || '0.00';
+                    var balanceToReceive = document.getElementById('rsBalanceToReceive').value || '0.00';
+
+                    var meta = [
+                        ['MRN No', mrnNo, 'PO No', buyerPO],
+                        ['Style', style, 'Total Receive', totalReceive],
+                        ['Balance to Receive', balanceToReceive, 'Generated', new Date().toLocaleString()]
+                    ];
+
+                    doc.setFontSize(9.5);
+                    var y = 62;
+                    meta.forEach(function (row) {
+                        doc.setFont('helvetica', 'bold');
+                        doc.text(row[0] + ':', marginX, y);
+                        doc.setFont('helvetica', 'normal');
+                        doc.text(String(row[1]), marginX + 95, y);
+
+                        doc.setFont('helvetica', 'bold');
+                        doc.text(row[2] + ':', marginX + 320, y);
+                        doc.setFont('helvetica', 'normal');
+                        doc.text(String(row[3]), marginX + 420, y);
+                        y += 16;
+                    });
+                    y += 8;
+
+                    var body = lastRows.map(function (r) {
+                        return [
+                            r.poNo || '', r.itemCode || '', r.itemDescription || '',
+                            fmt(r.poQty), fmt(r.bomConsumption), fmt(r.markerConsumption),
+                            fmt(r.totalQtyBom), fmt(r.totalQtyActual), fmt(r.totalUsedByCutting),
+                            fmt(r.balanceInCutting), fmt(r.difference), fmt(r.deviation)
+                        ];
+                    });
+
+                    function sum(key) { return lastRows.reduce(function (s, r) { return s + num(r[key]); }, 0); }
+
+                    doc.autoTable({
+                        startY: y,
+                        head: [['PO No', 'Item Code', 'Item Descrip', 'PO Qty', 'BOM Consumption', 'Marker Cons.',
+                            'Total Qty (BOM)', 'Total Qty (Actual)', 'Total Used by Cutting', 'Balance In Cutting',
+                            'Difference (+/-)', 'Deviation']],
+                        body: body,
+                        foot: [[
+                            { content: 'Total', colSpan: 3, styles: { halign: 'right' } },
+                            fmt(sum('poQty')), fmt(sum('bomConsumption')), fmt(sum('markerConsumption')),
+                            fmt(sum('totalQtyBom')), fmt(sum('totalQtyActual')), fmt(sum('totalUsedByCutting')),
+                            fmt(sum('balanceInCutting')), fmt(sum('difference')), fmt(sum('deviation'))
+                        ]],
+                        margin: { left: marginX, right: marginX },
+                        styles: { fontSize: 7.5, cellPadding: 4, overflow: 'linebreak', lineColor: [203, 213, 225], lineWidth: 0.5 },
+                        headStyles: { fillColor: [78, 115, 223], textColor: 255, fontStyle: 'bold' },
+                        footStyles: { fillColor: [241, 245, 249], textColor: 30, fontStyle: 'bold' },
+                        columnStyles: {
+                            3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' },
+                            6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' },
+                            9: { halign: 'right' }, 10: { halign: 'right' }, 11: { halign: 'right' }
+                        }
+                    });
+
+                    // Page numbers as "1-5", "2-5" (total known only after the table is drawn)
+                    var totalPages = doc.internal.getNumberOfPages();
+                    for (var pg = 1; pg <= totalPages; pg++) {
+                        doc.setPage(pg);
+                        doc.setFontSize(8);
+                        doc.setTextColor(130);
+                        doc.text(pg + '-' + totalPages, doc.internal.pageSize.getWidth() - marginX, doc.internal.pageSize.getHeight() - 16, { align: 'right' });
+                        doc.setTextColor(30);
+                    }
+
+                    var fileName = 'ReconciliationSummary_' + mrnNo + '_' + buyerPO + '.pdf';
+                    doc.save(fileName);
+                    showAlert('Report downloaded: ' + fileName, 'success');
+                });
+            })();
+        })();
+    </script>
+}

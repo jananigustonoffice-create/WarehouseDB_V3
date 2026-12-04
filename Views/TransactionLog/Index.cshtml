@@ -1,0 +1,297 @@
+@{
+    ViewData["Title"] = "Logs History";
+    var fabricItems = ViewBag.FabricItems;
+    var accessoriesItems = ViewBag.AccessoriesItems;
+}
+
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-exchange-alt me-2"></i>Logs History</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Fabric / Accessories tabs -->
+    <ul class="nav nav-tabs mb-3" id="txnLogTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-btn-fabric" data-bs-toggle="tab" data-bs-target="#tab-fabric"
+                    type="button" role="tab" aria-controls="tab-fabric" aria-selected="true">
+                <i class="fas fa-scroll me-1"></i>Fabric - Item Code History
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-btn-accessories" data-bs-toggle="tab" data-bs-target="#tab-accessories"
+                    type="button" role="tab" aria-controls="tab-accessories" aria-selected="false">
+                <i class="fas fa-boxes-stacked me-1"></i>Accessories - Item Code History
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="txnLogTabContent">
+        <!-- ============ FABRIC TAB ============ -->
+        <div class="tab-pane fade show active" id="tab-fabric" role="tabpanel" aria-labelledby="tab-btn-fabric">
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-white py-3">
+                    <h6 class="m-0 fw-bold text-primary mb-2"><i class="fas fa-scroll me-2"></i>Fabric Roll History</h6>
+                    <label class="form-label small mb-1 text-muted">Type an item code or name - every roll received under it will be listed below</label>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-9">
+                            <input list="fabricItemList" class="form-control form-control-sm" id="fabricItemFilter" placeholder="e.g. R15123300 or item name..." autocomplete="off">
+                            <datalist id="fabricItemList">
+                                @foreach (var it in fabricItems)
+                                {
+                                    <option value="@it.ItemCode@(string.IsNullOrWhiteSpace(it.ItemName) ? "" : " - " + it.ItemName)"></option>
+                                }
+                            </datalist>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="fabricClear"><i class="fas fa-eraser me-1"></i>Clear</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="fabricResults">
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-arrow-up-long fa-lg mb-2 d-block"></i>
+                            Pick an item code above to see every roll received under it.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============ ACCESSORIES TAB ============ -->
+        <div class="tab-pane fade" id="tab-accessories" role="tabpanel" aria-labelledby="tab-btn-accessories">
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-white py-3">
+                    <h6 class="m-0 fw-bold text-primary mb-2"><i class="fas fa-boxes-stacked me-2"></i>Accessories Barcode History</h6>
+                    <label class="form-label small mb-1 text-muted">Type an item code or name - every barcode received under it will be listed below</label>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-9">
+                            <input list="accessoriesItemList" class="form-control form-control-sm" id="accessoriesItemFilter" placeholder="e.g. R30513217 or item name..." autocomplete="off">
+                            <datalist id="accessoriesItemList">
+                                @foreach (var it in accessoriesItems)
+                                {
+                                    <option value="@it.ItemCode@(string.IsNullOrWhiteSpace(it.ItemName) ? "" : " - " + it.ItemName)"></option>
+                                }
+                            </datalist>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="accessoriesClear"><i class="fas fa-eraser me-1"></i>Clear</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="accessoriesResults">
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-arrow-up-long fa-lg mb-2 d-block"></i>
+                            Pick an item code above to see every barcode received under it.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <style>
+        :root {
+            --primary-color: #4e73df;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .txn-event-row td { background: #f8f9fc; }
+        .txn-event { display: flex; gap: .75rem; padding: .35rem 0; border-bottom: 1px dashed #e9ecef; align-items: baseline; }
+        .txn-event:last-child { border-bottom: none; }
+        .txn-event .badge { min-width: 76px; }
+        .txn-event .txn-date { font-size: .78em; color: #adb5bd; min-width: 140px; }
+        .txn-event .txn-detail { flex: 1; }
+        .txn-event .txn-qty { font-weight: 600; white-space: nowrap; }
+        .txn-expand-btn { cursor: pointer; }
+        .txn-expand-btn i { transition: transform .2s ease; }
+        .txn-expand-btn.expanded i { transform: rotate(180deg); }
+    </style>
+}
+
+@section Scripts {
+    <script>
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+        function fmtDate(d) {
+            if (!d) return '-';
+            const dt = new Date(d);
+            if (isNaN(dt.getTime())) return '-';
+            return dt.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) +
+                ' ' + dt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        }
+        function fmtQty(q) {
+            if (q === null || q === undefined || q === '') return '-';
+            const n = parseFloat(q);
+            return isNaN(n) ? '-' : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        // Same soft "bg-opacity-10" badge convention used for Stored/Not Stored elsewhere.
+        const eventBadge = {
+            'Received': 'bg-primary bg-opacity-10 text-primary',
+            'Split': 'bg-info bg-opacity-10 text-info',
+            'Excess': 'bg-warning bg-opacity-10 text-warning',
+            'Issued': 'bg-danger bg-opacity-10 text-danger'
+        };
+
+        function renderEvents(events) {
+            if (!events || !events.length) return '<div class="text-muted small">No transaction history recorded.</div>';
+            let html = '';
+            events.forEach(function (e) {
+                html += `<div class="txn-event">
+                            <span class="badge ${eventBadge[e.type] || 'bg-secondary bg-opacity-10 text-secondary'}">${escapeHtml(e.type)}</span>
+                            <span class="txn-date">${fmtDate(e.date)}</span>
+                            <span class="txn-detail">${escapeHtml(e.detail)}${e.by ? ' <span class="text-muted">(' + escapeHtml(e.by) + ')</span>' : ''}</span>
+                            <span class="txn-qty">${e.qty !== null && e.qty !== undefined ? fmtQty(e.qty) : ''}</span>
+                         </div>`;
+            });
+            return html;
+        }
+
+        function extractItemCode(rawValue) {
+            // The datalist value is "CODE - Name" - only the code before " - " is the real item code.
+            const v = (rawValue || '').trim();
+            const idx = v.indexOf(' - ');
+            return idx === -1 ? v : v.substring(0, idx);
+        }
+
+        // ---- Fabric tab ----
+        $('#fabricItemFilter').on('change', function () {
+            const code = extractItemCode($(this).val());
+            if (code) loadFabricHistory(code);
+        });
+        $('#fabricClear').on('click', function () {
+            $('#fabricItemFilter').val('');
+            $('#fabricResults').html('<div class="text-center text-muted py-5"><i class="fas fa-arrow-up-long fa-lg mb-2 d-block"></i>Pick an item code above to see every roll received under it.</div>');
+        });
+
+        function loadFabricHistory(itemCode) {
+            const $r = $('#fabricResults');
+            $r.html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>');
+            $.get('/TransactionLog/GetFabricHistory', { itemCode: itemCode }, function (resp) {
+                if (!resp.success) { $r.html('<div class="text-danger p-3">' + escapeHtml(resp.message || 'Failed to load.') + '</div>'); return; }
+                if (!resp.items.length) { $r.html('<div class="text-muted p-3">No rolls found for this item code.</div>'); return; }
+                renderRollTable($r, resp.items, 'fabric');
+            }).fail(function () {
+                $r.html('<div class="text-danger p-3">Could not load roll history. Please try again.</div>');
+            });
+        }
+
+        // ---- Accessories tab ----
+        $('#accessoriesItemFilter').on('change', function () {
+            const code = extractItemCode($(this).val());
+            if (code) loadAccessoriesHistory(code);
+        });
+        $('#accessoriesClear').on('click', function () {
+            $('#accessoriesItemFilter').val('');
+            $('#accessoriesResults').html('<div class="text-center text-muted py-5"><i class="fas fa-arrow-up-long fa-lg mb-2 d-block"></i>Pick an item code above to see every barcode received under it.</div>');
+        });
+
+        function loadAccessoriesHistory(itemCode) {
+            const $r = $('#accessoriesResults');
+            $r.html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>');
+            $.get('/TransactionLog/GetAccessoriesHistory', { itemCode: itemCode }, function (resp) {
+                if (!resp.success) { $r.html('<div class="text-danger p-3">' + escapeHtml(resp.message || 'Failed to load.') + '</div>'); return; }
+                if (!resp.items.length) { $r.html('<div class="text-muted p-3">No barcodes found for this item code.</div>'); return; }
+                renderBarcodeTable($r, resp.items);
+            }).fail(function () {
+                $r.html('<div class="text-danger p-3">Could not load barcode history. Please try again.</div>');
+            });
+        }
+
+        // Same table.table-hover.align-middle look used across the rest of the app.
+        function renderRollTable($container, items, prefix) {
+            let html = `<div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:34px;"></th>
+                            <th class="ps-4">Roll Number</th>
+                            <th>PO</th>
+                            <th>Lot No</th>
+                            <th class="text-end">Qty (MTS)</th>
+                            <th>Status</th>
+                            <th>Location</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+            items.forEach(function (roll, idx) {
+                const locText = roll.stored
+                    ? [roll.wareHouseCode, roll.rackName, roll.shellName, roll.binName].filter(Boolean).join(' / ')
+                    : null;
+                const locCell = locText
+                    ? '<span class="text-dark">' + escapeHtml(locText) + '</span>'
+                    : '<span class="badge bg-warning bg-opacity-10 text-warning">Not Stored</span>';
+                const rowId = prefix + '_evt_' + idx;
+                html += `<tr class="txn-expand-btn" data-bs-toggle="collapse" data-bs-target="#${rowId}">
+                            <td class="ps-4"><i class="fas fa-chevron-down text-muted"></i></td>
+                            <td class="fw-semibold" style="font-family:'Courier New',monospace;color:#5a32a3;">${escapeHtml(roll.rollNumber)}</td>
+                            <td>${escapeHtml(roll.po || '-')}</td>
+                            <td>${escapeHtml(roll.lotNo || '-')}</td>
+                            <td class="text-end">${fmtQty(roll.qtyMTS)}</td>
+                            <td>${escapeHtml(roll.status || '-')}</td>
+                            <td>${locCell}</td>
+                         </tr>
+                         <tr class="collapse txn-event-row" id="${rowId}">
+                            <td colspan="7">${renderEvents(roll.events)}</td>
+                         </tr>`;
+            });
+            html += '</tbody></table></div>';
+            $container.html(html);
+        }
+
+        function renderBarcodeTable($container, items) {
+            let html = `<div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:34px;"></th>
+                            <th class="ps-4">Ref No</th>
+                            <th>PO</th>
+                            <th>Batch No</th>
+                            <th class="text-end">Qty</th>
+                            <th>UOM</th>
+                            <th>Location</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+            items.forEach(function (b, idx) {
+                const locText = b.stored
+                    ? [b.wareHouseCode, b.rackName, b.shellName, b.binName].filter(Boolean).join(' / ')
+                    : null;
+                const locCell = locText
+                    ? '<span class="text-dark">' + escapeHtml(locText) + '</span>'
+                    : '<span class="badge bg-warning bg-opacity-10 text-warning">Not Stored</span>';
+                const rowId = 'acc_evt_' + idx;
+                html += `<tr class="txn-expand-btn" data-bs-toggle="collapse" data-bs-target="#${rowId}">
+                            <td class="ps-4"><i class="fas fa-chevron-down text-muted"></i></td>
+                            <td class="fw-semibold" style="font-family:'Courier New',monospace;color:#5a32a3;">${escapeHtml(b.sequenceNumber)}</td>
+                            <td>${escapeHtml(b.poNumber || '-')}</td>
+                            <td>${escapeHtml(b.batchNo || '-')}</td>
+                            <td class="text-end">${fmtQty(b.qty)}</td>
+                            <td>${escapeHtml(b.uom || '-')}</td>
+                            <td>${locCell}</td>
+                         </tr>
+                         <tr class="collapse txn-event-row" id="${rowId}">
+                            <td colspan="7">${renderEvents(b.events)}</td>
+                         </tr>`;
+            });
+            html += '</tbody></table></div>';
+            $container.html(html);
+        }
+    </script>
+}

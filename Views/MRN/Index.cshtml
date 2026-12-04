@@ -1,0 +1,743 @@
+﻿@model StoresManagementSystem.Models.MRN
+@{
+    ViewData["Title"] = "Material Requisition Note";
+    var factories = ViewBag.Factories as List<StoresManagementSystem.Models.Factory>;
+    var buyers = ViewBag.Buyers as List<StoresManagementSystem.Models.Buyer>;
+    var buyerPOs = ViewBag.BuyerPOs as List<string>;
+    var nextMRNNo = ViewBag.NextMRNNo as string;
+    var loginFactoryCode = ViewBag.LoginFactoryCode as string;
+    var loginFactoryValid = !string.IsNullOrEmpty(loginFactoryCode) && factories != null && factories.Any(f => f.FactoryCode == loginFactoryCode);
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Material Requisition Note</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Old top-right container has been COMPLETELY REMOVED -->
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <div>
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-file-invoice me-2"></i>Create New MRN
+                </h6>              
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <form id="mrnForm">
+                @Html.AntiForgeryToken()
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">MRN No</label>
+                        <input type="text" class="form-control form-control-lg" id="mrnNoDisplay" value="@nextMRNNo" readonly />
+                        <input type="hidden" id="MRNNo" name="MRNNo" value="@nextMRNNo" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">MRN Date</label>
+                        <input type="date" class="form-control form-control-lg" id="MRNDate" name="MRNDate" required />
+                        <span class="text-danger field-validation-valid" data-valmsg-for="MRNDate" data-valmsg-replace="true"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Factory <span class="text-danger">*</span></label>
+                        <select class="form-select form-control-lg" id="FactoryCode" name="FactoryCode" required @(loginFactoryValid ? "disabled" : "")>
+                            <option value="">-- Select Factory --</option>
+                            @if (factories != null)
+                            {
+                                @foreach (var factory in factories)
+                                {
+                                    <option value="@factory.FactoryCode" selected="@(loginFactoryValid && factory.FactoryCode == loginFactoryCode)">@factory.FactoryName</option>
+                                }
+                            }
+                        </select>
+                        <span class="text-danger field-validation-valid" data-valmsg-for="FactoryCode" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Buyer <span class="text-danger">*</span></label>
+                        <select class="form-select form-control-lg" id="BuyerCode" name="BuyerCode" required>
+                            <option value="">-- Select Buyer --</option>
+                            @if (buyers != null)
+                            {
+                                @foreach (var buyer in buyers)
+                                {
+                                    <option value="@buyer.BCode">@buyer.BName</option>
+                                }
+                            }
+                        </select>
+                        <span class="text-danger field-validation-valid" data-valmsg-for="BuyerCode" data-valmsg-replace="true"></span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Production Line <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-lg" id="ProductionLine" name="ProductionLine" placeholder="Enter production line" required />
+                        <span class="text-danger field-validation-valid" data-valmsg-for="ProductionLine" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Buyer PO <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control form-control-lg" id="buyerPOSearch" list="buyerPOList"
+                                   placeholder="Type Buyer PO number to search" autocomplete="off">
+                            <datalist id="buyerPOList">
+                                @if (buyerPOs != null)
+                                {
+                                    @foreach (var po in buyerPOs)
+                                    {
+                                        <option value="@po"></option>
+                                    }
+                                }
+                            </datalist>
+                            <!-- Hidden select keeps the existing selection logic; the box above drives it -->
+                            <select class="d-none" id="buyerPOSelect" tabindex="-1">
+                                <option value="">-- Select Buyer PO --</option>
+                                @if (buyerPOs != null)
+                                {
+                                    @foreach (var po in buyerPOs)
+                                    {
+                                        <option value="@po">@po</option>
+                                    }
+                                }
+                            </select>
+                            <button class="btn btn-outline-primary" type="button" id="btnAddPO">
+                                <i class="fas fa-plus"></i> Add PO
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Added POs Display -->
+                <div class="row mt-2" id="addedPOsContainer" style="display: none;">
+                    <div class="col-12">
+                        <div class="card border-secondary">
+                            <div class="card-header bg-secondary text-white">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-list me-2"></i>Added POs
+                                </h6>
+                            </div>
+                            <div class="card-body p-2">
+                                <div id="addedPOsList" class="d-flex flex-wrap gap-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Consumption Items Section -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card border-info">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-list-alt me-2"></i>Consumption Items
+                                    <span id="consumptionStatus" class="badge bg-warning float-end">Not Loaded</span>
+                                    <span id="itemCount" class="badge bg-light text-dark float-end me-2" style="display: none;">0 Items</span>
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="consumptionInfo" class="mb-3" style="display: none;">
+                                    <div class="row">
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Model:</small>
+                                            <p class="fw-bold" id="consumptionModel">-</p>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Colour:</small>
+                                            <p class="fw-bold" id="consumptionColour">-</p>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Version:</small>
+                                            <p class="fw-bold" id="consumptionVersion">-</p>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Date:</small>
+                                            <p class="fw-bold" id="consumptionDate">-</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Enhanced Item Codes Display -->
+                                <div id="itemCodesContainer" class="mb-3">
+                                    <div class="alert alert-info" id="noItemsMessage">
+                                        <i class="fas fa-info-circle me-2"></i>
+                                        Select a Buyer PO and click "Load Consumption Items" to display Item Codes
+                                    </div>
+                                    <div class="table-responsive" style="max-height: 450px; overflow-y: auto; display: none;" id="itemsTableContainer">
+                                        <table class="table table-hover table-sm" style="min-width: 1600px;">
+                                            <thead class="table-light sticky-top">
+                                                <tr>
+                                                    <th style="width: 40px; min-width: 40px;">#</th>
+                                                    <th style="width: 90px; min-width: 90px;">Buyer PO</th>
+                                                    <th style="width: 80px; min-width: 80px;">Model</th>
+                                                    <th style="width: 80px; min-width: 80px;">Colour</th>
+                                                    <th style="width: 70px; min-width: 70px;">Version</th>
+                                                    <th style="width: 85px; min-width: 85px;">Date</th>
+                                                    <th style="width: 110px; min-width: 110px;">Item Code</th>
+                                                    <th style="width: 150px; min-width: 150px;">Item Name</th>
+                                                    <th style="width: 90px; min-width: 90px;">Quality</th>
+                                                    <th style="width: 80px; min-width: 80px;">Color</th>
+                                                    <th style="width: 90px; min-width: 90px;">Consumption</th>
+                                                    <th style="width: 75px; min-width: 75px;">Order Qty</th>
+                                                    <th style="width: 100px; min-width: 100px;">Total Request</th>
+                                                    <th style="width: 100px; min-width: 100px;">Current Recv</th>
+                                                    <th style="width: 100px; min-width: 100px;">Balance Recv</th>
+                                                    <th style="width: 110px; min-width: 110px;">Request Length</th>
+                                                    <th colspan="3" style="background-color: #e9ecef; border-bottom: 2px solid #dee2e6; text-align: center; padding: 8px;">
+                                                        <i class="fas fa-cog me-1"></i>Maker Details
+                                                    </th>
+                                                </tr>
+                                                <tr class="sub-header">
+                                                    <th colspan="16" style="border-bottom: none;"></th>
+                                                    <th style="width: 120px; min-width: 120px;">Ref No</th>
+                                                    <th style="width: 100px; min-width: 100px;">Width</th>
+                                                    <th style="width: 100px; min-width: 100px;">Length</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="consumptionItemsBody">
+                                                <!-- Items will be loaded here -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 d-flex justify-content-between align-items-center">
+                                    <div class="btn-group" role="group">
+                                        <button type="button" class="btn btn-success btn-sm" id="btnLoadConsumption">
+                                            <i class="fas fa-sync-alt me-1"></i> Load Consumption Items
+                                        </button>
+                                        <button type="button" class="btn btn-outline-success btn-sm ms-2" id="btnLoadConsumptionSafe">
+                                            <i class="fas fa-shield-alt me-1"></i> Load (Safe Mode)
+                                        </button>
+                                        <button type="button" class="btn btn-danger btn-sm ms-2" id="btnClearAll">
+                                            <i class="fas fa-trash me-1"></i> Clear All
+                                        </button>
+                                    </div>
+                                    <span id="loadingSpinner" style="display: none;">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        <span class="ms-1">Loading items...</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-12 mb-3">
+                        <label class="form-label fw-bold">Remarks</label>
+                        <textarea class="form-control" id="Remarks" name="Remarks" rows="3" placeholder="Enter any additional remarks"></textarea>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12">
+                        <div class="d-flex justify-content-end">
+                            <button type="reset" class="btn btn-outline-secondary me-2" id="btnReset">
+                                <i class="fas fa-times me-2"></i>Reset
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="btnSaveMRN">
+                                <i class="fas fa-save me-2"></i>Save MRN
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MRN History -->
+    <div class="card border-0 shadow-lg overflow-hidden mt-4">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-info"><i class="fas fa-history me-2"></i>MRN History</h6>
+            <div class="d-flex">
+                <div class="me-2">
+                    <label for="mrnHistFactory" class="form-label form-label-sm">Factory</label>
+                    <select class="form-select form-select-sm" id="mrnHistFactory">
+                        <option value="">-- All Factories --</option>
+                        @if (factories != null)
+                        {
+                            foreach (var hf in factories)
+                            {
+                                <option value="@hf.FactoryCode">@hf.FactoryName</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="me-2">
+                    <label for="mrnHistFrom" class="form-label form-label-sm">From Date</label>
+                    <input type="date" id="mrnHistFrom" class="form-control form-control-sm">
+                </div>
+                <div class="me-2">
+                    <label for="mrnHistTo" class="form-label form-label-sm">To Date</label>
+                    <input type="date" id="mrnHistTo" class="form-control form-control-sm">
+                </div>
+                <div class="d-flex align-items-end">
+                    <button type="button" class="btn btn-sm btn-info" id="btnMrnHistFilter"><i class="fas fa-search me-1"></i> Filter</button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="mrnHistoryTable" width="100%" cellspacing="0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">MRN No</th>
+                            <th>Date</th>
+                            <th>Factory</th>
+                            <th>Prod. Line</th>
+                            <th>PO</th>
+                            <th class="text-end">Items</th>
+                            <th class="text-end">Requested</th>
+                            <th class="text-end">Issued</th>
+                            <th>Created By</th>
+                            <th class="text-end pe-4">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="10" class="text-center text-muted py-3">Select a factory and/or date range and click Filter</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="mrnHistoryDetailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">MRN Details - <span id="mrnHistoryDetailsTitle"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="mrnHistoryDetailsTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>PO</th><th>Item Code</th><th>Item Name</th><th>Quality</th><th>Color</th>
+                                <th class="text-end">Order Qty</th><th class="text-end">Total Request</th>
+                                <th class="text-end">Requested</th><th class="text-end">Issued</th><th class="text-end">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .card { border-radius: 0.75rem; overflow: hidden; }
+        .form-control-lg { padding: 0.75rem 1rem; font-size: 1rem; }
+        .form-select { padding: 0.75rem 2.25rem 0.75rem 1rem; font-size: 1rem; }
+        .form-label { margin-bottom: 0.5rem; font-weight: 500; }
+        .btn { border-radius: 0.35rem; }
+        .alert { border-radius: 0.5rem; }
+        .item-code { font-family: 'Courier New', monospace; font-size: 0.9rem; font-weight: 500; }
+
+        #itemsTableContainer {
+            border: 1px solid #dee2e6; border-radius: 0.5rem; position: relative;
+        }
+        #itemsTableContainer::after {
+            content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 15px;
+            background: linear-gradient(to left, rgba(0,0,0,0.06), transparent);
+            pointer-events: none; border-radius: 0 0.5rem 0.5rem 0; z-index: 5;
+        }
+
+        .sticky-top { position: sticky; top: 0; background-color: #f8f9fa; z-index: 10; }
+        .sticky-top th { position: sticky; top: 0; background-color: #f8f9fa; z-index: 10; }
+        .sub-header th { position: sticky; top: 38px; background-color: #e9ecef; z-index: 9; }
+        .table-hover tbody tr:hover { background-color: rgba(0, 123, 255, 0.05); }
+        .table td { vertical-align: middle; }
+
+        .input-sm {
+            padding: 0.35rem 0.5rem; font-size: 0.9rem; border: 1px solid #ced4da;
+            border-radius: 0.25rem; height: 36px; letter-spacing: 0.5px;
+        }
+        .input-sm:focus { border-color: #80bdff; outline: 0; box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25); }
+        .input-sm.is-valid { border-color: #28a745; background-color: #f0fff4; }
+        .input-sm.is-invalid { border-color: #dc3545; background-color: #fff5f5; }
+        .input-sm[readonly] { background-color: #f8f9fa; opacity: 1; color: #495057; font-weight: 500; }
+
+        .maker-ref-no, .maker-width, .maker-length {
+            font-family: 'Courier New', monospace; font-weight: 600; text-transform: uppercase;
+        }
+        .maker-ref-no::placeholder, .maker-width::placeholder, .maker-length::placeholder {
+            color: #adb5bd; font-style: italic; font-weight: 400; text-transform: none;
+        }
+
+        .invalid-feedback { display: none; width: 100%; margin-top: 0.25rem; font-size: 0.8rem; color: #dc3545; }
+        .input-sm.is-invalid ~ .invalid-feedback { display: block; }
+
+        .po-badge {
+            display: inline-block; padding: 0.25rem 0.5rem; font-size: 0.875rem; font-weight: 500;
+            line-height: 1.5; color: #fff; text-align: center; white-space: nowrap; vertical-align: baseline;
+            border-radius: 0.25rem; background-color: #6c757d; margin-right: 0.25rem; margin-bottom: 0.25rem;
+        }
+        .po-badge .btn-close { font-size: 0.75rem; padding: 0.125rem 0.25rem; margin-left: 0.25rem; }
+
+        /* ==========================================
+           CENTERED ALERT STYLES (From Factory Screen)
+           ========================================== */
+        .alert-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px); z-index: 1099; opacity: 0;
+            transition: opacity 0.3s ease; pointer-events: none;
+        }
+        .alert-overlay.show { opacity: 1; pointer-events: auto; }
+
+        .alert-notification {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100; min-width: 400px; max-width: 80%;
+            border-radius: 0.75rem; border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem; opacity: 0; transition: all 0.3s ease;
+            display: flex; align-items: center; background: white;
+        }
+        .alert-notification.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        
+        .alert-notification .alert-icon { font-size: 2rem; margin-right: 1.25rem; flex-shrink: 0; }
+        .alert-notification .alert-content { flex-grow: 1; }
+        .alert-notification .alert-title { font-weight: bold; margin-bottom: 0.5rem; font-size: 1.25rem; }
+        .alert-notification .alert-message { font-size: 1rem; line-height: 1.5; }
+        .alert-notification .btn-close { margin-left: 1rem; flex-shrink: 0; align-self: flex-start; }
+
+        .alert-notification.alert-success { border-left-color: var(--secondary-color); background-color: white; color: #155724; }
+        .alert-notification.alert-danger { border-left-color: var(--danger-color); background-color: white; color: #721c24; }
+        .alert-notification.alert-warning { border-left-color: #f6c23e; background-color: white; color: #856404; }
+        .alert-notification.alert-info { border-left-color: #36b9cc; background-color: white; color: #0c5460; }
+
+        .alert-notification.alert-success .alert-icon { color: var(--secondary-color); }
+        .alert-notification.alert-danger .alert-icon { color: var(--danger-color); }
+        .alert-notification.alert-warning .alert-icon { color: #f6c23e; }
+        .alert-notification.alert-info .alert-icon { color: #36b9cc; }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/jquery/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        $(document).ready(function() {
+            var today = new Date().toISOString().split('T')[0];
+            $('#MRNDate').val(today);
+
+            let currentBuyerPO = '';
+            let currentColor = '';
+            let consumptionItems = [];
+            let addedPOs = [];
+
+            // Type-ahead: only an exact match against the PO list selects the PO
+            $('#buyerPOSearch').on('input change', function() {
+                const typed = $(this).val().trim().toLowerCase();
+                const match = $('#buyerPOSelect option').filter(function() { return this.value && this.value.toLowerCase() === typed; }).first().val() || '';
+                if (match !== $('#buyerPOSelect').val()) {
+                    $('#buyerPOSelect').val(match).trigger('change');
+                }
+            });
+
+            $('#buyerPOSelect').change(function() {
+                currentBuyerPO = $(this).val();
+                if (currentBuyerPO) {
+                    $.get('/MRN/GetPODetails?buyerPO=' + currentBuyerPO, function(data) {
+                        if (data.success) {
+                            if (data.consumptionExists) {
+                                $('#btnLoadConsumption').prop('disabled', false);
+                                $('#btnLoadConsumptionSafe').prop('disabled', false);
+                                $('#consumptionStatus').removeClass('bg-warning bg-success bg-danger').addClass('bg-info').text('Available');
+                            } else {
+                                $('#btnLoadConsumption').prop('disabled', true);
+                                $('#btnLoadConsumptionSafe').prop('disabled', true);
+                                $('#consumptionStatus').removeClass('bg-warning bg-success bg-info').addClass('bg-danger').text('No Consumption');
+                            }
+                        } else {
+                            showAlert('Error: ' + data.message, 'danger', 'Load Error');
+                        }
+                    }).fail(function() {
+                        showAlert('Error loading PO details', 'danger', 'Connection Failed');
+                    });
+                } else {
+                    $('#btnLoadConsumption').prop('disabled', true);
+                    $('#btnLoadConsumptionSafe').prop('disabled', true);
+                    $('#consumptionStatus').removeClass('bg-success bg-danger bg-info').addClass('bg-warning').text('Not Loaded');
+                }
+            });
+
+            $('#btnAddPO').click(function() {
+                const buyerPO = $('#buyerPOSelect').val();
+                if (!buyerPO) { showAlert('Please select a Buyer PO first', 'warning', 'Selection Required'); return; }
+                if (addedPOs.some(po => po.buyerPO === buyerPO)) { showAlert('This PO is already added', 'warning', 'Duplicate PO'); return; }
+
+                addedPOs.push({ buyerPO: buyerPO });
+                updateAddedPOsDisplay();
+                $('#buyerPOSelect, #buyerPOSearch').val('');
+                $('#consumptionStatus').removeClass('bg-success bg-danger bg-info').addClass('bg-warning').text('Not Loaded');
+                showAlert('PO added successfully. You can add more POs or load consumption items.', 'success', 'PO Added');
+            });
+
+            $('#btnClearAll').click(function() {
+                if (confirm('Are you sure you want to clear all added POs and items?')) {
+                    addedPOs = []; consumptionItems = [];
+                    updateAddedPOsDisplay(); resetConsumptionItems();
+                    showAlert('All POs and items cleared', 'info', 'Cleared');
+                }
+            });
+
+            $('#btnLoadConsumption').click(function() {
+                if (addedPOs.length === 0) { showAlert('Please add at least one PO first', 'warning', 'Missing PO'); return; }
+                loadConsumptionItems(false);
+            });
+
+            $('#btnLoadConsumptionSafe').click(function() {
+                if (addedPOs.length === 0) { showAlert('Please add at least one PO first', 'warning', 'Missing PO'); return; }
+                loadConsumptionItems(true);
+            });
+
+            function loadConsumptionItems(useSafeMethod) {
+                $('#loadingSpinner').show();
+                $('#btnLoadConsumption').prop('disabled', true);
+                $('#btnLoadConsumptionSafe').prop('disabled', true);
+                consumptionItems = [];
+                $('#consumptionItemsBody').empty();
+                let processedPOs = 0;
+
+                function processNextPO() {
+                    if (processedPOs >= addedPOs.length) { finalizeConsumptionItems(); return; }
+                    const po = addedPOs[processedPOs]; processedPOs++;
+                    let url = useSafeMethod ? '/MRN/GetConsumptionItemsSafe?buyerPO=' + encodeURIComponent(po.buyerPO) : '/MRN/GetConsumptionItems?buyerPO=' + encodeURIComponent(po.buyerPO);
+
+                    $.get(url, function(data) {
+                        if (data.success) {
+                            const consumptionData = { buyerPO: po.buyerPO, model: data.model || 'N/A', colour: data.colour || 'N/A', version: data.version || 'N/A', consumptionDate: data.consumptionDate || 'N/A' };
+                            if (data.consumptionItems && data.consumptionItems.length > 0) {
+                                data.consumptionItems.forEach(item => { item.buyerPO = po.buyerPO; item.model = consumptionData.model; item.colour = consumptionData.colour; item.version = consumptionData.version; item.consumptionDate = consumptionData.consumptionDate; consumptionItems.push(item); });
+                                showAlert(`Loaded ${data.consumptionItems.length} items for PO ${po.buyerPO}`, 'info', 'Processing');
+                            } else { showAlert(`No consumption items found for PO ${po.buyerPO}`, 'warning', 'No Data'); }
+                            setTimeout(processNextPO, 100);
+                        } else { showAlert('Error loading PO ' + po.buyerPO + ': ' + data.message, 'warning', 'Load Warning'); setTimeout(processNextPO, 100); }
+                    }).fail(function(xhr, status, error) {
+                        var errorMessage = 'Error loading consumption items for PO ' + po.buyerPO;
+                        if (xhr.responseJSON && xhr.responseJSON.message) errorMessage += ': ' + xhr.responseJSON.message;
+                        showAlert(errorMessage, 'danger', 'AJAX Error');
+                        setTimeout(processNextPO, 100);
+                    });
+                }
+                processNextPO();
+            }
+
+            function finalizeConsumptionItems() {
+                if (consumptionItems.length > 0) {
+                    $('#consumptionInfo').show();
+                    $('#consumptionModel').text(consumptionItems[0].model || '-');
+                    $('#consumptionColour').text(consumptionItems[0].colour || '-');
+                    $('#consumptionVersion').text(consumptionItems[0].version || '-');
+                    $('#consumptionDate').text(consumptionItems[0].consumptionDate || '-');
+                }
+                updateItemCodes(consumptionItems, consumptionItems.length);
+                $('#consumptionStatus').removeClass('bg-info bg-danger bg-warning').addClass('bg-success').text('Loaded');
+                $('#itemCount').text(consumptionItems.length + ' Items').show();
+                $('#loadingSpinner').hide();
+                $('#btnLoadConsumption').prop('disabled', false);
+                $('#btnLoadConsumptionSafe').prop('disabled', false);
+                showAlert('Successfully loaded ' + consumptionItems.length + ' item codes from ' + addedPOs.length + ' POs', 'success', 'Load Complete');
+            }
+
+            function updateAddedPOsDisplay() {
+                const container = $('#addedPOsList'); container.empty();
+                if (addedPOs.length > 0) {
+                    $('#addedPOsContainer').show();
+                    addedPOs.forEach((po, index) => { const badge = $('<div class="po-badge">').text(po.buyerPO).append('<button type="button" class="btn-close btn-close-white" aria-label="Remove" data-index="' + index + '">'); container.append(badge); });
+                } else { $('#addedPOsContainer').hide(); }
+                $('.po-badge .btn-close').click(function() { const index = $(this).data('index'); addedPOs.splice(index, 1); updateAddedPOsDisplay(); if (addedPOs.length === 0) { resetConsumptionItems(); } });
+            }
+
+            $('#mrnForm').submit(function(e) {
+                e.preventDefault();
+                var factoryCode = $('#FactoryCode').val(), buyerCode = $('#BuyerCode').val(), productionLine = $('#ProductionLine').val(), mrnDate = $('#MRNDate').val();
+                if (!factoryCode) { showAlert('Please select a Factory', 'warning', 'Missing Factory'); return; }
+                if (!buyerCode) { showAlert('Please select a Buyer', 'warning', 'Missing Buyer'); return; }
+                if (!productionLine) { showAlert('Please enter Production Line', 'warning', 'Missing Production Line'); return; }
+                if (!mrnDate) { showAlert('Please select MRN Date', 'warning', 'Missing Date'); return; }
+
+                var hasValidationError = false;
+                $('#consumptionItemsBody tr').each(function() {
+                    var $row = $(this), requestLength = parseFloat($row.find('.request-length').val() || 0), balanceReceived = parseFloat($row.find('.balance-received').val() || 0), totalRequest = parseFloat($row.find('.total-request').val() || 0), itemCode = $row.find('td:eq(6)').text();
+                    if (requestLength > balanceReceived) { showAlert(`Request Length for item ${itemCode} cannot exceed Balance (${balanceReceived})`, 'danger', 'Validation Error'); hasValidationError = true; $row.find('.request-length').addClass('is-invalid'); return false; }
+                    else { $row.find('.request-length').removeClass('is-invalid'); }
+                });
+                if (hasValidationError) return;
+
+                var details = [];
+                $('#consumptionItemsBody tr').each(function() {
+                    var $row = $(this);
+                    details.push({ BuyerPO: $row.find('td:eq(1)').text(), Model: $row.find('td:eq(2)').text(), Colour: $row.find('td:eq(3)').text(), Version: $row.find('td:eq(4)').text(), ConsumptionDate: $row.find('td:eq(5)').text(), ItemCode: $row.find('td:eq(6)').text(), ItemName: $row.find('td:eq(7)').text(), Quality: $row.find('td:eq(8)').text(), Color: $row.find('td:eq(9)').text(), MakerConsumption: $row.find('.maker-consumption').val(), OrderQty: parseInt($row.find('.order-qty').text()), TotalRequest: parseFloat($row.find('.total-request').val() || 0), CurrentReceived: parseFloat($row.find('.current-received').val() || 0), BalanceReceived: parseFloat($row.find('.balance-received').val() || 0), RequestLength: parseFloat($row.find('.request-length').val() || 0), MakerRefNo: $row.find('.maker-ref-no').val(), Width: $row.find('.maker-width').val(), Length: $row.find('.maker-length').val() });
+                });
+
+                var $submitButton = $('#btnSaveMRN'); $submitButton.prop('disabled', true); $submitButton.html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...');
+                var formData = { MRN: { MRNNo: $('#MRNNo').val(), FactoryCode: factoryCode, BuyerCode: buyerCode, ProductionLine: productionLine, MRNDate: mrnDate, Remarks: $('#Remarks').val() }, Details: details };
+
+                $.ajax({
+                    url: '/MRN/Create', type: 'POST', data: JSON.stringify(formData), contentType: 'application/json',
+                    headers: { "RequestVerificationToken": $('input[name="__RequestVerificationToken"]').val() },
+                    success: function(data) {
+                        if (data.success) { showAlert(data.message, 'success', 'Saved Successfully'); $('#mrnNoDisplay').val(data.mrnNo); $('#MRNNo').val(data.mrnNo); setTimeout(function() { resetForm(); }, 2000); }
+                        else { showAlert('Error: ' + data.message, 'danger', 'Save Failed'); }
+                        $submitButton.prop('disabled', false); $submitButton.html('<i class="fas fa-save me-2"></i>Save MRN');
+                    },
+                    error: function(xhr) { var errorMessage = 'Error saving MRN'; if (xhr.responseJSON && xhr.responseJSON.message) errorMessage = xhr.responseJSON.message; showAlert(errorMessage, 'danger', 'Server Error'); $submitButton.prop('disabled', false); $submitButton.html('<i class="fas fa-save me-2"></i>Save MRN'); }
+                });
+            });
+
+            $('#btnReset').click(function() { resetForm(); });
+
+            // ---- MRN History (factory / date filter) ----
+            function esc(v) { return $('<div>').text(v == null ? '' : v).html(); }
+            $('#btnMrnHistFilter').click(function() {
+                const $tb = $('#mrnHistoryTable tbody');
+                $tb.html('<tr><td colspan="10" class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></td></tr>');
+                $.get('/MRN/GetHistory', { factoryCode: $('#mrnHistFactory').val(), fromDate: $('#mrnHistFrom').val(), toDate: $('#mrnHistTo').val() }, function(r) {
+                    if (!r.success) { $tb.html('<tr><td colspan="10" class="text-center text-danger py-3">' + esc(r.message) + '</td></tr>'); return; }
+                    if (!r.data.length) { $tb.html('<tr><td colspan="10" class="text-center text-muted py-3">No MRNs found</td></tr>'); return; }
+                    $tb.html(r.data.map(function(m) {
+                        return '<tr><td class="ps-4"><span class="badge bg-info bg-opacity-10 text-info py-2 px-3 rounded-pill">' + esc(m.mrnNo) + '</span></td>'
+                            + '<td>' + new Date(m.mrnDate).toLocaleDateString() + '</td><td>' + esc(m.factoryName) + '</td><td>' + esc(m.productionLine) + '</td>'
+                            + '<td>' + esc((m.pos || []).join(', ')) + '</td><td class="text-end">' + m.itemCount + '</td>'
+                            + '<td class="text-end">' + Number(m.requestedQty).toFixed(2) + '</td><td class="text-end">' + Number(m.issuedQty).toFixed(2) + '</td>'
+                            + '<td>' + esc(m.createdBy) + '</td>'
+                            + '<td class="text-end pe-4"><button type="button" class="btn btn-sm btn-outline-info mrn-hist-view" data-id="' + m.mrnId + '" data-no="' + esc(m.mrnNo) + '"><i class="fas fa-eye"></i></button></td></tr>';
+                    }).join(''));
+                }).fail(function() { $tb.html('<tr><td colspan="10" class="text-center text-danger py-3">Could not load MRN history.</td></tr>'); });
+            });
+            $(document).on('click', '.mrn-hist-view', function() {
+                $('#mrnHistoryDetailsTitle').text($(this).data('no'));
+                const $tb = $('#mrnHistoryDetailsTable tbody').empty();
+                $.get('/MRN/GetHistoryDetails', { mrnId: $(this).data('id') }, function(r) {
+                    if (!r.success) return;
+                    $tb.html(r.data.map(function(d) {
+                        return '<tr><td>' + esc(d.buyerPO) + '</td><td>' + esc(d.itemCode) + '</td><td>' + esc(d.itemName) + '</td><td>' + esc(d.quality) + '</td><td>' + esc(d.color) + '</td>'
+                            + '<td class="text-end">' + d.orderQty + '</td><td class="text-end">' + Number(d.totalRequest).toFixed(2) + '</td>'
+                            + '<td class="text-end">' + Number(d.requestLength).toFixed(2) + '</td><td class="text-end">' + Number(d.issued).toFixed(2) + '</td>'
+                            + '<td class="text-end">' + Number(d.balanceReceived).toFixed(2) + '</td></tr>';
+                    }).join(''));
+                    $('#mrnHistoryDetailsModal').modal('show');
+                });
+            });
+
+            function resetForm() {
+                $('#mrnForm')[0].reset();
+                $.get('/MRN/GetNextMRNNo', function(data) { if (data.success) { $('#mrnNoDisplay').val(data.nextMRNNo); $('#MRNNo').val(data.nextMRNNo); } }).fail(function() {
+                    var currentMRNNo = $('#mrnNoDisplay').val(); if (currentMRNNo) { var match = currentMRNNo.match(/\d+/); if (match) { var nextNumber = parseInt(match[0]) + 1; $('#mrnNoDisplay').val('MRN' + nextNumber.toString().padStart(5, '0')); $('#MRNNo').val('MRN' + nextNumber.toString().padStart(5, '0')); } }
+                });
+                resetFormFields(); resetConsumptionItems(); addedPOs = []; updateAddedPOsDisplay();
+            }
+
+            function resetFormFields() { $('#buyerPOSelect, #buyerPOSearch').val(''); $('#btnLoadConsumption').prop('disabled', true); $('#btnLoadConsumptionSafe').prop('disabled', true); currentBuyerPO = ''; currentColor = ''; }
+            function resetConsumptionItems() { $('#consumptionInfo').hide(); resetConsumptionDisplay(); $('#consumptionStatus').removeClass('bg-success bg-danger bg-info').addClass('bg-warning').text('Not Loaded'); $('#itemCount').hide(); $('#noItemsMessage').show(); $('#itemsTableContainer').hide(); consumptionItems = []; }
+            function resetConsumptionDisplay() { $('#consumptionItemsBody').empty(); }
+
+            function updateItemCodes(consumptionItems, totalItems) {
+                if (!consumptionItems || consumptionItems.length === 0) { $('#noItemsMessage').show(); $('#itemsTableContainer').hide(); return; }
+                let tableHtml = '';
+                consumptionItems.forEach(function(item, index) {
+                    const orderQty = parseFloat(item.orderQty || 0), consumption = parseFloat(item.makerConsumption || 0), totalRequest = orderQty * consumption;
+                    tableHtml += `<tr>
+                        <td class="text-center">${index + 1}</td><td class="text-nowrap">${item.buyerPO || 'N/A'}</td><td class="text-nowrap">${item.model || 'N/A'}</td><td class="text-nowrap">${item.colour || 'N/A'}</td><td class="text-nowrap">${item.version || 'N/A'}</td><td class="text-nowrap">${item.consumptionDate || 'N/A'}</td>
+                        <td class="item-code text-nowrap">${item.itemCode}</td><td>${item.itemName || 'N/A'}</td><td class="text-nowrap">${item.quality || 'N/A'}</td><td class="text-nowrap">${item.color || 'N/A'}</td>
+                        <td><input type="text" class="input-sm maker-consumption" value="${item.makerConsumption || ''}" readonly style="width: 85px; min-width: 85px;" /></td>
+                        <td class="text-center text-nowrap order-qty">${item.orderQty || 0}</td>
+                        <td><input type="number" class="input-sm total-request" value="${totalRequest.toFixed(2)}" step="0.01" readonly style="width: 95px; min-width: 95px;" /></td>
+                        <td><input type="number" class="input-sm current-received" value="${item.currentReceived || 0}" step="0.01" readonly style="width: 95px; min-width: 95px;" /></td>
+                        <td><input type="number" class="input-sm balance-received" value="${item.balanceReceived || 0}" step="0.01" readonly style="width: 95px; min-width: 95px;" /></td>
+                        <td><input type="number" class="input-sm request-length" value="${item.requestLength || 0}" step="0.01" style="width: 105px; min-width: 105px;" /><div class="invalid-feedback" style="position: static; margin-top: 2px;">Exceeds limit</div></td>
+                        <td><input type="text" class="input-sm maker-ref-no" value="${item.makerRefNo || ''}" placeholder="Ref No" style="width: 115px; min-width: 115px;" /></td>
+                        <td><input type="text" class="input-sm maker-width" value="${item.width || ''}" placeholder="Width" style="width: 95px; min-width: 95px;" /></td>
+                        <td><input type="text" class="input-sm maker-length" value="${item.length || ''}" placeholder="Length" style="width: 95px; min-width: 95px;" /></td>
+                    </tr>`;
+                });
+                $('#consumptionItemsBody').html(tableHtml); $('#noItemsMessage').hide(); $('#itemsTableContainer').show();
+                $('.request-length').on('input', function() { validateRequestLength($(this)); });
+            }
+
+            function validateRequestLength($field) {
+                const $row = $field.closest('tr'), requestLength = parseFloat($field.val() || 0), balanceReceived = parseFloat($row.find('.balance-received').val() || 0), totalRequest = parseFloat($row.find('.total-request').val() || 0);
+                $field.removeClass('is-invalid is-valid');
+                if (requestLength > balanceReceived) { $field.addClass('is-invalid'); $field.siblings('.invalid-feedback').text(`Max: ${balanceReceived}`); return false; }
+                else if (requestLength > 0) { $field.addClass('is-valid'); return true; }
+                return true;
+            }
+        });
+
+        // ==========================================
+        // CENTERED ALERT JAVASCRIPT (From Factory Screen)
+        // ==========================================
+        function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+            switch(type) {
+                case 'success': iconClass = 'fas fa-check-circle'; title = title || 'Success!'; break;
+                case 'danger': iconClass = 'fas fa-times-circle'; title = title || 'Error!'; break;
+                case 'warning': iconClass = 'fas fa-exclamation-triangle'; title = title || 'Warning!'; break;
+                default: iconClass = 'fas fa-info-circle'; title = title || 'Info';
+            }
+
+            if ($('.alert-overlay').length === 0) { $('body').append('<div class="alert-overlay"></div>'); }
+
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon"><i class="${iconClass}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>`;
+
+            $('body').append(alertHtml);
+            $('.alert-overlay').addClass('show');
+            setTimeout(() => { $(`#${alertId}`).addClass('show'); }, 10);
+
+            if (type === 'success') { setTimeout(() => { removeAlert(alertId); }, 5000); }
+        }
+
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+                setTimeout(() => { alertElement.remove(); if ($('.alert-notification').length === 0) { $('.alert-overlay').remove(); } }, 300);
+            }
+        }
+
+        // Close alert on Escape key press
+        $(document).on('keydown', function(e) {
+            if (e.key === 'Escape') { if ($('.alert-notification.show').length) { $('.alert-notification.show').each(function() { removeAlert(this.id); }); } }
+        });
+    </script>
+}

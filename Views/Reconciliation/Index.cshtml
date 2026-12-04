@@ -1,0 +1,511 @@
+@{
+    ViewData["Title"] = "BOM";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">BOM</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-50 start-50 translate-middle" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <ul class="nav nav-tabs card-header-tabs" id="reconTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="view-bom-details-tab" data-bs-toggle="tab" data-bs-target="#view-bom-details" type="button" role="tab" aria-controls="view-bom-details" aria-selected="true">
+                        <i class="fas fa-table me-2"></i>View BOM Details
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="upload-full-bom-tab" data-bs-toggle="tab" data-bs-target="#upload-full-bom" type="button" role="tab" aria-controls="upload-full-bom" aria-selected="false">
+                        <i class="fas fa-file-invoice me-2"></i>Upload Tech Pack BOM
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-4">
+            <div class="tab-content" id="reconTabContent">
+                <!-- ===================== View BOM Details Tab ===================== -->
+                <div class="tab-pane fade show active" id="view-bom-details" role="tabpanel" aria-labelledby="view-bom-details-tab">
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm mb-4">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filter BOM Details</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="row g-3">
+                                        <div class="col-md-3">
+                                            <label for="bomDetailsBuyer" class="form-label fw-bold">Buyer</label>
+                                            <select class="form-select bom-details-select2" id="bomDetailsBuyer" data-placeholder="-- All Buyers --">
+                                                <option value=""></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label for="bomDetailsStyle" class="form-label fw-bold">Style</label>
+                                            <select class="form-select bom-details-select2" id="bomDetailsStyle" data-placeholder="-- All Styles --">
+                                                <option value=""></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label for="bomDetailsQuality" class="form-label fw-bold">Quality</label>
+                                            <select class="form-select bom-details-select2" id="bomDetailsQuality" data-placeholder="-- All --">
+                                                <option value=""></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label for="bomDetailsColour" class="form-label fw-bold">Colour</label>
+                                            <select class="form-select bom-details-select2" id="bomDetailsColour" data-placeholder="-- All --">
+                                                <option value=""></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label for="bomDetailsTechPack" class="form-label fw-bold">Tech Pack No</label>
+                                            <select class="form-select bom-details-select2" id="bomDetailsTechPack" data-placeholder="-- All --">
+                                                <option value=""></option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-3">
+                                        <button type="button" class="btn btn-primary" id="bomDetailsSearchButton">
+                                            <i class="fas fa-search me-1"></i> Search
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card border-0 shadow-sm" id="bomDetailsResultsCard" style="display:none;">
+                                <div class="card-header bg-white py-3">
+                                    <h5 class="mb-0"><i class="fas fa-table me-2"></i>BOM Details</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-striped align-middle">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Section</th>
+                                                    <th>Item Code</th>
+                                                    <th>Description</th>
+                                                    <th>Consumption</th>
+                                                    <th>Colour Code</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="bomDetailsTableBody"></tbody>
+                                        </table>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mt-2">
+                                        <small class="text-muted" id="bomDetailsPageInfo"></small>
+                                        <nav>
+                                            <ul class="pagination pagination-sm mb-0" id="bomDetailsPagination"></ul>
+                                        </nav>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===================== Upload Tech Pack BOM Tab ===================== -->
+                <div class="tab-pane fade" id="upload-full-bom" role="tabpanel" aria-labelledby="upload-full-bom-tab">
+                    <div class="row">
+                        <div class="col-lg-8 mx-auto">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0"><i class="fas fa-file-invoice me-2"></i>Upload Full Tech Pack BOM (Fabric, Trims, Labels, etc.)</h5>
+                                </div>
+                                <div class="card-body p-4">
+                                    <form id="fullBomUploadForm">
+                                        <div class="mb-3">
+                                            <label for="fullBomCustomer" class="form-label fw-bold">
+                                                Customer <span class="text-danger">*</span>
+                                            </label>
+                                            <select class="form-select" id="fullBomCustomer" name="customerCode" required>
+                                                <option value="">-- Select Customer --</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="fullBomExcelFile" class="form-label fw-bold">
+                                                Select Excel File <span class="text-danger">*</span>
+                                            </label>
+                                            <input type="file" class="form-control" id="fullBomExcelFile" name="excelFile" accept=".xlsx,.xls" required>
+                                            <div class="form-text">
+                                                Tech pack BOM export with Section / No / Dev No / Description / Composition / Placement / Qty
+                                                columns followed by one column per colorway (e.g. 2644_TP28958_BOM.xlsx).
+                                            </div>
+                                        </div>
+                                        <div class="row g-3 mb-4">
+                                            <div class="col-md-6">
+                                                <label for="fullBomStyle" class="form-label fw-bold">Style <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="fullBomStyle" name="style" required>
+                                                <div class="form-text">Auto-filled from the file name; edit if needed.</div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="fullBomTechPackNo" class="form-label fw-bold">Tech Pack No</label>
+                                                <input type="text" class="form-control" id="fullBomTechPackNo" name="techPackNo">
+                                                <div class="form-text">Optional; also auto-filled from the file name.</div>
+                                            </div>
+                                        </div>
+                                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                            <button type="submit" class="btn btn-primary" id="fullBomUploadButton">
+                                                <span id="fullBomUploadButtonText"><i class="fas fa-upload me-1"></i> Upload BOM</span>
+                                                <span id="fullBomUploadButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <style>
+        :root {
+            --primary-color: #4e73df;
+        }
+
+        .select2-container--default .select2-selection--single {
+            height: calc(1.5em + 0.75rem + 2px);
+            padding: 0.375rem 0.75rem;
+            border: 1px solid #d1d3e2;
+            border-radius: 0.35rem;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            line-height: 1.5;
+            color: #495057;
+            padding-left: 0;
+            padding-right: 20px;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: calc(1.5em + 0.75rem);
+            top: 1px;
+            right: 6px;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__clear {
+            margin-right: 8px;
+        }
+
+        .select2-container--default.select2-container--focus .select2-selection--single,
+        .select2-container--default.select2-container--open .select2-selection--single {
+            border-color: #bac8f3;
+            box-shadow: 0 0 0 0.2rem rgba(78, 115, 223, 0.25);
+        }
+
+        .select2-container--default .select2-dropdown {
+            border: 1px solid #d1d3e2;
+            border-radius: 0.35rem;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+        }
+
+        .select2-container--default .select2-results__option--highlighted[aria-selected] {
+            background-color: var(--primary-color);
+            color: #fff;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+
+        .nav-tabs .nav-link {
+            border-radius: 0.5rem 0.5rem 0 0;
+            border: none;
+            color: #6c757d;
+            font-weight: 500;
+            padding: 0.75rem 1.25rem;
+        }
+
+            .nav-tabs .nav-link.active {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.1);
+                border-bottom: 3px solid var(--primary-color);
+            }
+
+            .nav-tabs .nav-link:hover:not(.active) {
+                color: var(--primary-color);
+                background-color: rgba(78, 115, 223, 0.05);
+            }
+    </style>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        (function () {
+            function showAlert(message, type) {
+                var container = document.getElementById('alertContainer');
+                var div = document.createElement('div');
+                div.className = 'alert alert-' + type + ' alert-dismissible fade show shadow';
+                div.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+                container.innerHTML = '';
+                container.appendChild(div);
+                setTimeout(function () { div.remove(); }, 5000);
+            }
+
+            // ===== Upload Tech Pack (full) BOM =====
+            var fullBomCustomerSelect = document.getElementById('fullBomCustomer');
+            function loadCustomers() {
+                fetch('@Url.Action("GetCustomers", "Reconciliation")')
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        fullBomCustomerSelect.innerHTML = '<option value="">-- Select Customer --</option>';
+                        (data.data || []).forEach(function (c) {
+                            var opt = document.createElement('option');
+                            opt.value = c.code;
+                            opt.textContent = c.name + ' (' + c.code + ')';
+                            fullBomCustomerSelect.appendChild(opt);
+                        });
+                    })
+                    .catch(function () { showAlert('Failed to load customer list.', 'danger'); });
+            }
+            loadCustomers();
+
+            var fullBomFileInput = document.getElementById('fullBomExcelFile');
+            fullBomFileInput.addEventListener('change', function () {
+                if (!fullBomFileInput.files.length) return;
+                var styleField = document.getElementById('fullBomStyle');
+                var techPackField = document.getElementById('fullBomTechPackNo');
+
+                // Filename guess first (instant, but not always reliable - e.g. some
+                // files are "Style_Quality_BOM.xlsx" rather than "Style_TechPack_BOM.xlsx").
+                var baseName = fullBomFileInput.files[0].name.replace(/\.[^.]+$/, '');
+                var parts = baseName.split('_');
+                if (parts[0] && !styleField.value) styleField.value = parts[0];
+
+                // Then ask the server to read the real Style / Tech Pack No out of the
+                // sheet content itself, and prefer that when it finds something.
+                var inspectData = new FormData();
+                inspectData.append('excelFile', fullBomFileInput.files[0]);
+                fetch('@Url.Action("InspectBOM", "Reconciliation")', { method: 'POST', body: inspectData })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (!data || !data.success) return;
+                        if (data.style) styleField.value = data.style;
+                        if (data.techPackNo) techPackField.value = data.techPackNo;
+                    })
+                    .catch(function () { /* fall back silently to the filename guess above */ });
+            });
+
+            var fullBomForm = document.getElementById('fullBomUploadForm');
+            fullBomForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (!fullBomFileInput.files.length) return;
+
+                var customerCode = fullBomCustomerSelect.value;
+                if (!customerCode) { showAlert('Please select a Customer.', 'warning'); return; }
+
+                var style = document.getElementById('fullBomStyle').value.trim();
+                if (!style) { showAlert('Please enter a Style.', 'warning'); return; }
+
+                var formData = new FormData();
+                formData.append('excelFile', fullBomFileInput.files[0]);
+                formData.append('customerCode', customerCode);
+                formData.append('style', style);
+                formData.append('techPackNo', document.getElementById('fullBomTechPackNo').value.trim());
+
+                document.getElementById('fullBomUploadButtonText').innerHTML = '<i class="fas fa-upload me-1"></i> Uploading...';
+                document.getElementById('fullBomUploadButtonSpinner').style.display = 'inline-block';
+
+                fetch('@Url.Action("UploadFullBOM", "Reconciliation")', { method: 'POST', body: formData })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        showAlert(data.message, data.success ? 'success' : 'danger');
+                        if (data.success) fullBomForm.reset();
+                    })
+                    .catch(function () { showAlert('An error occurred while uploading the file.', 'danger'); })
+                    .finally(function () {
+                        document.getElementById('fullBomUploadButtonText').innerHTML = '<i class="fas fa-upload me-1"></i> Upload BOM';
+                        document.getElementById('fullBomUploadButtonSpinner').style.display = 'none';
+                    });
+            });
+
+            // ===== View BOM Details tab (cascading Buyer -> Style -> Quality -> Colour -> Tech Pack No) =====
+            var $bomDetailsBuyer = $('#bomDetailsBuyer');
+            var $bomDetailsStyle = $('#bomDetailsStyle');
+            var $bomDetailsQuality = $('#bomDetailsQuality');
+            var $bomDetailsColour = $('#bomDetailsColour');
+            var $bomDetailsTechPack = $('#bomDetailsTechPack');
+            var bomDetailsResultsCard = document.getElementById('bomDetailsResultsCard');
+
+            $('.bom-details-select2').select2({
+                width: '100%',
+                allowClear: true
+            });
+
+            // Rebuilds a dropdown's options, keeps the previous selection if it's
+            // still present, then triggers 'change' so select2 refreshes its
+            // display and the next dropdown in the chain reloads.
+            function fillSelect2($select, items, valueKey, textKey) {
+                var el = $select.get(0);
+                var current = el.value;
+                el.innerHTML = '<option value=""></option>';
+                (items || []).forEach(function (item) {
+                    var opt = document.createElement('option');
+                    if (valueKey) {
+                        opt.value = item[valueKey];
+                        opt.textContent = item[textKey] + ' (' + item[valueKey] + ')';
+                    } else {
+                        opt.value = item;
+                        opt.textContent = item;
+                    }
+                    el.appendChild(opt);
+                });
+                var stillValid = Array.prototype.some.call(el.options, function (o) { return o.value === current; });
+                $select.val(stillValid ? current : '').trigger('change');
+            }
+
+            function loadBomDetailsBuyers() {
+                fetch('@Url.Action("GetGarmentBomBuyers", "Reconciliation")')
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { fillSelect2($bomDetailsBuyer, data.data, 'code', 'name'); });
+            }
+
+            function loadBomDetailsStyles() {
+                var qs = '?customerCode=' + encodeURIComponent($bomDetailsBuyer.val());
+                fetch('@Url.Action("GetGarmentBomStyles", "Reconciliation")' + qs)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { fillSelect2($bomDetailsStyle, data.data); });
+            }
+
+            function loadBomDetailsQualities() {
+                var qs = '?customerCode=' + encodeURIComponent($bomDetailsBuyer.val()) + '&style=' + encodeURIComponent($bomDetailsStyle.val());
+                fetch('@Url.Action("GetGarmentBomQualities", "Reconciliation")' + qs)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { fillSelect2($bomDetailsQuality, data.data); });
+            }
+
+            function loadBomDetailsColours() {
+                var qs = '?customerCode=' + encodeURIComponent($bomDetailsBuyer.val()) + '&style=' + encodeURIComponent($bomDetailsStyle.val()) + '&quality=' + encodeURIComponent($bomDetailsQuality.val());
+                fetch('@Url.Action("GetGarmentBomColorways", "Reconciliation")' + qs)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { fillSelect2($bomDetailsColour, data.data); });
+            }
+
+            function loadBomDetailsTechPacks() {
+                var qs = '?customerCode=' + encodeURIComponent($bomDetailsBuyer.val()) + '&style=' + encodeURIComponent($bomDetailsStyle.val()) +
+                    '&quality=' + encodeURIComponent($bomDetailsQuality.val()) + '&colorway=' + encodeURIComponent($bomDetailsColour.val());
+                fetch('@Url.Action("GetGarmentBomTechPackNos", "Reconciliation")' + qs)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { fillSelect2($bomDetailsTechPack, data.data); });
+            }
+
+            // Each level's reload is triggered by the level above finishing
+            // (via fillSelect2's trigger('change')), so kicking off the buyer
+            // load cascades all the way down to Tech Pack No on page load too.
+            $bomDetailsBuyer.on('change', loadBomDetailsStyles);
+            $bomDetailsStyle.on('change', loadBomDetailsQualities);
+            $bomDetailsQuality.on('change', loadBomDetailsColours);
+            $bomDetailsColour.on('change', loadBomDetailsTechPacks);
+
+            loadBomDetailsBuyers();
+
+            // ----- Results table with 10-row client-side pagination -----
+            var bomDetailsAllRows = [];
+            var bomDetailsCurrentPage = 1;
+            var bomDetailsPageSize = 10;
+
+            function renderBomDetailsPage() {
+                var body = document.getElementById('bomDetailsTableBody');
+                body.innerHTML = '';
+
+                var totalRows = bomDetailsAllRows.length;
+                var totalPages = Math.max(1, Math.ceil(totalRows / bomDetailsPageSize));
+                if (bomDetailsCurrentPage > totalPages) bomDetailsCurrentPage = totalPages;
+
+                var start = (bomDetailsCurrentPage - 1) * bomDetailsPageSize;
+                bomDetailsAllRows.slice(start, start + bomDetailsPageSize).forEach(function (row) {
+                    var tr = document.createElement('tr');
+                    tr.innerHTML =
+                        '<td>' + (row.section || '') + '</td>' +
+                        '<td>' + (row.itemCode || '') + '</td>' +
+                        '<td>' + (row.description || '') + '</td>' +
+                        '<td>' + (row.consumption || '') + '</td>' +
+                        '<td>' + (row.colorCode || '') + '</td>';
+                    body.appendChild(tr);
+                });
+
+                document.getElementById('bomDetailsPageInfo').textContent = totalRows
+                    ? 'Showing ' + (start + 1) + '-' + Math.min(start + bomDetailsPageSize, totalRows) + ' of ' + totalRows
+                    : 'No records';
+
+                renderBomDetailsPagination(totalPages);
+            }
+
+            function renderBomDetailsPagination(totalPages) {
+                var pager = document.getElementById('bomDetailsPagination');
+                pager.innerHTML = '';
+                if (totalPages <= 1) return;
+
+                function addPageItem(label, page, disabled, active) {
+                    var li = document.createElement('li');
+                    li.className = 'page-item' + (disabled ? ' disabled' : '') + (active ? ' active' : '');
+                    var a = document.createElement('a');
+                    a.className = 'page-link';
+                    a.href = '#';
+                    a.textContent = label;
+                    if (!disabled && !active) {
+                        a.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            bomDetailsCurrentPage = page;
+                            renderBomDetailsPage();
+                        });
+                    }
+                    li.appendChild(a);
+                    pager.appendChild(li);
+                }
+
+                addPageItem('Previous', bomDetailsCurrentPage - 1, bomDetailsCurrentPage === 1, false);
+                for (var p = 1; p <= totalPages; p++) {
+                    addPageItem(String(p), p, false, p === bomDetailsCurrentPage);
+                }
+                addPageItem('Next', bomDetailsCurrentPage + 1, bomDetailsCurrentPage === totalPages, false);
+            }
+
+            document.getElementById('bomDetailsSearchButton').addEventListener('click', function () {
+                var qs = '?customerCode=' + encodeURIComponent($bomDetailsBuyer.val()) +
+                    '&style=' + encodeURIComponent($bomDetailsStyle.val()) +
+                    '&quality=' + encodeURIComponent($bomDetailsQuality.val()) +
+                    '&colorway=' + encodeURIComponent($bomDetailsColour.val()) +
+                    '&techPackNo=' + encodeURIComponent($bomDetailsTechPack.val());
+
+                fetch('@Url.Action("GetGarmentBomDetails", "Reconciliation")' + qs)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (!data.success) {
+                            showAlert(data.message || 'Failed to load BOM details.', 'warning');
+                            return;
+                        }
+                        bomDetailsAllRows = data.data || [];
+                        bomDetailsCurrentPage = 1;
+                        renderBomDetailsPage();
+                        bomDetailsResultsCard.style.display = 'block';
+                        if (!bomDetailsAllRows.length) showAlert('No BOM details found for the selected filters.', 'info');
+                    })
+                    .catch(function () { showAlert('An error occurred while loading BOM details.', 'danger'); });
+            });
+
+        })();
+    </script>
+}

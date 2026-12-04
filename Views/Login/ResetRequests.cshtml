@@ -1,0 +1,114 @@
+@* Views/Login/ResetRequests.cshtml *@
+@model List<StoresManagementSystem.Models.PendingResetRequestViewModel>
+@{
+    ViewData["Title"] = "Password Reset Requests";
+}
+
+@section Styles {
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #1cc88a;
+            --danger-color: #e74a3b;
+        }
+
+        .bg-gradient-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+        }
+
+        .card {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+    </style>
+}
+
+<div class="container-fluid px-4">
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Password Reset Requests</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="fas fa-check-circle me-1"></i> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="fas fa-exclamation-triangle me-1"></i> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-key me-2"></i>Pending Requests (@Model.Count)
+            </h6>
+        </div>
+        <div class="card-body p-4">
+            @if (!Model.Any())
+            {
+                <p class="text-muted mb-0">No pending password reset requests.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Factory</th>
+                                <th>Department</th>
+                                <th>Role</th>
+                                <th>Requested</th>
+                                <th style="min-width: 340px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var req in Model)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@req.UserId</td>
+                                    <td>@req.FactoryCode</td>
+                                    <td>@req.DepartmentName</td>
+                                    <td>@req.Role</td>
+                                    <td>@req.RequestedDate.ToString("dd-MMM-yyyy HH:mm")</td>
+                                    <td>
+                                        <div class="d-flex gap-2">
+                                            <form asp-action="ResolveResetRequest" method="post" class="d-flex gap-2">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="RequestId" value="@req.Id" />
+                                                <input type="password" name="NewPassword" class="form-control form-control-sm"
+                                                       placeholder="Temporary password" minlength="4" required style="width: 170px;" />
+                                                <button type="submit" class="btn btn-primary btn-sm">
+                                                    <i class="fas fa-check me-1"></i>Set
+                                                </button>
+                                            </form>
+                                            <form asp-action="RejectResetRequest" method="post"
+                                                  onsubmit="return confirm('Reject this reset request?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="requestId" value="@req.Id" />
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,547 @@
+﻿@{
+    ViewData["Title"] = "Accessories Storing";
+}
+@Html.AntiForgeryToken()
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3"><i class="fas fa-boxes-stacked me-2"></i>Accessories Storing</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home"><i class="fas fa-home"></i></a>
+        </div>
+    </div>
+
+    <div id="alertContainer"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg">
+        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-warehouse me-2"></i>Storing</h6>
+        </div>
+        <div class="card-body p-4">
+
+            <!-- Mode toggle -->
+            <div class="card border-info mb-4 location-mode-card">
+                <div class="card-body py-2">
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="storingMode" id="storModeScan" value="scan" checked>
+                        <label class="form-check-label" for="storModeScan"><i class="fas fa-barcode me-1"></i>Scan / Type</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="storingMode" id="storModeManual" value="manual">
+                        <label class="form-check-label" for="storModeManual"><i class="fas fa-list-alt me-1"></i>Manual Select</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="fw-bold">Roll Count</label>
+                    <input type="number" class="form-control" id="storingRollCount" readonly>
+                </div>
+            </div>
+
+            <div id="storingContainer">
+                <div class="card mb-3 storing-group" data-idx="0">
+                    <div class="card-header bg-light d-flex justify-content-between">
+                        <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-success"></i>Location Group 1</h6>
+                        <button type="button" class="btn btn-outline-danger btn-sm btn-remove-stor-group d-none"><i class="fas fa-trash"></i></button>
+                    </div>
+                    <div class="card-body">
+                        <div class="stor-scan-mode">
+                            <div class="mb-3">
+                                <label class="fw-bold">Location</label>
+                                <input type="text" class="form-control form-control-lg location-input" id="storingLocation_0" placeholder="Scan barcode...">
+                            </div>
+                        </div>
+                        <div class="stor-manual-mode d-none">
+                            <div class="row mb-3">
+                                <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="storFactory_0" data-idx="0" data-type="factory"><option value="">-- Select --</option></select></div>
+                                <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="storWarehouse_0" data-idx="0" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                                <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="storRack_0" data-idx="0" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                                <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="storShell_0" data-idx="0" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                                <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="storBin_0" data-idx="0" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                            </div>
+                            <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="storingLocationGen_0" readonly></div>
+                        </div>
+                        <div class="refno-container" id="storRef_0">
+                            <div class="row mb-2 refno-row">
+                                <div class="col-md-10"><input type="text" class="form-control refno-input" id="storRefNo_0_0" placeholder="Scan R Number..."></div>
+                                <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-group="0"><i class="fas fa-plus"></i> Add Ref</button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-outline-primary mb-3" id="btnAddStorGroup"><i class="fas fa-plus me-2"></i>Add Location</button>
+            <button type="button" class="btn btn-primary" onclick="saveStoring()"><i class="fas fa-save me-2"></i>Save Storing</button>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --primary-color:#4e73df; --secondary-color:#1cc88a; --danger-color:#e74a3b; }
+        .bg-gradient-primary { background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%); }
+        .location-mode-card { border-left: 4px solid #36b9cc; }
+        .form-check-input:checked + .form-check-label { font-weight:600; color: var(--primary-color); }
+        .manual-dd:disabled { background-color:#f8f9fc; }
+        .card { border-radius:.75rem; overflow:hidden; }
+
+        /* ===== Centered notification — matches Factory Management screen for consistency ===== */
+        .alert-notification {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 1100; min-width: 400px; max-width: 80%;
+            border-radius: 0.75rem; border-left: 4px solid;
+            box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem; opacity: 0; transition: all 0.3s ease;
+            display: flex; align-items: center;
+        }
+        .alert-notification.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .alert-notification .alert-icon { font-size: 2rem; margin-right: 1.25rem; flex-shrink: 0; }
+        .alert-notification .alert-content { flex-grow: 1; }
+        .alert-notification .alert-title { font-weight: bold; margin-bottom: 0.5rem; font-size: 1.25rem; }
+        .alert-notification .alert-message { font-size: 1rem; line-height: 1.5; }
+        .alert-notification .btn-close { margin-left: 1rem; flex-shrink: 0; align-self: flex-start; }
+
+        .alert-notification.alert-success { border-left-color: var(--secondary-color); background-color: white; color: #155724; }
+        .alert-notification.alert-danger  { border-left-color: var(--danger-color);    background-color: white; color: #721c24; }
+        .alert-notification.alert-warning { border-left-color: #f6c23e;                 background-color: white; color: #856404; }
+        .alert-notification.alert-info    { border-left-color: #36b9cc;                 background-color: white; color: #0c5460; }
+
+        .alert-notification.alert-success .alert-icon { color: var(--secondary-color); }
+        .alert-notification.alert-danger  .alert-icon { color: var(--danger-color); }
+        .alert-notification.alert-warning .alert-icon { color: #f6c23e; }
+        .alert-notification.alert-info    .alert-icon { color: #36b9cc; }
+
+        .alert-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); z-index: 1099;
+            opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+        }
+        .alert-overlay.show { opacity: 1; pointer-events: auto; }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let cachedFactories = null;
+        let scanTimer = null;
+        const SCAN_DELAY = 200;
+        let groupCounter = 1;
+        let refCounters = { 0: 1 };
+
+        $(document).ready(function () {
+            initModeToggle();
+            initCascadingDropdowns();
+            initDynamicButtons();
+            initBarcodeScanning();
+        });
+
+        function initModeToggle() {
+            $('input[name="storingMode"]').change(function () {
+                const isScan = $(this).val() === 'scan';
+                $('.stor-scan-mode').toggleClass('d-none', !isScan);
+                $('.stor-manual-mode').toggleClass('d-none', isScan);
+                if (!isScan) { loadFactories(); $('.stor-manual-mode .manual-dd').first().focus(); }
+                else { $('.stor-scan-mode input').first().focus(); }
+            });
+        }
+
+        function initCascadingDropdowns() {
+            $(document).on('change', '.manual-dd', function () {
+                handleDropdownChange($(this).data('idx'), $(this).data('type'));
+            });
+        }
+
+        function handleDropdownChange(idx, type) {
+            const vals = {
+                factory: $(`#storFactory_${idx}`).val(),
+                warehouse: $(`#storWarehouse_${idx}`).val(),
+                rack: $(`#storRack_${idx}`).val(),
+                shell: $(`#storShell_${idx}`).val()
+            };
+            const types = ['warehouse', 'rack', 'shell', 'bin'];
+            types.slice(types.indexOf(type) + 1).forEach(t => {
+                $(`#stor${cap(t)}_${idx}`).html('<option value="">-- Select --</option>').prop('disabled', true);
+            });
+            fetchLocationSequence(idx);
+
+            if (type === 'factory' && vals.factory) fetchDropdown(idx, 'warehouse', { factoryCode: vals.factory });
+            else if (type === 'warehouse' && vals.warehouse) fetchDropdown(idx, 'rack', { factoryCode: vals.factory, warehouseCode: vals.warehouse });
+            else if (type === 'rack' && vals.rack) fetchDropdown(idx, 'shell', { factoryCode: vals.factory, warehouseCode: vals.warehouse, rackName: vals.rack });
+            else if (type === 'shell' && vals.shell) fetchDropdown(idx, 'bin', { factoryCode: vals.factory, warehouseCode: vals.warehouse, rackName: vals.rack, shellName: vals.shell });
+        }
+
+        function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+        function fetchDropdown(idx, type, params) {
+            const $target = $(`#stor${cap(type)}_${idx}`);
+            const urls = {
+                warehouse: '/Unloading/GetWarehousesForDropdown',
+                rack: '/Unloading/GetRacksByWarehouse',
+                shell: '/Unloading/GetShellsByRack',
+                bin: '/Unloading/GetBinsByShell'
+            };
+            $target.html('<option value="">Loading...</option>').prop('disabled', false);
+            $.get(urls[type], params, function (res) {
+                if (res.success && res.data.length > 0) {
+                    $target.html('<option value="">-- Select --</option>');
+                    res.data.forEach(item => {
+                        const val = item.wareHouseCode || item.rackName || item.shellName || item.binName || item;
+                        const txt = item.wareHouseName ? `${item.wareHouseCode} - ${item.wareHouseName}` : val;
+                        $target.append(`<option value="${val}">${txt}</option>`);
+                    });
+                    $target.prop('disabled', false).focus();
+                } else { $target.html('<option value="">None Available</option>').prop('disabled', true); }
+            }).fail(() => $target.html('<option value="">Error</option>').prop('disabled', true));
+        }
+
+        function fetchLocationSequence(idx) {
+            const $gen = $(`#storingLocationGen_${idx}`);
+            const factoryCode = $(`#storFactory_${idx}`).val();
+            const warehouseCode = $(`#storWarehouse_${idx}`).val();
+            const rackName = $(`#storRack_${idx}`).val() || "";
+            const shellName = $(`#storShell_${idx}`).val() || "";
+            const binName = $(`#storBin_${idx}`).val() || "";
+            if (!factoryCode || !warehouseCode) { $gen.val('').removeClass('is-valid is-invalid'); return; }
+            $gen.val('Looking up...').removeClass('is-valid is-invalid');
+            $.get('/Unloading/GetLocationSequence', { factoryCode, warehouseCode, rackName, shellName, binName }, function (res) {
+                if (res.success) $gen.val(res.sequenceNumber).addClass('is-valid');
+                else $gen.val('Not Found').addClass('is-invalid');
+            }).fail(() => $gen.val('Error').addClass('is-invalid'));
+        }
+
+        function loadFactories() {
+            if (cachedFactories) return populateFactories();
+            $.get('/Unloading/GetFactories', function (res) { cachedFactories = res.data; populateFactories(); });
+        }
+        function populateFactories() {
+            $('.stor-manual-mode .manual-dd[data-type="factory"]').each(function () {
+                const $f = $(this); $f.find('option:not(:first)').remove();
+                cachedFactories.forEach(f => $f.append(`<option value="${f.factoryCode}">${f.factoryCode} - ${f.factoryName}</option>`));
+            });
+        }
+
+        function initDynamicButtons() {
+            $('#btnAddStorGroup').click(addGroup);
+            $(document).on('click', '.btn-remove-stor-group', function () { $(this).closest('.storing-group').remove(); updateRollCount(); });
+            $(document).on('click', '.btn-add-ref', function () { addRefRow($(this).data('group')); });
+            $(document).on('click', '.btn-remove-ref', function () { $(this).closest('.refno-row').remove(); updateRollCount(); });
+        }
+
+        function addGroup() {
+            const idx = groupCounter++;
+            refCounters[idx] = 1;
+            const isScan = $('input[name="storingMode"]:checked').val() === 'scan';
+            const html = `<div class="card mb-3 storing-group" data-idx="${idx}">
+                <div class="card-header bg-light d-flex justify-content-between">
+                    <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2 text-success"></i>Location Group ${idx + 1}</h6>
+                    <button type="button" class="btn btn-outline-danger btn-sm btn-remove-stor-group"><i class="fas fa-trash"></i></button>
+                </div>
+                <div class="card-body">
+                    <div class="stor-scan-mode ${isScan ? '' : 'd-none'}">
+                        <div class="mb-3"><label class="fw-bold">Location</label>
+                            <input type="text" class="form-control form-control-lg location-input" id="storingLocation_${idx}" placeholder="Scan barcode..."></div>
+                    </div>
+                    <div class="stor-manual-mode ${isScan ? 'd-none' : ''}">
+                        <div class="row mb-3">
+                            <div class="col"><label class="fw-bold">Factory</label><select class="form-select manual-dd" id="storFactory_${idx}" data-idx="${idx}" data-type="factory"><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Warehouse</label><select class="form-select manual-dd" id="storWarehouse_${idx}" data-idx="${idx}" data-type="warehouse" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Rack</label><select class="form-select manual-dd" id="storRack_${idx}" data-idx="${idx}" data-type="rack" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Shell</label><select class="form-select manual-dd" id="storShell_${idx}" data-idx="${idx}" data-type="shell" disabled><option value="">-- Select --</option></select></div>
+                            <div class="col"><label class="fw-bold">Bin</label><select class="form-select manual-dd" id="storBin_${idx}" data-idx="${idx}" data-type="bin" disabled><option value="">-- Select --</option></select></div>
+                        </div>
+                        <div class="mb-3"><label class="fw-bold">Generated Location</label><input type="text" class="form-control location-input bg-light" id="storingLocationGen_${idx}" readonly></div>
+                    </div>
+                    <div class="refno-container" id="storRef_${idx}">
+                        <div class="row mb-2 refno-row">
+                            <div class="col-md-10"><input type="text" class="form-control refno-input" id="storRefNo_${idx}_0" placeholder="Scan R Number..."></div>
+                            <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref d-none"><i class="fas fa-times"></i></button></div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-add-ref" data-group="${idx}"><i class="fas fa-plus"></i> Add Ref</button>
+                </div>
+            </div>`;
+            $('#storingContainer').append(html);
+            if (!isScan) populateFactories();
+            $(`#storingLocation_${idx}`).focus();
+        }
+
+        function addRefRow(groupIdx) {
+            if (!refCounters[groupIdx]) refCounters[groupIdx] = 1;
+            const rIdx = refCounters[groupIdx]++;
+            const row = `<div class="row mb-2 refno-row">
+                <div class="col-md-10"><input type="text" class="form-control refno-input" id="storRefNo_${groupIdx}_${rIdx}" placeholder="Scan R Number..."></div>
+                <div class="col-md-2"><button type="button" class="btn btn-danger btn-sm btn-remove-ref"><i class="fas fa-times"></i></button></div>
+            </div>`;
+            $(`#storRef_${groupIdx}`).append(row);
+            $(`#storRefNo_${groupIdx}_${rIdx}`).focus();
+        }
+
+        function locValue(idx) {
+            const isScan = $('input[name="storingMode"]:checked').val() === 'scan';
+            return (isScan ? $(`#storingLocation_${idx}`).val() : $(`#storingLocationGen_${idx}`).val()).trim();
+        }
+
+        // Move to the next R Number row first (add one if this is the last row).
+        // Keeps focus flowing so a bad scan never stops the operator.
+        function advanceRefNo($inp) {
+            const $next = $inp.closest('.refno-row').next('.refno-row');
+            if ($next.length) $next.find('.refno-input').focus();
+            else addRefRow($inp.closest('.card').data('idx'));
+        }
+
+        // True if this R Number is already entered in any OTHER row (any group).
+        function isDuplicateRef(value, $current) {
+            const val = value.trim().toLowerCase();
+            if (!val) return false;
+            let dup = false;
+            $('.refno-input').each(function () {
+                if (this === $current[0]) return;
+                if ($(this).val().trim().toLowerCase() === val) { dup = true; return false; }
+            });
+            return dup;
+        }
+
+        // Checks a scanned / typed Location against the Location table (SequenceNumber,
+        // ActiveStatus = 1). Green tick when it exists, red cross + warning when it doesn't.
+        function validateLocation(seq, $inp) {
+            const idx = $inp.closest('.card').data('idx');
+            $inp.removeClass('is-valid is-invalid');
+            $.get('/AccessoriesUnloading/CheckLocation', { sequenceNumber: seq })
+                .done(function (res) {
+                    if (res.success && res.exists) {
+                        $inp.removeClass('is-invalid').addClass('is-valid');
+                        $(`#storRefNo_${idx}_0`).focus();
+                    } else {
+                        $inp.removeClass('is-valid').addClass('is-invalid');
+                        showAlert(res.message || `Location '${seq}' not found.`, 'warning', 'Invalid Location');
+                    }
+                })
+                .fail(function () {
+                    $inp.removeClass('is-valid').addClass('is-invalid');
+                    showAlert('Could not check that Location. Please try again.', 'warning', 'Invalid Location');
+                });
+        }
+
+        // Central handler for every scanned / typed R Number.
+        function processRefInput($inp) {
+            const v = $inp.val().trim();
+            updateRollCount();
+            if (v.length < 1) return;
+
+            const idx = $inp.closest('.storing-group').data('idx');
+            const isScan = $('input[name="storingMode"]:checked').val() === 'scan';
+
+            // 1) A valid Location is required before any R Number can be added to this group.
+            const loc = locValue(idx);
+            const $locInput = isScan ? $(`#storingLocation_${idx}`) : $(`#storingLocationGen_${idx}`);
+            const locOk = loc && loc !== 'Not Found' && loc !== 'Error' && loc !== 'Looking up...' && !$locInput.hasClass('is-invalid');
+            if (!locOk) {
+                $inp.val('').removeClass('is-valid is-invalid').next('.validation-icon').remove();
+                updateRollCount();
+                showAlert('Please scan or select a valid Location before adding R Numbers.', 'warning', 'Location Required');
+                (isScan ? $(`#storingLocation_${idx}`) : $(`#storFactory_${idx}`)).focus();
+                return;
+            }
+
+            // 2) Block duplicates — same R Number scanned/typed more than once.
+            if (isDuplicateRef(v, $inp)) {
+                $inp.val('').removeClass('is-valid is-invalid').next('.validation-icon').remove();
+                updateRollCount();
+                showAlert(`R Number '${v}' is already added.`, 'warning', 'Duplicate R Number');
+                $inp.focus();
+                return;
+            }
+
+            // All good — move on and check the number silently in the background.
+            advanceRefNo($inp);
+            validateRefNo(v, $inp);
+        }
+
+        function initBarcodeScanning() {
+            $(document).on('input', '.location-input:not([readonly])', function () {
+                clearTimeout(scanTimer);
+                const $inp = $(this);
+                scanTimer = setTimeout(function () {
+                    const v = $inp.val().trim();
+                    if (v.length < 1) { $inp.removeClass('is-valid is-invalid'); return; }
+                    validateLocation(v, $inp);
+                }, SCAN_DELAY);
+            });
+
+            $(document).on('input', '.refno-input', function () {
+                clearTimeout(scanTimer);
+                const $inp = $(this);
+                scanTimer = setTimeout(function () { processRefInput($inp); }, SCAN_DELAY);
+            });
+
+            $(document).on('keydown', '.location-input:not([readonly])', function (e) {
+                if (e.key === 'Enter') {
+                    clearTimeout(scanTimer);
+                    const $inp = $(this); const v = $inp.val().trim();
+                    if (v.length < 1) { $inp.removeClass('is-valid').addClass('is-invalid'); return; }
+                    validateLocation(v, $inp);
+                }
+            });
+
+            $(document).on('keydown', '.refno-input', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault(); clearTimeout(scanTimer);
+                    processRefInput($(this));
+                }
+            });
+        }
+
+        // SILENT background check. It only marks the field (green tick / red cross) and
+        // never pulls focus or shows a popup — so scanning or manual typing is never
+        // interrupted. Not-found R Numbers are held back and reported only at Save time.
+        function validateRefNo(seq, $el) {
+            $el.next('.validation-icon').remove();
+            $.get('/AccessoriesUnloading/CheckItemStatus', { sequenceNumber: seq })
+                .done(function (res) {
+                    if (res.success && res.canProcess) {
+                        $el.removeClass('is-invalid').addClass('is-valid');
+                        $el.after('<span class="validation-icon text-success ms-2"><i class="fas fa-check-circle"></i></span>');
+                    } else {
+                        $el.removeClass('is-valid').addClass('is-invalid');
+                        $el.after('<span class="validation-icon text-danger ms-2"><i class="fas fa-times-circle"></i></span>');
+                    }
+                })
+                .fail(function () {
+                    $el.removeClass('is-valid').addClass('is-invalid');
+                    $el.after('<span class="validation-icon text-danger ms-2"><i class="fas fa-times-circle"></i></span>');
+                });
+        }
+
+        function updateRollCount() {
+            let count = 0;
+            $('.refno-input').each(function () { if ($(this).val().trim() !== '') count++; });
+            $('#storingRollCount').val(count);
+        }
+
+        function saveStoring() {
+            const pairs = [];
+            const notFoundRefs = [];
+            let missingLocation = false;
+
+            $('.storing-group').each(function () {
+                const idx = $(this).data('idx');
+                const loc = locValue(idx);
+                const $locInput = $(this).find('.location-input:visible').first();
+                const locOk = loc && loc !== 'Not Found' && loc !== 'Error' && loc !== 'Looking up...' && !$locInput.hasClass('is-invalid');
+                if (!locOk) { missingLocation = true; $(this).find('.location-input').addClass('is-invalid'); }
+
+                $(`#storRef_${idx} .refno-row`).each(function () {
+                    const $ref = $(this).find('.refno-input');
+                    const refNo = $ref.val().trim();
+                    if (!refNo) return;
+                    if ($ref.hasClass('is-invalid')) { notFoundRefs.push(refNo); return; } // held back until now
+                    if (locOk) pairs.push({ Location: loc, ReferenceNumber: refNo });
+                });
+            });
+
+            // The not-found error appears ONLY here, at Save time. These rows stay on
+            // screen (marked red) until the operator removes or fixes them and saves again.
+            if (notFoundRefs.length > 0)
+                return showAlert('Not found — remove or fix these before saving: ' + notFoundRefs.join(', '), 'danger', 'Item(s) Not Found');
+            if (missingLocation)
+                return showAlert('Please select or scan a Location for every group before saving.', 'danger');
+            if (pairs.length === 0)
+                return showAlert('Add at least one item before saving.', 'danger');
+
+            const payload = { RollCount: pairs.length, LocationRefNoPairs: pairs };
+            showAlert('Processing...', 'info');
+            $.ajax({
+                url: '/AccessoriesUnloading/BulkUpdateStoring',
+                type: 'POST',
+                contentType: 'application/json',
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                data: JSON.stringify(payload),
+                success: res => {
+                    if (res.success) { showAlert(res.message, 'success'); resetForm(); }
+                    else showAlert(res.message, 'danger');
+                },
+                error: () => showAlert('Server error occurred.', 'danger')
+            });
+        }
+
+        function resetForm() {
+            $('.storing-group:not(:first)').remove();
+            const $first = $('.storing-group:first');
+            $first.find('.location-input').val('').removeClass('is-valid is-invalid');
+            $first.find('.refno-container .refno-row:not(:first)').remove();
+            $first.find('.refno-input').val('').removeClass('is-valid is-invalid');
+            $first.find('.validation-icon').remove();
+            $first.find('.manual-dd[data-type="factory"]').val('');
+            updateRollCount();
+            groupCounter = 1; refCounters = { 0: 1 };
+        }
+
+        // ===== Centered notification — matches Factory Management screen =====
+        // Single alert at a time so rapid scanning never stacks popups.
+        function showAlert(message, type, title = '') {
+            $('.alert-notification').remove();
+
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+
+            switch (type) {
+                case 'success':
+                    iconClass = 'fas fa-check-circle';
+                    title = title || 'Success!';
+                    break;
+                case 'danger':
+                    iconClass = 'fas fa-times-circle';
+                    title = title || 'Error!';
+                    break;
+                case 'warning':
+                    iconClass = 'fas fa-exclamation-triangle';
+                    title = title || 'Warning!';
+                    break;
+                default:
+                    iconClass = 'fas fa-info-circle';
+                    title = title || 'Info';
+            }
+
+            if ($('.alert-overlay').length === 0) $('body').append('<div class="alert-overlay"></div>');
+
+            const alertHtml = `
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon"><i class="${iconClass}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>`;
+
+            $('body').append(alertHtml);
+            $('.alert-overlay').addClass('show');
+            setTimeout(() => $(`#${alertId}`).addClass('show'), 10);
+
+            // Success and warning (duplicate / missing-location) auto-close.
+            // Errors appear only at Save time, so they stay until the operator closes them.
+            if (type === 'success') setTimeout(() => removeAlert(alertId), 5000);
+            else if (type === 'warning') setTimeout(() => removeAlert(alertId), 3000);
+        }
+
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+                setTimeout(() => {
+                    alertElement.remove();
+                    if ($('.alert-notification').length === 0) $('.alert-overlay').remove();
+                }, 300);
+            }
+        }
+    </script>
+}

@@ -1,0 +1,4004 @@
+﻿@model IEnumerable<StoresManagementSystem.Models.Issuing>
+@{
+    ViewData["Title"] = "Fabric Issue";
+    var userFactoryCode = ViewBag.UserFactoryCode as string ?? "";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Fabric Issue</h1>
+            <!-- Home Icon -->
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div id="alertContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; min-width: 350px;"></div>
+
+    <!-- Main Card -->
+    <div class="card border-0 shadow-lg overflow-hidden">
+        <div class="card-header bg-white py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-exchange-alt me-2"></i>Fabric Issue - Same Factory Transfer
+            </h6>
+        </div>
+        <div class="card-body p-4">
+            <form id="issuingForm">
+                @Html.AntiForgeryToken()
+                <div class="row">
+                    <!-- From Factory -->
+                    <div class="col-md-6 mb-3">
+                        <label for="FromFactoryCode" class="form-label fw-bold">From Factory <span class="text-danger">*</span></label>
+                        <select class="form-select" id="FromFactoryCode" name="FromFactoryCode" required disabled="@(!string.IsNullOrEmpty(userFactoryCode))">
+                            <option value="">-- Select Factory --</option>
+                            @if (ViewBag.Factories != null)
+                            {
+                                @foreach (var factory in ViewBag.Factories)
+                                {
+                                    <option value="@factory.FactoryCode" selected="@(factory.FactoryCode == userFactoryCode)">@factory.FactoryName</option>
+                                }
+                            }
+                        </select>
+                        @if (!string.IsNullOrEmpty(userFactoryCode))
+                        {
+                            <small class="text-muted"><i class="fas fa-lock me-1"></i>Locked to your logged-in factory</small>
+                        }
+                    </div>
+
+                    <!-- To Warehouse -->
+                    <div class="col-md-6 mb-3">
+                        <label for="ToWarehouseCode" class="form-label fw-bold">To Warehouse <span class="text-danger">*</span></label>
+                        <select class="form-select" id="ToWarehouseCode" name="ToWarehouseCode" required disabled>
+                            <option value="">-- Select Warehouse --</option>
+                        </select>
+                        <!-- Hidden field for ToFactoryCode - will be "0" for same factory transfer -->
+                        <input type="hidden" name="ToFactoryCode" id="ToFactoryCode" value="0" />
+                    </div>
+
+                    <!-- Transaction Order ID -->
+                    <div class="col-md-6 mb-3">
+                        <label for="TransactionOrderId" class="form-label fw-bold">Transaction Order ID</label>
+                        <input type="text" class="form-control" id="TransactionOrderId" name="TransactionOrderId"
+                               value="@ViewBag.NextTransactionId" readonly>
+                    </div>
+
+                    <!-- Transaction Date -->
+                    <div class="col-md-6 mb-3">
+                        <label for="TransactionDate" class="form-label fw-bold">Transaction Date <span class="text-danger">*</span></label>
+                        <input type="datetime-local" class="form-control" id="TransactionDate" name="TransactionDate"
+                               value="@ViewBag.TodayDate" required>
+                    </div>
+
+                </div>
+
+                <!-- Submit Button -->
+                <div class="d-flex justify-content-end">
+                    <button type="button" class="btn btn-outline-secondary me-2" onclick="resetForm()">
+                        <i class="fas fa-times me-1"></i> Cancel
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="submitIssuing()">
+                        <span id="submitButtonText">Submit Issue</span>
+                        <span id="submitButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MRN Filter Section -->
+    <div class="card border-0 shadow-lg overflow-hidden mt-4">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <div>
+                <h6 class="m-0 font-weight-bold text-info">
+                    <i class="fas fa-filter me-2"></i>MRN Filter
+                </h6>
+            </div>
+            <div class="d-flex">
+                <div class="col-md-3 me-2">
+                    <label for="mrnFilterFactory" class="form-label form-label-sm">Factory</label>
+                    <select class="form-select form-select-sm" id="mrnFilterFactory">
+                        <option value="">-- All Factories --</option>
+                        @if (ViewBag.Factories != null)
+                        {
+                            @foreach (var factory in ViewBag.Factories)
+                            {
+                                <option value="@factory.FactoryCode">@factory.FactoryName</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 me-2">
+                    <label for="mrnFilterFromDate" class="form-label form-label-sm">From Date</label>
+                    <input type="date" id="mrnFilterFromDate" class="form-control form-control-sm" placeholder="From Date">
+                </div>
+                <div class="col-md-3 me-2">
+                    <label for="mrnFilterToDate" class="form-label form-label-sm">To Date</label>
+                    <input type="date" id="mrnFilterToDate" class="form-control form-control-sm" placeholder="To Date">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="button" class="btn btn-sm btn-info w-100" onclick="applyMRNFilter()">
+                        <i class="fas fa-search me-1"></i> Filter MRN
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="mrnTable" width="100%" cellspacing="0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">MRN No</th>
+                            <th>MRN Date</th>
+                            <th>Factory</th>
+                            <th>PO</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-3">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Please select a factory and/or date range and click "Filter MRN" to load records
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Issuing History (same factory) -->
+    <div class="card border-0 shadow-lg overflow-hidden mt-4">
+        <div class="card-header bg-white py-3 d-flex flex-row align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-history me-2"></i>Issuing History - Same Factory</h6>
+            <div class="d-flex">
+                <div class="me-2">
+                    <label for="issueHistFactory" class="form-label form-label-sm">Factory</label>
+                    <select class="form-select form-select-sm" id="issueHistFactory">
+                        <option value="">-- All Factories --</option>
+                        @if (ViewBag.Factories != null)
+                        {
+                            @foreach (var factory in ViewBag.Factories)
+                            {
+                                <option value="@factory.FactoryCode">@factory.FactoryName</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="me-2">
+                    <label for="issueHistFromDate" class="form-label form-label-sm">From Date</label>
+                    <input type="date" id="issueHistFromDate" class="form-control form-control-sm">
+                </div>
+                <div class="me-2">
+                    <label for="issueHistToDate" class="form-label form-label-sm">To Date</label>
+                    <input type="date" id="issueHistToDate" class="form-control form-control-sm">
+                </div>
+                <div class="me-2">
+                    <label for="issueHistSearch" class="form-label form-label-sm">Transaction ID</label>
+                    <input type="text" id="issueHistSearch" class="form-control form-control-sm" placeholder="TRN...">
+                </div>
+                <div class="d-flex align-items-end">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="loadIssuingData()"><i class="fas fa-search me-1"></i> Filter</button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="issuingTable" width="100%" cellspacing="0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Transaction ID</th>
+                            <th>From Factory</th>
+                            <th>To Warehouse</th>
+                            <th>Date</th>
+                            <th>Created By</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="6" class="text-center text-muted py-3">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Issuing Details Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="issuingDetailsModal" tabindex="-1" aria-labelledby="issuingDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="issuingDetailsModalLabel">Issuing Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="issuingDetailsTable" width="100%" cellspacing="0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Roll Barcode</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>Quality</th>
+                                <th>Colour</th>
+                                <th>Quantity</th>
+                                <th>Created Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MRN Details Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="mrnDetailsModal" tabindex="-1" aria-labelledby="mrnDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title" id="mrnDetailsModalLabel">MRN Details - Location Scanning</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Item Selection Section -->
+                <div class="card mb-4 border-primary">
+                    <div class="card-header bg-light-primary d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">
+                            <i class="fas fa-list-check me-2"></i>Select Items to Issue
+                        </h6>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="validateAndShowScanning()">
+                            <i class="fas fa-arrow-right me-1"></i> Continue to Scanning
+                        </button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" id="mrnItemsTable" width="100%" cellspacing="0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="50px">
+                                            <input type="checkbox" id="selectAllItemsCheckbox" onchange="toggleSelectAllItems()">
+                                        </th>
+                                        <th>PO</th>
+                                        <th>Item Code</th>
+                                        <th>Item Name</th>
+                                        <th>Quality</th>
+                                        <th>Color</th>
+                                        <th>Order Qty</th>
+                                        <th>Balance Received</th>
+                                        <th>Previously Issued</th>
+                                        <th>Requested Qty</th>
+                                        <th>Scanned Qty</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Data will be populated by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scanning Section -->
+                <div class="card mb-4 border-info" id="scanningCard" style="display: none;">
+                    <div class="card-header bg-light-info d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">
+                            <i class="fas fa-barcode me-2"></i>Roll Scanning
+                        </h6>
+                        <span class="badge bg-success py-2 px-3" id="scanTotalBadge">Total Scanned: 0 roll(s) | 0.00 MTS</span>
+                    </div>
+                    <div class="card-body">
+                        <div id="scanningSections">
+                            <!-- Location sections will be dynamically added here -->
+                        </div>
+
+                        <div class="mt-3 d-flex justify-content-end">
+                            <button type="button" class="btn btn-outline-secondary me-2" data-bs-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-info" id="processScanBtn" onclick="processScannedItems()">
+                                <span id="processButtonText">Process Scanned Items</span>
+                                <span id="processButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                            </button>
+                            <button type="button" class="btn btn-success ms-2" id="downloadPKListBtn" style="display: none;" onclick="downloadPKList()">
+                                <i class="fas fa-file-pdf me-1"></i> Download PKList
+                            </button>
+                            <button type="button" class="btn btn-warning ms-2" id="downloadDispatchBtn" style="display: none;" onclick="downloadDispatchNote()">
+                                <i class="fas fa-file-pdf me-1"></i> Download Dispatch Note
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Roll Details Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="rollDetailsModal" tabindex="-1" aria-labelledby="rollDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title" id="rollDetailsModalLabel">
+                    <i class="fas fa-barcode me-2"></i>Roll Details
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="rollDetailsTable" width="100%" cellspacing="0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Roll Barcode</th>
+                                <th>Lot No</th>
+                                <th>Quantity</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PKList Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="pkListModal" tabindex="-1" aria-labelledby="pkListModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="pkListModalLabel">
+                    <i class="fas fa-file-pdf me-2"></i>PKList Preview
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="pkListContent">
+                    <!-- PKList content will be generated here -->
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-success" onclick="printPKList()">
+                    <i class="fas fa-print me-1"></i> Print / Save PDF
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dispatch Note Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="dispatchModal" tabindex="-1" aria-labelledby="dispatchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title" id="dispatchModalLabel">
+                    <i class="fas fa-file-pdf me-2"></i>Dispatch Note Preview
+                </h5>
+                <button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="dispatchContent">
+                    <!-- Dispatch Note content will be generated here -->
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-warning" onclick="printDispatchNote()">
+                    <i class="fas fa-print me-1"></i> Print / Save PDF
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Split Fabric Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitFabricModal" tabindex="-1" aria-labelledby="splitFabricModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title" id="splitFabricModalLabel">
+                    <i class="fas fa-cut me-2"></i>Split Fabric
+                </h5>
+                <button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Scan fabric roll barcodes to split fabric quantities. The system will automatically populate the QtyMTS value from the InvoiceItemDetails table.
+                </div>
+
+                <div class="mb-3">
+                    <label for="splitBarcode" class="form-label fw-bold">Fabric Roll Barcode</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="splitBarcode" placeholder="Scan fabric roll barcode">
+                        <button class="btn btn-outline-secondary" type="button" onclick="focusSplitBarcode()">
+                            <i class="fas fa-barcode"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="splitFabricTable" width="100%" cellspacing="0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Barcode</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>Quality</th>
+                                <th>Color</th>
+                                <th>QtyMTS</th>
+                                <th>NoCount</th>
+                                <th>Split Qty</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Split Results Section (Hidden by default) -->
+                <div class="mt-4" id="splitResultsSection" style="display: none;">
+                    <div class="card border-success">
+                        <div class="card-header bg-light-success">
+                            <h6 class="mb-0">
+                                <i class="fas fa-check-circle me-2"></i>Split Results
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0" id="splitResultsTable" width="100%" cellspacing="0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Parent Barcode</th>
+                                            <th>Child Barcode</th>
+                                            <th>Split Qty</th>
+                                            <th>Remaining Qty</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Data will be populated by JavaScript -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 d-flex justify-content-end">
+                    <button type="button" class="btn btn-outline-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-warning" onclick="processSplitFabric()">
+                        <span id="splitButtonText">Process Split</span>
+                        <span id="splitButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                    </button>
+                    <button type="button" class="btn btn-success ms-2" id="printBarcodesBtn" style="display: none;" onclick="printSplitFabricBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print Barcodes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Split Fabric Barcode Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitFabricBarcodeModal" tabindex="-1" aria-labelledby="splitFabricBarcodeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="splitFabricBarcodeModalLabel">
+                    <i class="fas fa-barcode me-2"></i>Split Fabric Barcodes
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3 text-end">
+                    <button type="button" class="btn btn-primary" onclick="printSplitFabricBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print All Barcodes
+                    </button>
+                </div>
+                <div id="splitFabricBarcodeContainer" class="d-flex flex-wrap justify-content-center gap-4"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Split Accessories Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitAccessoryModal" tabindex="-1" aria-labelledby="splitAccessoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title" id="splitAccessoryModalLabel">
+                    <i class="fas fa-cut me-2"></i>Split Accessories
+                </h5>
+                <button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Scan the accessory Ref No, enter the Split Qty, then click <strong>+</strong> to add it below.
+                </div>
+
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-md-2">
+                        <label for="splitAccRefNo" class="form-label fw-bold">Ref No</label>
+                        <input type="text" class="form-control" id="splitAccRefNo" placeholder="Scan Ref No">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold">Item Code</label>
+                        <input type="text" class="form-control" id="splitAccItemCode" readonly>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold">Item Name</label>
+                        <input type="text" class="form-control" id="splitAccItemName" readonly>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label fw-bold">Color</label>
+                        <input type="text" class="form-control" id="splitAccColor" readonly>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label fw-bold">Size</label>
+                        <input type="text" class="form-control" id="splitAccSize" readonly>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label fw-bold">Avail Qty</label>
+                        <input type="text" class="form-control" id="splitAccAvailQty" readonly>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold">Split Qty</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="splitAccSplitQty" min="0" step="0.01" placeholder="0.00">
+                            <button class="btn btn-success" type="button" onclick="addSplitAccessoryEntry()" title="Add">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="splitAccessoryTable" width="100%" cellspacing="0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Ref No</th>
+                                <th>Item Code</th>
+                                <th>Item Name</th>
+                                <th>Color</th>
+                                <th>Size</th>
+                                <th>Avail Qty</th>
+                                <th>Split Qty</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr id="splitAccEmptyRow"><td colspan="8" class="text-center text-muted py-3">No accessories added yet</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Split Results Section (Hidden by default) -->
+                <div class="mt-4" id="splitAccResultsSection" style="display: none;">
+                    <div class="card border-success">
+                        <div class="card-header bg-light-success">
+                            <h6 class="mb-0">
+                                <i class="fas fa-check-circle me-2"></i>Split Results
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0" id="splitAccResultsTable" width="100%" cellspacing="0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Parent Ref No</th>
+                                            <th>Child Ref No</th>
+                                            <th>Split Qty</th>
+                                            <th>Remaining Qty</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Split History -->
+                <div class="mt-4">
+                    <button type="button" class="btn btn-link p-0" onclick="toggleSplitAccessoryHistory()">
+                        <i class="fas fa-history me-1"></i> <span id="splitAccHistoryToggleText">Split History</span>
+                    </button>
+                    <div id="splitAccHistorySection" style="display: none;" class="mt-2">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0" id="splitAccHistoryTable" width="100%" cellspacing="0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Parent Ref No</th>
+                                        <th>Child Ref No</th>
+                                        <th>Item Code</th>
+                                        <th>Split Qty</th>
+                                        <th>Remaining Qty</th>
+                                        <th>By</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 d-flex justify-content-end">
+                    <button type="button" class="btn btn-outline-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-warning" onclick="processSplitAccessories()">
+                        <span id="splitAccButtonText">Confirm</span>
+                        <span id="splitAccButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                    </button>
+                    <button type="button" class="btn btn-success ms-2" id="printAccBarcodesBtn" style="display: none;" onclick="printSplitAccessoryBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Split Accessories Barcode Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="splitAccessoryBarcodeModal" tabindex="-1" aria-labelledby="splitAccessoryBarcodeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="splitAccessoryBarcodeModalLabel">
+                    <i class="fas fa-barcode me-2"></i>Split Accessories Barcodes
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3 text-end">
+                    <button type="button" class="btn btn-primary" onclick="printSplitAccessoryBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print All Barcodes
+                    </button>
+                </div>
+                <div id="splitAccessoryBarcodeContainer" class="d-flex flex-wrap justify-content-center gap-4 accessory-barcode-scope"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Over-scanning Warning Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="overScanningWarningModal" tabindex="-1" aria-labelledby="overScanningWarningModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title" id="overScanningWarningModalLabel">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Over-scanning Warning
+                </h5>
+                <button type="button" class="btn-close btn-close-dark" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Over-scanning Detected!</strong>
+                </div>
+                <p>You are about to scan more quantity than requested. This is allowed but will be marked as over-scanned.</p>
+                <div class="mt-3">
+                    <button type="button" class="btn btn-warning" onclick="confirmOverScanning()">
+                        <i class="fas fa-check me-1"></i> Allow Over-scanning
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+        <style>
+            :root {
+                --primary-color: #4e73df;
+                --secondary-color: #1cc88a;
+                --danger-color: #e74a3b;
+                --info-color: #36b9cc;
+                --warning-color: #f6c23e;
+                --success-color: #1cc88a;
+            }
+
+            .bg-gradient-primary {
+                background: linear-gradient(135deg, var(--primary-color) 0%, #224abe 100%);
+            }
+
+            .bg-light-info {
+                background-color: rgba(54, 185, 204, 0.1) !important;
+            }
+
+            .bg-light-primary {
+                background-color: rgba(78, 115, 223, 0.1) !important;
+            }
+
+            .bg-light-success {
+                background-color: rgba(28, 200, 138, 0.1) !important;
+            }
+
+            .table-hover tbody tr:hover {
+                background-color: rgba(78, 115, 223, 0.05);
+            }
+
+            .form-control:focus, .form-select:focus {
+                border-color: var(--primary-color);
+                box-shadow: 0 0 0 0.25rem rgba(78, 115, 223, 0.25);
+            }
+
+            /* Alert styles */
+            .alert-notification {
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%) scale(0.8);
+                z-index: 1100;
+                min-width: 400px;
+                max-width: 80%;
+                border-radius: 0.75rem;
+                border-left: 4px solid;
+                box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+                padding: 1.5rem;
+                opacity: 0;
+                transition: all 0.3s ease;
+                display: flex;
+                align-items: center;
+            }
+
+                .alert-notification.show {
+                    opacity: 1;
+                    transform: translate(-50%, -50%) scale(1);
+                }
+
+                .alert-notification .alert-icon {
+                    font-size: 2rem;
+                    margin-right: 1.25rem;
+                    flex-shrink: 0;
+                }
+
+                .alert-notification .alert-content {
+                    flex-grow: 1;
+                }
+
+                .alert-notification .alert-title {
+                    font-weight: bold;
+                    margin-bottom: 0.5rem;
+                    font-size: 1.25rem;
+                }
+
+                .alert-notification .alert-message {
+                    font-size: 1rem;
+                    line-height: 1.5;
+                }
+
+                .alert-notification .btn-close {
+                    margin-left: 1rem;
+                    flex-shrink: 0;
+                    align-self: flex-start;
+                }
+
+                /* Alert Type Colors */
+                .alert-notification.alert-success {
+                    border-left-color: var(--secondary-color);
+                    background-color: white;
+                    color: #155724;
+                }
+
+                .alert-notification.alert-danger {
+                    border-left-color: var(--danger-color);
+                    background-color: white;
+                    color: #721c24;
+                }
+
+                .alert-notification.alert-warning {
+                    border-left-color: var(--warning-color);
+                    background-color: white;
+                    color: #856404;
+                }
+
+                .alert-notification.alert-info {
+                    border-left-color: var(--info-color);
+                    background-color: white;
+                    color: #0c5460;
+                }
+
+                /* Alert Icon Colors */
+                .alert-notification.alert-success .alert-icon {
+                    color: var(--secondary-color);
+                }
+
+                .alert-notification.alert-danger .alert-icon {
+                    color: var(--danger-color);
+                }
+
+                .alert-notification.alert-warning .alert-icon {
+                    color: var(--warning-color);
+                }
+
+                .alert-notification.alert-info .alert-icon {
+                    color: var(--info-color);
+                }
+
+            .alert-overlay {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background-color: rgba(0, 0, 0, 0.5);
+                z-index: 1099;
+                opacity: 0;
+                transition: opacity 0.3s ease;
+                pointer-events: none;
+            }
+
+                .alert-overlay.show {
+                    opacity: 1;
+                    pointer-events: auto;
+                }
+
+            /* Scanning styles */
+            .location-section {
+                animation: fadeIn 0.3s ease-in;
+            }
+
+            @@keyframes fadeIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(-10px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            .roll-scanning-area {
+                min-height: 150px;
+            }
+
+            .scanned-rolls .list-group-item {
+                transition: all 0.2s ease;
+            }
+
+                .scanned-rolls .list-group-item:hover {
+                    background-color: rgba(54, 185, 204, 0.1);
+                }
+
+            .location-barcode.is-valid {
+                background-color: rgba(28, 200, 138, 0.1);
+                border-color: var(--secondary-color);
+            }
+
+            .roll-barcode.is-valid {
+                background-color: rgba(54, 185, 204, 0.1);
+                border-color: var(--info-color);
+            }
+
+            .roll-barcode.is-invalid {
+                border-color: var(--danger-color);
+                background-image: none;
+            }
+
+            .selected-item-row {
+                background-color: rgba(78, 115, 223, 0.1);
+            }
+
+            .scanning-pending {
+                background-color: rgba(255, 193, 7, 0.1);
+                border-color: var(--warning-color);
+            }
+
+            /* Status badge styles */
+            .badge-exact {
+                background-color: var(--success-color) !important;
+            }
+
+            .badge-under {
+                background-color: var(--warning-color) !important;
+            }
+
+            .badge-over {
+                background-color: var(--info-color) !important;
+            }
+
+            /* PKList Styles */
+            .pklist-container {
+                font-family: Arial, sans-serif;
+                padding: 20px;
+            }
+
+            .pklist-header h3 {
+                font-weight: bold;
+                margin-bottom: 20px;
+            }
+
+            .pklist-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-bottom: 20px;
+            }
+
+                .pklist-table th, .pklist-table td {
+                    border: 1px solid #000;
+                    padding: 8px;
+                    text-align: left;
+                }
+
+                .pklist-table th {
+                    background-color: #f2f2f2;
+                    font-weight: bold;
+                }
+
+            /* Dispatch Note Styles */
+            .dispatch-container {
+                font-family: Arial, sans-serif;
+                padding: 20px;
+            }
+
+            .dispatch-header h3 {
+                font-weight: bold;
+                margin-bottom: 20px;
+            }
+
+            .dispatch-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-bottom: 20px;
+            }
+
+                .dispatch-table th, .dispatch-table td {
+                    border: 1px solid #000;
+                    padding: 8px;
+                    text-align: left;
+                }
+
+                .dispatch-table th {
+                    background-color: #f2f2f2;
+                    font-weight: bold;
+                }
+
+            /* Letterhead: icon left, title centered, full logo + "Powered by" right */
+            .doc-letterhead {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 10px;
+            }
+            .doc-letterhead img {
+                height: 40px;
+                width: auto;
+            }
+            .doc-letterhead h3, .doc-letterhead h4 {
+                margin: 0;
+                flex: 1;
+                text-align: center;
+            }
+            .doc-logo-right {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
+            }
+            .doc-powered-by {
+                text-align: center;
+                font-size: 9px;
+                font-style: italic;
+                color: #888;
+            }
+
+            /* Add a class to hide print-time elements */
+            .print-time {
+                display: inline;
+            }
+
+            /* Barcode Print Styles - 6cm x 4cm Format (Fabric split).
+               Layout mirrors the fixed Fabric barcode in Views/Invoice/Index.cshtml
+               and Views/Issuing/Split.cshtml: item code+name on top, barcode alone,
+               factory/ref-no/date row, then details grid with Invoice/Buyer/PO/Supplier
+               each full-width and wrapping up to 2 lines instead of being cut off. */
+            .barcode-item { width: 60mm; height: 40mm; border: 1px solid #ccc; border-radius: 2px; padding: 1mm; margin-bottom: 5mm; background-color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; font-family: Arial, sans-serif; font-size: 8pt; line-height: 1.1; box-sizing: border-box; overflow: hidden; position: relative; }
+
+            .fabric-top-section { display: flex; align-items: center; justify-content: center; padding: 0.5mm 0; border-bottom: 0.5px solid #333; height: 6.5mm; flex-shrink: 0; overflow: hidden; box-sizing: border-box; }
+            .fabric-item-header { display: flex; align-items: center; justify-content: center; gap: 1mm; width: 100%; font-weight: 700; flex-wrap: nowrap; }
+            .fabric-item-code { background: #f0f0f0; padding: 0.15mm 0.9mm; border-radius: 1mm; font-weight: 800; font-size: 6.5pt; color: #000; white-space: nowrap; flex-shrink: 0; }
+            .fabric-item-name { font-weight: 700; font-size: 6pt; color: #1a1a1a; flex: 1 1 auto; min-width: 0; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .sequence-number { font-weight: 800; color: #000; font-size: 7.5pt; flex-shrink: 0; }
+
+            .barcode-content { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 6.5mm; flex-shrink: 0; margin: 0.1mm 0; }
+
+            .barcode-container { width: 54mm; height: 6mm; display: flex; justify-content: center; align-items: center; flex-shrink: 0; overflow: hidden; box-sizing: border-box; }
+            .barcode-container canvas { width: 100%; height: 100%; }
+
+            .barcode {
+                max-width: 100%;
+                max-height: 100%;
+                width: auto !important;
+                height: auto !important;
+                object-fit: contain;
+            }
+
+            .fabric-footer-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.1mm 0 0.15mm 0; border-top: 0.5px solid #333; border-bottom: 0.5px solid #333; height: 2.5mm; flex-shrink: 0; font-size: 7pt; font-weight: 600; }
+            .fabric-factory-code { font-weight: 800; color: #000; font-size: 7.5pt; }
+            .fabric-invoice-date { font-weight: 600; color: #333; font-size: 6.5pt; }
+
+            .item-details { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0; font-size: 6pt; text-align: left; flex: 1; min-height: 0; overflow: hidden; padding-top: 0.15mm; }
+
+            .detail-row { display: flex; align-items: baseline; padding: 0.15mm 0.3mm; line-height: 1.35; overflow: hidden; white-space: nowrap; }
+            .detail-row:nth-child(odd) { padding-right: 0.6mm; }
+
+            .detail-row-full { grid-column: 1 / -1; display: flex; align-items: baseline; line-height: 1.35; padding: 0.15mm 0.3mm; white-space: normal; }
+
+            .detail-label { font-weight: normal; min-width: 4.5mm; color: #000; flex-shrink: 0; font-size: 5.5pt; }
+
+            .detail-value { flex: 1; color: #000; overflow: hidden; text-overflow: ellipsis; font-size: 6pt; font-weight: 700; }
+
+            .detail-value-full { flex: 1; color: #000; font-size: 6pt; font-weight: 700; line-height: 1.25; white-space: normal; word-break: break-word; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.6em; }
+
+            /* Split Accessories barcode - mirrors the full Accessories barcode
+               (Views/Accessories/Index.cshtml): Invoice/Buyer/PO/Supplier full-width,
+               Colour/Size/Batch/Cont/Qty in a 6-column grid. Scoped so it doesn't
+               collide with the bare Fabric classes above, which share this page. */
+            .accessory-barcode-scope .barcode-item { width: 60mm; height: 48mm; overflow: hidden; border: 1px solid #ccc; border-radius: 2px; padding: 1.5mm 1.5mm 1mm 1.5mm; margin-bottom: 5mm; background-color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; font-family: Arial, sans-serif; font-size: 8.5pt; line-height: 1.15; box-sizing: border-box; position: relative; }
+            .accessory-barcode-scope .barcode-top-section { display: flex; align-items: center; justify-content: center; padding-bottom: 0.5mm; border-bottom: 0.5px solid #333; min-height: 6.5mm; flex-shrink: 0; }
+            .accessory-barcode-scope .item-header { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; font-weight: 700; font-size: 10pt; flex-wrap: nowrap; }
+            .accessory-barcode-scope .item-code { background: #f0f0f0; padding: 0.3mm 1.5mm; border-radius: 1mm; font-weight: 800; font-size: 10.5pt; color: #000; white-space: nowrap; flex-shrink: 0; }
+            .accessory-barcode-scope .item-name { font-weight: 700; font-size: 9.5pt; color: #1a1a1a; max-width: 38mm; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; max-height: 2.4em; word-wrap: break-word; white-space: normal; }
+            .accessory-barcode-scope .barcode-section { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 10mm; flex-shrink: 0; padding: 0.3mm 0; }
+            .accessory-barcode-scope .barcode-svg-container { width: 54mm; height: 8.5mm; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+            .accessory-barcode-scope .barcode-svg-container svg, .accessory-barcode-scope .barcode-svg-container canvas { width: 100%; height: 100%; }
+            .accessory-barcode-scope .barcode-footer-section { display: flex; align-items: center; justify-content: center; padding: 0.3mm 0 0.5mm 0; border-top: 0.5px solid #333; border-bottom: 0.5px solid #333; height: 4.5mm; flex-shrink: 0; }
+            .accessory-barcode-scope .invoice-info-row { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 8.5pt; font-weight: 600; }
+            .accessory-barcode-scope .factory-code { font-weight: 800; color: #000; font-size: 9pt; }
+            .accessory-barcode-scope .sequence-number { font-weight: 800; color: #000; font-size: 9pt; background-color: transparent; padding: 0; border-radius: 0; min-width: 0; }
+            .accessory-barcode-scope .invoice-date { font-weight: 600; color: #333; font-size: 8pt; }
+            .accessory-barcode-scope .item-details-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; font-size: 7.5pt; flex: 1; min-height: 0; overflow: hidden; padding-top: 0.5mm; }
+            .accessory-barcode-scope .detail-cell-full { grid-column: 1 / -1; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; white-space: normal; align-items: flex-start; }
+            .accessory-barcode-scope .detail-cell-third { grid-column: span 2; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; overflow: hidden; white-space: nowrap; }
+            .accessory-barcode-scope .detail-cell-supplier { grid-column: 1 / -1; display: flex; padding: 0.05mm 0.3mm; line-height: 1.2; white-space: normal; align-items: flex-start; }
+            .accessory-barcode-scope .detail-cell-label { font-weight: 600; color: #333; min-width: 6mm; flex-shrink: 0; font-size: 7pt; }
+            .accessory-barcode-scope .detail-cell-value { flex: 1; color: #000; overflow: hidden; text-overflow: ellipsis; font-size: 7.5pt; font-weight: 600; }
+            .accessory-barcode-scope .detail-cell-value-compact { flex: 1; color: #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 5.5pt; font-weight: 600; }
+            .accessory-barcode-scope .detail-cell-value-full { flex: 1; color: #000; font-size: 7.5pt; font-weight: 600; line-height: 1.2; white-space: normal; word-break: break-word; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.4em; }
+            .accessory-barcode-scope .detail-cell-supplier .detail-cell-value, .accessory-barcode-scope .detail-cell-supplier .detail-cell-value-full { font-weight: 700; font-size: 8pt; color: #000; }
+
+            /* Dot Matrix Printer Optimizations */
+            @@media print {
+                body * {
+                    visibility: hidden;
+                }
+
+                #barcodeModal, #barcodeModal *, #splitFabricBarcodeModal, #splitFabricBarcodeModal *,
+                #splitAccessoryBarcodeModal, #splitAccessoryBarcodeModal *,
+                #pkListModal, #pkListModal *, #dispatchModal, #dispatchModal * {
+                    visibility: visible;
+                }
+
+                #barcodeModal, #splitFabricBarcodeModal, #splitAccessoryBarcodeModal, #pkListModal, #dispatchModal {
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    width: 100%;
+                    background-color: white;
+                    margin: 0;
+                    padding: 0;
+                }
+
+                .modal-header, .modal-footer, .btn {
+                    display: none !important;
+                }
+                /* Reduce header space for dot matrix printers */
+                .pklist-container .pklist-header, .dispatch-container .dispatch-header {
+                    margin-bottom: 10px !important;
+                    padding-bottom: 5px !important;
+                }
+
+                .pklist-container h3, .dispatch-container h3 {
+                    font-size: 14px !important;
+                    margin-bottom: 5px !important;
+                }
+                /* Remove date/time placeholders */
+                .current-date, .print-time {
+                    display: none !important;
+                }
+                /* Footer section - Prepared, Checked, Authorized on same row. It follows the
+                   tables in normal flow (it used to be position:fixed, which sat on top of the
+                   last table rows and hid them) and is kept together on one page. */
+                .pklist-container .row.mt-5, .dispatch-container .row.mt-5 {
+                    position: static !important;
+                    margin-top: 24px !important;
+                    display: flex !important;
+                    justify-content: space-between !important;
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                }
+
+                    .pklist-container .row.mt-5 > div, .dispatch-container .row.mt-5 > div {
+                        flex: 1 !important;
+                        text-align: center !important;
+                        padding: 0 10px !important;
+                        margin-bottom: 0 !important;
+                    }
+
+                .pklist-container .border-top, .dispatch-container .border-top {
+                    border-top: 1px solid #000 !important;
+                    padding-top: 5px !important;
+                    margin-top: 10px !important;
+                }
+
+                .pklist-container .mt-4, .dispatch-container .mt-4 {
+                    margin-top: 10px !important;
+                }
+                /* Tables: never split a row, repeat the header on each page, show the total only
+                   once at the end, and keep a heading with the table that follows it. */
+                .pklist-table tr, .dispatch-table tr, .manual-pdf-table tr { page-break-inside: avoid !important; break-inside: avoid !important; }
+                .pklist-table thead, .dispatch-table thead, .manual-pdf-table thead { display: table-header-group !important; }
+                .pklist-table tfoot, .dispatch-table tfoot, .manual-pdf-table tfoot { display: table-row-group !important; }
+                .pklist-container h5, .dispatch-container h5, .manual-pdf-container h5 { page-break-after: avoid !important; break-after: avoid !important; }
+                /* Reduce table spacing */
+                .pklist-table, .dispatch-table {
+                    font-size: 10px !important;
+                    margin-bottom: 10px !important;
+                }
+
+                    .pklist-table th, .pklist-table td,
+                    .dispatch-table th, .dispatch-table td {
+                        padding: 3px !important;
+                        border: 1px solid #000 !important;
+                    }
+                /* Barcode item adjustments for dot matrix */
+                .barcode-item {
+                    width: 60mm !important; height: 40mm !important; margin: 0 !important;
+                    padding: 1mm 1.2mm 0.8mm 1.2mm !important; border: none !important;
+                    box-shadow: none !important; background-color: white !important;
+                    display: flex !important; flex-direction: column !important;
+                    font-family: Arial, Helvetica, sans-serif !important; font-size: 7pt !important;
+                    line-height: 1.0 !important; flex-shrink: 0 !important; overflow: hidden !important;
+                    box-sizing: border-box !important; break-inside: avoid !important;
+                    page-break-inside: avoid !important; page-break-after: always !important;
+                }
+                .barcode-item:last-child { page-break-after: auto !important; }
+
+                .fabric-top-section {
+                    padding: 0.4mm 0 !important; border-bottom: 0.4mm solid #000 !important;
+                    height: 6mm !important; overflow: hidden !important; box-sizing: border-box !important;
+                }
+                .fabric-item-header { flex-wrap: nowrap !important; }
+                .fabric-item-code { font-size: 6.5pt !important; padding: 0.1mm 0.9mm !important; }
+                .fabric-item-name { font-size: 6pt !important; line-height: 1.15 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+                .sequence-number { font-size: 7.5pt !important; }
+
+                .barcode-content { height: 6.5mm !important; margin: 0.1mm 0 !important; }
+                .barcode-container { width: 54mm !important; height: 5.8mm !important; }
+
+                .fabric-footer-row {
+                    padding: 0.08mm 0 0.1mm 0 !important; border-top: 0.4mm solid #000 !important; border-bottom: 0.4mm solid #000 !important;
+                    height: 2.7mm !important; font-size: 6.5pt !important;
+                }
+                .fabric-factory-code { font-size: 7pt !important; }
+                .fabric-invoice-date { font-size: 6pt !important; }
+
+                .item-details { font-size: 6pt !important; padding-top: 0.1mm !important; }
+
+                .detail-row { padding: 0.12mm 0.2mm !important; line-height: 1.3 !important; align-items: baseline !important; }
+                .detail-row:nth-child(odd) { padding-right: 0.45mm !important; }
+                .detail-row-full { padding: 0.12mm 0.2mm !important; line-height: 1.3 !important; align-items: baseline !important; }
+                .detail-label { min-width: 4mm !important; font-size: 5pt !important; }
+                .detail-value { font-size: 6pt !important; }
+
+                .detail-value-full { font-size: 6pt !important; line-height: 1.2 !important; max-height: 2.5em !important; }
+
+                /* Split Accessories barcode - one 60mm x 48mm label per physical page,
+                   same as Views/Accessories/Index.cshtml's print rules. */
+                .accessory-barcode-scope .barcode-item {
+                    width: 60mm !important; height: 48mm !important; margin: 0 !important;
+                    padding: 1.5mm 1.5mm 1mm 1.5mm !important; border: none !important;
+                    box-shadow: none !important; background-color: white !important;
+                    display: flex !important; flex-direction: column !important;
+                    font-family: Arial, Helvetica, sans-serif !important; font-size: 8pt !important; line-height: 1.1 !important;
+                    flex-shrink: 0 !important; overflow: hidden !important; box-sizing: border-box !important;
+                    break-inside: avoid !important; page-break-inside: avoid !important; page-break-after: always !important;
+                }
+                .accessory-barcode-scope .barcode-item:last-child { page-break-after: auto !important; }
+                .accessory-barcode-scope .barcode-top-section { display: flex !important; align-items: center !important; justify-content: center !important; padding-bottom: 0.5mm !important; border-bottom: 0.4mm solid #000 !important; min-height: 6mm !important; flex-shrink: 0 !important; }
+                .accessory-barcode-scope .item-header { display: flex !important; align-items: center !important; justify-content: center !important; gap: 2mm !important; width: 100% !important; font-weight: 700 !important; font-size: 9.5pt !important; flex-wrap: nowrap !important; }
+                .accessory-barcode-scope .item-code { background: #f0f0f0 !important; padding: 0.2mm 1.5mm !important; border-radius: 1mm !important; font-weight: 800 !important; font-size: 10pt !important; color: #000 !important; white-space: nowrap !important; flex-shrink: 0 !important; }
+                .accessory-barcode-scope .item-name { font-weight: 700 !important; font-size: 9pt !important; color: #1a1a1a !important; max-width: 38mm !important; overflow: hidden !important; text-overflow: ellipsis !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; line-height: 1.2 !important; max-height: 2.4em !important; word-wrap: break-word !important; white-space: normal !important; }
+                .accessory-barcode-scope .barcode-section { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; height: 9.5mm !important; flex-shrink: 0 !important; padding: 0.2mm 0 !important; }
+                .accessory-barcode-scope .barcode-svg-container { width: 54mm !important; height: 8mm !important; display: flex !important; justify-content: center !important; align-items: center !important; overflow: hidden !important; }
+                .accessory-barcode-scope .barcode-svg-container svg, .accessory-barcode-scope .barcode-svg-container canvas { width: 100% !important; height: 100% !important; }
+                .accessory-barcode-scope .barcode-footer-section { display: flex !important; align-items: center !important; justify-content: center !important; padding: 0.2mm 0 0.5mm 0 !important; border-top: 0.4mm solid #000 !important; border-bottom: 0.4mm solid #000 !important; height: 4mm !important; flex-shrink: 0 !important; }
+                .accessory-barcode-scope .invoice-info-row { display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; font-size: 8pt !important; font-weight: 600 !important; }
+                .accessory-barcode-scope .factory-code { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+                .accessory-barcode-scope .sequence-number { font-weight: 800 !important; color: #000 !important; font-size: 8.5pt !important; }
+                .accessory-barcode-scope .invoice-date { font-weight: 600 !important; color: #333 !important; font-size: 7.5pt !important; }
+                .accessory-barcode-scope .item-details-grid { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; gap: 0 !important; font-size: 7pt !important; flex: 1 !important; min-height: 0 !important; overflow: hidden !important; padding-top: 0.5mm !important; }
+                .accessory-barcode-scope .detail-cell-full { grid-column: 1 / -1 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; white-space: normal !important; align-items: flex-start !important; }
+                .accessory-barcode-scope .detail-cell-third { grid-column: span 2 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; overflow: hidden !important; white-space: nowrap !important; }
+                .accessory-barcode-scope .detail-cell-supplier { grid-column: 1 / -1 !important; display: flex !important; padding: 0.05mm 0.3mm !important; line-height: 1.2 !important; white-space: normal !important; align-items: flex-start !important; }
+                .accessory-barcode-scope .detail-cell-label { font-weight: 600 !important; color: #333 !important; min-width: 6mm !important; flex-shrink: 0 !important; font-size: 6.5pt !important; }
+                .accessory-barcode-scope .detail-cell-value { flex: 1 !important; color: #000 !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 7pt !important; font-weight: 600 !important; }
+                .accessory-barcode-scope .detail-cell-value-compact { flex: 1 !important; color: #000 !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; font-size: 5pt !important; font-weight: 600 !important; }
+                .accessory-barcode-scope .detail-cell-value-full { flex: 1 !important; color: #000 !important; font-size: 7pt !important; font-weight: 600 !important; line-height: 1.2 !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: break-word !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; overflow: hidden !important; text-overflow: ellipsis !important; max-height: 2.4em !important; }
+                .accessory-barcode-scope .detail-cell-supplier .detail-cell-value, .accessory-barcode-scope .detail-cell-supplier .detail-cell-value-full { font-weight: 700 !important; font-size: 7.5pt !important; color: #000 !important; }
+                /* Page settings for dot matrix */
+                @@page {
+                    margin: 0.5cm 0.5cm 1cm 0.5cm !important;
+                    size: auto !important;
+                }
+                /* Reduce line height */
+                .pklist-container, .dispatch-container {
+                    line-height: 1.2 !important;
+                }
+
+                .no-print {
+                    display: none !important;
+                }
+
+                .pklist-container {
+                    padding: 10px;
+                }
+
+                .dispatch-container {
+                    padding: 10px;
+                }
+
+                /* The dialogs are .modal-dialog-centered (flex, min-height: 100%), which centres the
+                   note vertically on the page - that was the big blank gap above it in print. */
+                .modal-dialog, .modal-dialog-centered {
+                    margin: 0;
+                    max-width: 100%;
+                    display: block !important; min-height: 0 !important; height: auto !important; transform: none !important; align-items: flex-start !important;
+                }
+
+                .modal-content {
+                    border: none;
+                    box-shadow: none;
+                    background-color: white;
+                }
+
+                .modal-body {
+                    padding: 0;
+                    margin: 0;
+                }
+
+                #barcodeContainer, #splitFabricBarcodeContainer, #splitAccessoryBarcodeContainer {
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: flex-start;
+                    gap: 0.5cm;
+                    padding: 0.5cm;
+                    margin: 0;
+                }
+
+                .barcode-item {
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                    width: 6cm;
+                    height: 4cm;
+                    margin: 0 auto 0.5cm;
+                    border: 1px solid #000;
+                    box-shadow: none;
+                    background-color: white;
+                    padding: 0.15cm;
+                    box-sizing: border-box;
+                }
+            }
+        </style>
+    }
+
+    @section Scripts {
+        <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+        <script src="~/vendor/jquery/jquery.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+        <script src="~/js/paused-work.js" asp-append-version="true"></script>
+        <script>
+            // Global variables
+            let locationIndex = 0;
+            let scannedData = {}; // Store scanned data by location
+            let selectedItems = new Set(); // Store selected item codes
+            let mrnDetailsData = []; // Store MRN details data
+            let splitFabricData = []; // Store split fabric data
+            let splitAccessoryData = []; // Store split accessories data
+            let splitAccLookup = null; // Last successful Ref No lookup (Accessories split)
+            let currentTransactionData = null; // Store transaction data for PKList
+            let allowOverScanning = false; // Flag to control over-scanning
+            let pendingRollScan = null; // Store pending roll scan data
+            let currentMrnId = null; // MRN whose items are on screen (kept for Pause / Resume)
+            let processingScan = false; // true while / after Process runs - stops a second click re-issuing the rolls
+
+        // Auto-add a scanned roll without pressing Enter: a scanner types the whole barcode in a
+        // few milliseconds, so once typing pauses with text in the box it is treated as scanned
+        // (Enter still works and just goes first).
+        const AUTO_SCAN_DELAY = 350;
+        $(document).on('input', '.roll-barcode', function () {
+            const i = this;
+            clearTimeout(i._autoScan);
+            i._autoScan = setTimeout(function () {
+                if (!i.isConnected || i.disabled || !i.value.trim()) return;
+                handleRollScan({ which: 13, preventDefault: function () {} }, i);
+            }, AUTO_SCAN_DELAY);
+        });
+
+            $(document).ready(function() {
+            // Set current date for filter inputs
+            const now = new Date();
+            const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+            // Set default values for MRN filter
+            $('#mrnFilterFromDate').val(formatDate(firstDayOfMonth));
+            $('#mrnFilterToDate').val(formatDate(now));
+
+            // Issuing history defaults to this month
+            $('#issueHistFromDate').val(formatDate(firstDayOfMonth));
+            $('#issueHistToDate').val(formatDate(now));
+            loadIssuingData();
+
+            // Setup split barcode input
+            $('#splitBarcode').on('keypress', function(e) {
+            if (e.which === 13) { // Enter key
+            e.preventDefault();
+            const barcode = $(this).val().trim();
+            if (barcode) {
+            addSplitFabricEntry(barcode);
+            $(this).val('');
+            }
+            }
+            });
+
+            // Setup split accessory Ref No input
+            $('#splitAccRefNo').on('keypress', function(e) {
+            if (e.which === 13) { // Enter key
+            e.preventDefault();
+            const refNo = $(this).val().trim();
+            if (refNo) {
+            lookupSplitAccRefNo(refNo);
+            }
+            }
+            });
+
+            // Setup factory change event
+            $('#FromFactoryCode').change(function() {
+            handleFactoryChange($(this).val());
+            });
+            // From Factory comes from the login: load its warehouses straight away
+            if ($('#FromFactoryCode').val()) {
+            $('#FromFactoryCode').trigger('change');
+            }
+
+            // Pause / Resume - e.g. user goes for lunch with an MRN half scanned.
+            // Saves the factory/warehouse, MRN, ticked items and every scanned
+            // location + roll; Resume rebuilds the screen from them. Rolls are not
+            // re-validated on resume, but Submit Issue validates them as usual.
+            PausedWork.init({
+                screen: 'issue-fabric-same',
+                getState: function() {
+                    if (!currentMrnId || selectedItems.size === 0) return null;
+                    const locations = [];
+                    document.querySelectorAll('#scanningSections .location-section').forEach(function(sec) {
+                        const d = scannedData[sec.getAttribute('data-location-index')];
+                        if (d && (d.location || d.rolls.length)) locations.push({ location: d.location || '', rolls: d.rolls });
+                    });
+                    return {
+                        fromFactory: $('#FromFactoryCode').val(),
+                        toWarehouse: $('#ToWarehouseCode').val(),
+                        mrnId: currentMrnId,
+                        items: Array.from(selectedItems),
+                        allowOver: allowOverScanning,
+                        locations: locations
+                    };
+                },
+                titleOf: function(s) {
+                    const rolls = s.locations.reduce(function(n, l) { return n + l.rolls.length; }, 0);
+                    return 'MRN #' + s.mrnId + ' - ' + s.items.length + ' item(s), ' + rolls + ' roll(s) scanned';
+                },
+                clear: clearIssueWork,
+                applyState: restoreIssueWork
+            });
+
+            // Show initial message in MRN table
+            populateMRNTable([]);
+            });
+
+            // Format date for date input (YYYY-MM-DD)
+            function formatDate(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+            }
+
+            // Format date for datetime-local input
+            function formatDateTimeLocal(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            return `${year}-${month}-${day}T${hours}:${minutes}`;
+            }
+
+            // Apply MRN filter
+            function applyMRNFilter() {
+            const factoryCode = $('#mrnFilterFactory').val();
+            const fromDate = $('#mrnFilterFromDate').val();
+            const toDate = $('#mrnFilterToDate').val();
+
+            // Validate date range if both dates are selected
+            if (fromDate && toDate && new Date(fromDate) > new Date(toDate)) {
+            showAlert('From date cannot be after To date', 'warning', 'Invalid Date Range');
+            return;
+            }
+
+            // Build URL with parameters
+            let url = '/Issuing/GetMRNData?';
+            const params = [];
+
+            if (factoryCode) {
+            params.push(`factoryCode=${encodeURIComponent(factoryCode)}`);
+            }
+
+            if (fromDate) {
+            params.push(`fromDate=${encodeURIComponent(fromDate)}`);
+            }
+
+            if (toDate) {
+            params.push(`toDate=${encodeURIComponent(toDate)}`);
+            }
+
+            url += params.join('&');
+
+            // Show loading indicator
+            $('#mrnTable tbody').html('<tr><td colspan="5" class="text-center py-3"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>');
+
+            $.ajax({
+            url: url,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            populateMRNTable(response.data);
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            // Show error message in table
+            $('#mrnTable tbody').html('<tr><td colspan="5" class="text-center text-danger py-3">Error loading MRN data. Please try again.</td></tr>');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to load MRN data: ${xhr.responseText}`, 'danger', 'Error');
+            // Show error message in table
+            $('#mrnTable tbody').html('<tr><td colspan="5" class="text-center text-danger py-3">Error loading MRN data. Please try again.</td></tr>');
+            }
+            });
+            }
+
+            // Load issuing data
+            function loadIssuingData() {
+            let url = `/Issuing/GetFilteredData?transferType=same`;
+            const hf = $('#issueHistFactory').val(), hfrom = $('#issueHistFromDate').val(), hto = $('#issueHistToDate').val(), hs = $('#issueHistSearch').val();
+            if (hf) url += `&fromFactoryCode=${encodeURIComponent(hf)}`;
+            if (hfrom) url += `&fromDate=${encodeURIComponent(hfrom)}`;
+            if (hto) url += `&toDate=${encodeURIComponent(hto)}`;
+            if (hs) url += `&search=${encodeURIComponent(hs)}`;
+
+            $.ajax({
+            url: url,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            populateIssuingTable(response.data);
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to load data: ${xhr.responseText}`, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Populate issuing table
+            function populateIssuingTable(data) {
+            const tbody = $('#issuingTable tbody');
+            tbody.empty();
+
+            if (data.length === 0) {
+            tbody.append('<tr><td colspan="6" class="text-center text-muted py-3">No issuing records found</td></tr>');
+            return;
+            }
+
+            data.forEach(item => {
+            const transactionDate = new Date(item.transactionDate).toLocaleString();
+            let rowHtml = `
+            <tr>
+            <td class="ps-4">
+            <span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3 rounded-pill">
+            ${item.transactionOrderId}
+            </span>
+            </td>
+            <td>${item.fromFactory ? item.fromFactory.factoryName : 'N/A'}</td>
+            <td>${item.toWarehouse ? item.toWarehouse.wareHouseName : 'N/A'}</td>
+            <td>${transactionDate}</td>
+            <td>${item.createdBy}</td>
+            <td class="text-end pe-4">
+            <div class="btn-group" role="group">
+            <button class="btn btn-sm btn-outline-primary btn-icon rounded-2" title="View Details" onclick="viewIssuingDetails(${item.id})">
+            <i class="fas fa-eye"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-success btn-icon rounded-2" title="Download Gate Pass" onclick="downloadHistoryGatePass(${item.id}, this)">
+            <i class="fas fa-file-pdf"></i>
+            </button>
+            </div>
+            </td>
+            </tr>
+            `;
+
+            tbody.append(rowHtml);
+            });
+            }
+
+            // Re-open the Dispatch Note (gate pass) of a past issue
+            function downloadHistoryGatePass(issuingId, btn) {
+            $(btn).prop('disabled', true);
+            $.ajax({
+            url: `/Issuing/GetDispatchNoteData?issuingId=${issuingId}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            generateDispatchNoteContent(response);
+            $('#dispatchModal').modal('show');
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to load gate pass: ${xhr.responseText}`, 'danger', 'Error');
+            },
+            complete: function() { $(btn).prop('disabled', false); }
+            });
+            }
+
+            // View issuing details
+            function viewIssuingDetails(issuingId) {
+            // Show loading indicator
+            $('#issuingDetailsTable tbody').html('<tr><td colspan="7" class="text-center py-3"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>');
+
+            // Load issuing details
+            $.ajax({
+            url: `/Issuing/GetIssuingDetails?issuingId=${issuingId}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            populateIssuingDetailsTable(response.data);
+            $('#issuingDetailsModal').modal('show');
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to load issuing details: ${xhr.responseText}`, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Populate issuing details table
+            function populateIssuingDetailsTable(data) {
+            const tbody = $('#issuingDetailsTable tbody');
+            tbody.empty();
+
+            if (data.length === 0) {
+            tbody.append('<tr><td colspan="7" class="text-center text-muted py-3">No issuing details found</td></tr>');
+            return;
+            }
+
+            data.forEach(item => {
+            const createdDate = new Date(item.createdDate).toLocaleString();
+            tbody.append(`
+            <tr>
+            <td>${item.rollBarcode}</td>
+            <td>${item.itemCode}</td>
+            <td>${item.itemName}</td>
+            <td>${item.quality}</td>
+            <td>${item.colour}</td>
+            <td>${item.quantity}</td>
+            <td>${createdDate}</td>
+            </tr>
+            `);
+            });
+            }
+
+            // Populate MRN table
+            function populateMRNTable(data) {
+            const tbody = $('#mrnTable tbody');
+            tbody.empty();
+
+            if (data.length === 0) {
+            tbody.append('<tr><td colspan="5" class="text-center text-muted py-3">No MRN records found. Please adjust your filter criteria and try again.</td></tr>');
+            return;
+            }
+
+            data.forEach(item => {
+            const mrnDate = new Date(item.mrnDate).toLocaleDateString();
+            tbody.append(`
+            <tr>
+            <td class="ps-4">
+            <span class="badge bg-info bg-opacity-10 text-info py-2 px-3 rounded-pill">
+            ${item.mrnNo}
+            </span>
+            </td>
+            <td>${mrnDate}</td>
+            <td>${item.factoryName}</td>
+            <td>${(item.pos || []).join(', ') || '<span class="text-muted">&mdash;</span>'}</td>
+            <td class="text-end pe-4">
+            <button class="btn btn-sm btn-outline-info btn-icon rounded-2" title="View Details" onclick="viewMRNDetails(${item.mrnId})">
+            <i class="fas fa-eye"></i>
+            </button>
+            </td>
+            </tr>
+            `);
+            });
+            }
+
+            // View MRN details
+            function viewMRNDetails(mrnId) {
+            // Reset data
+            selectedItems.clear();
+            scannedData = {};
+            locationIndex = 0;
+            mrnDetailsData = [];
+            allowOverScanning = false;
+            pendingRollScan = null;
+
+            // Hide the download buttons
+            $('#downloadPKListBtn').hide();
+            $('#downloadDispatchBtn').hide();
+            currentTransactionData = null;
+
+            // Reset UI
+            $('#scanningSections').empty();
+            $('#scanningCard').hide();
+            $('#selectAllItemsCheckbox').prop('checked', false);
+
+            currentMrnId = mrnId;
+            processingScan = false;
+            $('#processScanBtn').prop('disabled', false);
+            updateScanTotals();
+
+            // Load MRN details data
+            $.ajax({
+            url: `/Issuing/GetMRNDetails?mrnId=${mrnId}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            mrnDetailsData = response.data;
+            populateMRNItemsTable(response.data);
+            $('#mrnDetailsModal').modal('show');
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to load MRN details: ${xhr.responseText}`, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Populate MRN items table
+            function populateMRNItemsTable(data) {
+            const tbody = $('#mrnItemsTable tbody');
+            tbody.empty();
+
+            if (data.length === 0) {
+            tbody.append('<tr><td colspan="13" class="text-center text-muted py-3">No MRN items found</td></tr>');
+            return;
+            }
+
+            // Initialize scanned quantities dictionary
+            window.scannedQuantitiesByItem = {};
+
+            data.forEach(item => {
+            // Initialize scanned quantity to 0
+            window.scannedQuantitiesByItem[item.itemCode] = 0;
+
+            // Determine status based on requested quantity
+            let statusBadge = '';
+            if (item.requestLength > 0) {
+            statusBadge = '<span class="badge bg-warning">Pending</span>';
+            } else {
+            statusBadge = '<span class="badge bg-info">No Request</span>';
+            }
+
+            tbody.append(`
+            <tr data-item-code="${item.itemCode}" data-requested-qty="${item.requestLength || 0}">
+            <td>
+            <input type="checkbox" class="item-checkbox" data-item-code="${item.itemCode}" onchange="handleItemSelection(this)">
+            </td>
+            <td>${item.buyerPO || ''}</td>
+            <td>${item.itemCode || ''}</td>
+            <td>${item.itemName || ''}</td>
+            <td>${item.quality || ''}</td>
+            <td>${item.color || ''}</td>
+            <td>${item.orderQty || 0}</td>
+            <td class="balance-recv" data-item-code="${item.itemCode}">${item.balanceReceived || 0}</td>
+            <td class="prev-issued" data-item-code="${item.itemCode}">${item.previouslyIssued || 0}</td>
+            <td class="requested-qty">${item.requestLength || 0}</td>
+            <td class="scanned-qty" data-item-code="${item.itemCode}">0</td>
+            <td class="scanning-status" data-item-code="${item.itemCode}">${statusBadge}</td>
+            <td>
+            <button class="btn btn-sm btn-outline-info" onclick="viewRollDetails('${item.itemCode}')" title="View Roll Details">
+            <i class="fas fa-eye"></i>
+            </button>
+            </td>
+            </tr>
+            `);
+            });
+            }
+
+            // Handle item selection
+            function handleItemSelection(checkbox) {
+            const itemCode = $(checkbox).data('item-code');
+            const row = $(checkbox).closest('tr');
+
+            if ($(checkbox).is(':checked')) {
+            selectedItems.add(itemCode);
+            row.addClass('selected-item-row');
+            } else {
+            selectedItems.delete(itemCode);
+            row.removeClass('selected-item-row');
+            }
+
+            // Update select all checkbox
+            const allCheckboxes = $('.item-checkbox');
+            const checkedCheckboxes = $('.item-checkbox:checked');
+            $('#selectAllItemsCheckbox').prop('checked', allCheckboxes.length === checkedCheckboxes.length);
+            }
+
+            // Toggle select all items
+            function toggleSelectAllItems() {
+            const selectAll = $('#selectAllItemsCheckbox').prop('checked');
+            $('.item-checkbox').prop('checked', selectAll);
+
+            $('.item-checkbox').each(function() {
+            const itemCode = $(this).data('item-code');
+            const row = $(this).closest('tr');
+
+            if (selectAll) {
+            selectedItems.add(itemCode);
+            row.addClass('selected-item-row');
+            } else {
+            selectedItems.delete(itemCode);
+            row.removeClass('selected-item-row');
+            }
+            });
+            }
+
+            // View roll details for an item
+            function viewRollDetails(itemCode) {
+            // Get all rolls for this item from scanned data
+            const rolls = [];
+            Object.keys(scannedData).forEach(locationIndex => {
+            if (scannedData[locationIndex] && scannedData[locationIndex].rolls) {
+            scannedData[locationIndex].rolls.forEach(roll => {
+            // Find the item code for this roll from MRN details
+            const mrnItem = mrnDetailsData.find(item => item.itemCode === itemCode);
+            if (mrnItem) {
+            rolls.push({
+            barcode: roll.barcode,
+            lotNo: roll.lotNo || '',
+            quantity: roll.qty || 0
+            });
+            }
+            });
+            }
+            });
+
+            // Populate the roll details table
+            const tbody = $('#rollDetailsTable tbody');
+            tbody.empty();
+
+            if (rolls.length === 0) {
+            tbody.append('<tr><td colspan="4" class="text-center text-muted py-3">No rolls scanned yet for this item</td></tr>');
+            } else {
+            rolls.forEach(roll => {
+            tbody.append(`
+            <tr>
+            <td>${roll.barcode}</td>
+            <td>${roll.lotNo}</td>
+            <td>${roll.quantity}</td>
+            <td><span class="badge bg-success">Scanned</span></td>
+            </tr>
+            `);
+            });
+            }
+
+            // Show the modal
+            $('#rollDetailsModal').modal('show');
+            }
+
+            // Validate selected items and show scanning section
+            function validateAndShowScanning() {
+            if (selectedItems.size === 0) {
+            showAlert('Please select at least one item to issue', 'warning', 'No Items Selected');
+            return;
+            }
+
+            // Show scanning section
+            $('#scanningCard').show();
+
+            // Create initial location section if not exists
+            if ($('#scanningSections').children().length === 0) {
+            addLocationSection();
+            }
+
+            // Scroll to scanning section
+            $('#scanningCard')[0].scrollIntoView({ behavior: 'smooth' });
+            }
+
+            // Add a new location section
+            function addLocationSection() {
+            const container = document.getElementById('scanningSections');
+            const sectionDiv = document.createElement('div');
+            sectionDiv.className = 'location-section mb-3';
+            sectionDiv.setAttribute('data-location-index', locationIndex);
+
+            sectionDiv.innerHTML = `
+            <div class="card border-secondary">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Scanned Rolls</h6>
+            <div class="btn-group" role="group">
+            <div class="btn-group">
+            <button type="button" class="btn btn-sm btn-warning" onclick="openSplitFabricModal(${locationIndex})">
+            <i class="fas fa-cut me-1"></i> Split
+            </button>
+            <button type="button" class="btn btn-sm btn-warning dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="visually-hidden">Split options</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" onclick="openSplitFabricModal(${locationIndex});return false;"><i class="fas fa-scroll me-2"></i>Fabric</a></li>
+            <li><a class="dropdown-item" href="#" onclick="openSplitAccessoryModal();return false;"><i class="fas fa-thumbtack me-2"></i>Accessories</a></li>
+            </ul>
+            </div>
+            </div>
+            </div>
+            <div class="card-body">
+            <div class="row">
+            <div class="col-12">
+            <label class="form-label fw-bold">Roll Barcodes</label>
+            <div class="roll-scanning-area border rounded p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="text-muted">Scan roll barcodes below</span>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addRollScanInput(this)">
+            <i class="fas fa-plus me-1"></i> Add Roll
+            </button>
+            </div>
+            <div class="roll-inputs">
+            <div class="input-group mb-2">
+            <input type="text" class="form-control roll-barcode"
+            placeholder="Scan roll barcode"
+            data-location-index="${locationIndex}"
+            onkeypress="handleRollScan(event, this)">
+            <button class="btn btn-outline-secondary" type="button" onclick="focusRollScan(this)">
+            <i class="fas fa-barcode"></i>
+            </button>
+            </div>
+            </div>
+            <div class="scanned-rolls mt-3">
+            <div class="alert alert-info mb-0">
+            <i class="fas fa-info-circle me-2"></i>
+            No rolls scanned yet for this location
+            </div>
+            </div>
+            </div>
+            </div>
+            </div>
+            </div>
+            </div>
+            `;
+
+            container.appendChild(sectionDiv);
+            locationIndex++;
+
+            // Auto focus on the new location barcode input
+            setTimeout(() => {
+            sectionDiv.querySelector('.roll-barcode').focus();
+            }, 100);
+            }
+
+            // Handle location barcode scan
+            function handleLocationScan(event, input) {
+            if (event.which === 13) { // Enter key
+            event.preventDefault();
+
+            const barcode = input.value.trim();
+            if (!barcode) return;
+
+            const locationIndex = input.getAttribute('data-location-index');
+            const section = input.closest('.location-section');
+            const statusBadge = section.querySelector('.location-status');
+            const timeSpan = section.querySelector('.location-time');
+
+            // Update status
+            statusBadge.className = 'badge bg-success location-status';
+            statusBadge.textContent = 'Scanned';
+            timeSpan.textContent = new Date().toLocaleTimeString();
+
+            // Store location data - make sure the location is properly stored
+            if (!scannedData[locationIndex]) {
+            scannedData[locationIndex] = {
+            location: barcode, // Make sure this is set
+            rolls: []
+            };
+            } else {
+            scannedData[locationIndex].location = barcode; // Make sure this is updated
+            }
+
+            // Mark input as valid
+            input.classList.remove('is-invalid');
+            input.classList.add('is-valid');
+            input.disabled = true;
+
+            // Move focus to the first roll input
+            const firstRollInput = section.querySelector('.roll-barcode:not(:disabled)');
+            if (firstRollInput) {
+            setTimeout(() => {
+            firstRollInput.focus();
+            }, 100);
+            }
+            }
+            }
+
+            // Handle roll barcode scan
+            function handleRollScan(event, input) {
+            if (event.which === 13) { // Enter key
+            event.preventDefault();
+
+            const barcode = input.value.trim();
+            if (!barcode) return;
+
+            const locationIndex = input.getAttribute('data-location-index');
+            const section = input.closest('.location-section');
+            const scannedRollsContainer = section.querySelector('.scanned-rolls');
+            const rollInputsContainer = section.querySelector('.roll-inputs');
+
+            // Disable current input immediately to prevent multiple scans
+            input.disabled = true;
+            input.classList.add('scanning-pending');
+
+            // Add a new roll input for the next scan immediately
+            const newInputGroup = document.createElement('div');
+            newInputGroup.className = 'input-group mb-2';
+            newInputGroup.innerHTML = `
+            <input type="text" class="form-control roll-barcode"
+            placeholder="Scan roll barcode"
+            data-location-index="${locationIndex}"
+            onkeypress="handleRollScan(event, this)">
+            <button class="btn btn-outline-secondary" type="button" onclick="focusRollScan(this)">
+            <i class="fas fa-barcode"></i>
+            </button>
+            <button class="btn btn-outline-danger" type="button" onclick="removeRollInput(this)">
+            <i class="fas fa-times"></i>
+            </button>
+            `;
+
+            rollInputsContainer.appendChild(newInputGroup);
+
+            // Auto focus on the new input immediately
+            setTimeout(() => {
+            newInputGroup.querySelector('.roll-barcode').focus();
+            }, 100);
+
+            // Store the input reference for potential rollback
+            pendingRollScan = {
+            input: input,
+            locationIndex: locationIndex,
+            barcode: barcode
+            };
+
+            // Now validate the barcode in the background
+            validateRollBarcode(barcode, input, () => {
+            // Validation success callback
+            if (!scannedData[locationIndex]) {
+            scannedData[locationIndex] = {
+            location: '',
+            rolls: []
+            };
+            }
+
+            // Check for duplicate
+            if (scannedData[locationIndex].rolls.some(r => r.barcode === barcode)) {
+            input.classList.remove('scanning-pending');
+            input.classList.add('is-invalid');
+            showAlert('This roll has already been scanned for this location', 'warning', 'Duplicate Scan');
+            pendingRollScan = null;
+            return;
+            }
+
+            // Get roll details to include LotNo
+            $.ajax({
+            url: `/Issuing/GetRollDetails?barcode=${barcode}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            if (response.data.availableQty !== undefined && response.data.availableQty <= 0) {
+            input.classList.remove('scanning-pending');
+            input.classList.add('is-invalid');
+            showAlert('This roll has already been issued (no balance left).', 'warning', 'Roll Not Available');
+            pendingRollScan = null;
+            return;
+            }
+            const rollData = {
+            barcode: barcode,
+            lotNo: response.data.lotNo || '',
+            qty: response.data.qtyMTS || 0,
+            itemCode: response.data.itemCode || ''
+            };
+
+            // Check if this roll would exceed the requested quantity
+            if (!allowOverScanning && !validateRollQuantity(rollData.itemCode, rollData.qty)) {
+            input.classList.remove('scanning-pending');
+            input.classList.add('is-invalid');
+            pendingRollScan = null;
+            return;
+            }
+
+            scannedData[locationIndex].rolls.push(rollData);
+
+            // Update scanned quantity in MRN items table
+            updateScannedQuantity(response.data.itemCode || '', response.data.qtyMTS || 0);
+
+            // Update UI
+            updateScannedRollsDisplay(locationIndex, scannedRollsContainer);
+
+            // Mark current input as valid
+            input.classList.remove('scanning-pending', 'is-invalid');
+            input.classList.add('is-valid');
+            pendingRollScan = null;
+            } else {
+            input.classList.remove('scanning-pending');
+            input.classList.add('is-invalid');
+            showAlert(response.message, 'danger', 'Invalid Roll Barcode');
+            pendingRollScan = null;
+            }
+            },
+            error: function(xhr) {
+            input.classList.remove('scanning-pending');
+            input.classList.add('is-invalid');
+            showAlert(`Failed to get roll details: ${xhr.responseText}`, 'danger', 'Error');
+            pendingRollScan = null;
+            }
+            });
+            }, () => {
+            // Validation failed callback
+            input.classList.remove('scanning-pending');
+            input.classList.add('is-invalid');
+            pendingRollScan = null;
+            });
+            }
+            }
+
+            // Validate roll quantity against requested quantity
+            function validateRollQuantity(itemCode, rollQty) {
+            if (!itemCode || !window.scannedQuantitiesByItem) {
+            return true; // Allow if no item code or no tracking
+            }
+
+            // Get current scanned quantity for this item
+            const currentScannedQty = window.scannedQuantitiesByItem[itemCode] || 0;
+
+            // Get requested quantity for this item
+            const requestedQty = parseFloat($(`tr[data-item-code="${itemCode}"] .requested-qty`).text()) || 0;
+
+            // If no requested quantity, allow scanning
+            if (requestedQty === 0) {
+            return true;
+            }
+
+            // If over-scanning is not allowed and this roll would exceed the requested quantity
+            if (!allowOverScanning && currentScannedQty + rollQty > requestedQty) {
+            const excess = (currentScannedQty + rollQty) - requestedQty;
+
+            // Show warning modal for over-scanning
+            showOverScanningWarning(itemCode, rollQty, excess);
+
+            return false;
+            }
+
+            return true;
+            }
+
+            // Show over-scanning warning modal
+            function showOverScanningWarning(itemCode, rollQty, excess) {
+            const item = mrnDetailsData.find(i => i.itemCode === itemCode);
+            const itemName = item ? item.itemName : 'Unknown Item';
+            const requestedQty = parseFloat($(`tr[data-item-code="${itemCode}"] .requested-qty`).text()) || 0;
+
+            const message = `
+            <div class="mb-3">
+            <p><strong>Item:</strong> ${itemName}</p>
+            <p><strong>Requested Qty:</strong> ${requestedQty} MTS</p>
+            <p><strong>Current Scanned Qty:</strong> ${(window.scannedQuantitiesByItem[itemCode] || 0)} MTS</p>
+            <p><strong>Roll Qty:</strong> ${rollQty} MTS</p>
+            <p><strong>Excess:</strong> ${excess.toFixed(2)} MTS</p>
+            </div>
+            `;
+
+            $('#overScanningWarningModal .modal-body').html(message);
+            $('#overScanningWarningModal').modal('show');
+            }
+
+            // Confirm over-scanning
+            function confirmOverScanning() {
+            $('#overScanningWarningModal').modal('hide');
+
+            // Allow over-scanning for this session
+            allowOverScanning = true;
+
+            // Process the pending roll scan if exists
+            if (pendingRollScan) {
+            const { input, locationIndex, barcode } = pendingRollScan;
+
+            // Re-enable the input and trigger the scan again
+            input.disabled = false;
+            input.classList.remove('scanning-pending', 'is-invalid');
+
+            // Get roll details again
+            $.ajax({
+            url: `/Issuing/GetRollDetails?barcode=${barcode}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            const rollData = {
+            barcode: barcode,
+            lotNo: response.data.lotNo || '',
+            qty: response.data.qtyMTS || 0,
+            itemCode: response.data.itemCode || ''
+            };
+
+            scannedData[locationIndex].rolls.push(rollData);
+
+            // Update scanned quantity in MRN items table
+            updateScannedQuantity(response.data.itemCode || '', response.data.qtyMTS || 0);
+
+            // Update UI
+            const section = input.closest('.location-section');
+            const scannedRollsContainer = section.querySelector('.scanned-rolls');
+            updateScannedRollsDisplay(locationIndex, scannedRollsContainer);
+
+            // Mark input as valid
+            input.disabled = true;
+            input.classList.add('is-valid');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to get roll details: ${xhr.responseText}`, 'danger', 'Error');
+            }
+            });
+
+            // Clear pending roll scan
+            pendingRollScan = null;
+            }
+            }
+
+            // Update scanned quantity in MRN items table
+            function updateScannedQuantity(itemCode, quantity) {
+            if (!itemCode) return;
+
+            // Update the global dictionary
+            if (!window.scannedQuantitiesByItem[itemCode]) {
+            window.scannedQuantitiesByItem[itemCode] = 0;
+            }
+            window.scannedQuantitiesByItem[itemCode] += quantity;
+
+            // Update the UI
+            const scannedQtyCell = $(`.scanned-qty[data-item-code="${itemCode}"]`);
+            const statusCell = $(`.scanning-status[data-item-code="${itemCode}"]`);
+            const requestedQtyCell = $(`tr[data-item-code="${itemCode}"] .requested-qty`);
+
+            if (scannedQtyCell.length) {
+            const scannedQty = window.scannedQuantitiesByItem[itemCode];
+            const requestedQty = parseFloat(requestedQtyCell.text()) || 0;
+
+            scannedQtyCell.text(scannedQty.toFixed(2));
+
+            // Update status badge
+            let statusBadge = '';
+            let statusClass = '';
+
+            if (requestedQty === 0) {
+            statusBadge = '<span class="badge bg-info">No Request</span>';
+            statusClass = 'bg-info';
+            } else if (scannedQty < requestedQty) {
+            statusBadge = '<span class="badge bg-warning badge-under">Under Scanned</span>';
+            statusClass = 'badge-under';
+            } else if (scannedQty === requestedQty) {
+            statusBadge = '<span class="badge bg-success badge-exact">Exact</span>';
+            statusClass = 'badge-exact';
+            } else {
+            statusBadge = '<span class="badge bg-info badge-over">Over Scanned</span>';
+            statusClass = 'badge-over';
+            }
+
+            statusCell.html(statusBadge);
+            }
+            }
+
+            // Add a new roll scan input
+            function addRollScanInput(button) {
+            const container = button.closest('.roll-scanning-area').querySelector('.roll-inputs');
+            const locationIndex = button.closest('.location-section').getAttribute('data-location-index');
+
+            const inputGroup = document.createElement('div');
+            inputGroup.className = 'input-group mb-2';
+            inputGroup.innerHTML = `
+            <input type="text" class="form-control roll-barcode"
+            placeholder="Scan roll barcode"
+            data-location-index="${locationIndex}"
+            onkeypress="handleRollScan(event, this)">
+            <button class="btn btn-outline-secondary" type="button" onclick="focusRollScan(this)">
+            <i class="fas fa-barcode"></i>
+            </button>
+            <button class="btn btn-outline-danger" type="button" onclick="removeRollInput(this)">
+            <i class="fas fa-times"></i>
+            </button>
+            `;
+
+            container.appendChild(inputGroup);
+
+            // Auto focus on the new input
+            setTimeout(() => {
+            inputGroup.querySelector('.roll-barcode').focus();
+            }, 100);
+            }
+
+            // Remove a roll scan input
+            function removeRollInput(button) {
+            const inputGroup = button.closest('.input-group');
+            inputGroup.remove();
+            }
+
+            // Update the display of scanned rolls
+            // Running total of everything scanned so far (all rolls, all items)
+            function updateScanTotals() {
+            let rolls = 0, qty = 0;
+            Object.keys(scannedData).forEach(k => {
+            ((scannedData[k] && scannedData[k].rolls) || []).forEach(r => { rolls++; qty += r.qty || 0; });
+            });
+            $('#scanTotalBadge').text(`Total Scanned: ${rolls} roll(s) | ${qty.toFixed(2)} MTS`);
+            }
+
+            function updateScannedRollsDisplay(locationIndex, container) {
+            const rolls = scannedData[locationIndex].rolls;
+            updateScanTotals();
+
+            if (rolls.length === 0) {
+            container.innerHTML = `
+            <div class="alert alert-info mb-0">
+            <i class="fas fa-info-circle me-2"></i>
+            No rolls scanned yet for this location
+            </div>
+            `;
+            return;
+            }
+
+            let html = `
+            <div class="alert alert-success mb-2">
+            <i class="fas fa-check-circle me-2"></i>
+            ${rolls.length} roll(s) scanned - ${rolls.reduce((s, r) => s + (r.qty || 0), 0).toFixed(2)} MTS
+            </div>
+            <div class="list-group">
+            `;
+
+            rolls.forEach((roll, index) => {
+            html += `
+            <div class="list-group-item d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-barcode me-2"></i>${roll.barcode}<span class="text-muted ms-3">${(roll.qty || 0).toFixed(2)} MTS</span></span>
+            <button class="btn btn-sm btn-outline-danger" onclick="removeScannedRoll('${locationIndex}', ${index})">
+            <i class="fas fa-trash"></i>
+            </button>
+            </div>
+            `;
+            });
+
+            html += '</div>';
+            container.innerHTML = html;
+            }
+
+            // Remove a scanned roll
+            function removeScannedRoll(locationIndex, rollIndex) {
+            if (scannedData[locationIndex]) {
+            const removedRoll = scannedData[locationIndex].rolls[rollIndex];
+
+            // Update scanned quantity in MRN items table
+            if (removedRoll.itemCode) {
+            updateScannedQuantity(removedRoll.itemCode, -(removedRoll.qty || 0));
+            }
+
+            scannedData[locationIndex].rolls.splice(rollIndex, 1);
+
+            // Update UI
+            const section = document.querySelector(`[data-location-index="${locationIndex}"]`);
+            const scannedRollsContainer = section.querySelector('.scanned-rolls');
+            updateScannedRollsDisplay(locationIndex, scannedRollsContainer);
+            }
+            }
+
+            // Focus on location scan input
+            function focusLocationScan(button) {
+            const input = button.closest('.input-group').querySelector('.location-barcode');
+            input.focus();
+            }
+
+            // Focus on roll scan input
+            function focusRollScan(button) {
+            const input = button.closest('.input-group').querySelector('.roll-barcode');
+            input.focus();
+            }
+
+            // Validate roll barcode against selected items
+            function validateRollBarcode(barcode, input, successCallback, failureCallback) {
+            // Get the first selected item code for validation
+            const itemCodes = Array.from(selectedItems);
+            if (itemCodes.length === 0) {
+            showAlert('No items selected for validation', 'warning', 'Validation Error');
+            if (failureCallback) failureCallback();
+            return;
+            }
+
+            // Validate against the first selected item
+            $.ajax({
+            url: `/Issuing/ValidateRollBarcode?barcode=${barcode}&itemCode=${itemCodes[0]}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            // Barcode is valid
+            if (successCallback) successCallback();
+            } else {
+            // Barcode is invalid
+            if (failureCallback) failureCallback();
+            showAlert(response.message, 'danger', 'Invalid Roll Barcode');
+            }
+            },
+            error: function(xhr) {
+            if (failureCallback) failureCallback();
+            showAlert(`Failed to validate roll barcode: ${xhr.responseText}`, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Process all scanned items
+            function processScannedItems() {
+            if (processingScan) return;
+
+            // Get the selected warehouse code from the form
+            const selectedWarehouseCode = $('#ToWarehouseCode').val();
+
+            if (!selectedWarehouseCode) {
+            showAlert('Please select a warehouse before processing items', 'warning', 'No Warehouse Selected');
+            return;
+            }
+
+            // Check if any location has no rolls scanned
+            let hasEmptyLocation = false;
+
+            Object.keys(scannedData).forEach(locationIndex => {
+            if (!scannedData[locationIndex] || !scannedData[locationIndex].rolls || scannedData[locationIndex].rolls.length === 0) {
+            hasEmptyLocation = true;
+            }
+            });
+
+            if (hasEmptyLocation || Object.keys(scannedData).length === 0) {
+            showAlert('Please scan at least one roll', 'warning', 'Missing Rolls');
+            return;
+            }
+
+            // Check if any item is over-scanned (if over-scanning is not allowed)
+            if (!allowOverScanning) {
+            let hasOverScannedItem = false;
+            Object.keys(window.scannedQuantitiesByItem).forEach(itemCode => {
+            const scannedQty = window.scannedQuantitiesByItem[itemCode];
+            const requestedQty = parseFloat($(`tr[data-item-code="${itemCode}"] .requested-qty`).text()) || 0;
+
+            if (requestedQty > 0 && scannedQty > requestedQty) {
+            hasOverScannedItem = true;
+            }
+            });
+
+            if (hasOverScannedItem) {
+            showAlert('Cannot process items. Some items have been scanned more than the requested quantity.', 'danger', 'Over Scanning Detected');
+            return;
+            }
+            }
+
+            const processBtn = $('#processButtonText');
+            const spinner = $('#processButtonSpinner');
+
+            // Show loading state; lock the button so a repeated click can't issue the same rolls twice
+            processingScan = true;
+            $('#processScanBtn').prop('disabled', true);
+            processBtn.hide();
+            spinner.show();
+
+            // Get selected MRN item details
+            const selectedMRNItems = [];
+            $('.item-checkbox:checked').each(function() {
+            const row = $(this).closest('tr');
+            const itemCode = $(this).data('item-code');
+            const mrnItem = mrnDetailsData.find(item => item.itemCode === itemCode);
+            if (mrnItem) {
+            selectedMRNItems.push({
+            itemCode: mrnItem.itemCode,
+            itemName: mrnItem.itemName,
+            quality: mrnItem.quality,
+            color: mrnItem.color,
+            makerRefNo: mrnItem.makerRefNo || '',
+            buyerPO: mrnItem.buyerPO || '', // Use buyerPO instead of poNumber
+            lotNo: mrnItem.lotNo || '',
+            requestLength: mrnItem.requestLength || 0 // Include requestLength
+            });
+            }
+            });
+
+            // Prepare data for server - include both location barcode and warehouse code
+            const processData = {
+            mrnId: currentMrnId || 0,
+            locations: Object.keys(scannedData).map(locationIndex => ({
+            location: scannedData[locationIndex].location || '', // location scanning removed
+            warehouseCode: selectedWarehouseCode, // The warehouse code for the issuing record (for same-factory transfer)
+            rolls: scannedData[locationIndex].rolls.map(r => {
+            // Find the corresponding MRN item for this roll
+            const mrnItem = selectedMRNItems.find(item => item.itemCode === r.itemCode) || {};
+            return {
+            barcode: r.barcode,
+            itemCode: mrnItem.itemCode || '',
+            itemName: mrnItem.itemName || '',
+            quality: mrnItem.quality || '',
+            colour: mrnItem.color || '',
+            makerRefNo: mrnItem.makerRefNo || '',
+            poNumber: mrnItem.buyerPO || '', // Use buyerPO for poNumber
+            lotNo: r.lotNo || '', // Use LotNo from scanned data
+            qty: r.qty || 0
+            };
+            })
+            })),
+            mrnItems: selectedMRNItems // Include MRN items in the request
+            };
+
+            // Debug: Log the data being sent
+            console.log('Sending data to server:', JSON.stringify(processData, null, 2));
+
+            // Send data to server
+            $.ajax({
+            url: '/Issuing/ProcessScannedItems',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(processData),
+            headers: {
+            'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+            },
+            success: function(response) {
+            spinner.hide();
+            processBtn.show();
+
+            if (response.success) {
+            // The server serialises camelCase; the PKList / Dispatch Note builders below read PascalCase
+            response.scannedQuantities = (response.scannedQuantities || []).map(q => ({
+            ItemCode: q.itemCode ?? q.ItemCode,
+            ItemName: q.itemName ?? q.ItemName,
+            Quality: q.quality ?? q.Quality,
+            Color: q.color ?? q.Color,
+            RequestedQty: q.requestedQty ?? q.RequestedQty,
+            ScannedQty: q.scannedQty ?? q.ScannedQty,
+            Rolls: q.rolls ?? q.Rolls ?? [],
+            Status: q.status ?? q.Status
+            }));
+
+            // Store transaction data for PKList
+            currentTransactionData = response;
+            loadIssuingData(); // refresh the history table
+
+            // Previously issued / balance for the MRN lines just issued against
+            response.scannedQuantities.forEach(q => {
+            const prev = $(`.prev-issued[data-item-code="${q.ItemCode}"]`);
+            const bal = $(`.balance-recv[data-item-code="${q.ItemCode}"]`);
+            prev.text((parseFloat(prev.text()) || 0) + q.ScannedQty);
+            bal.text(Math.max(0, (parseFloat(bal.text()) || 0) - q.ScannedQty));
+            });
+
+            // Show detailed success message
+            let message = `Items processed successfully! Transaction ID: ${response.transactionOrderId || 'N/A'}`;
+
+            if (response.processedRolls && response.processedRolls.length > 0) {
+            message += `<br><br><strong>Processed Rolls (${response.processedRolls.length}):</strong><br>`;
+            response.processedRolls.forEach(roll => {
+            message += `${roll.barcode} - ${roll.qty} MTS (Lot: ${roll.lotNo || 'N/A'})<br>`;
+            });
+            }
+
+            if (response.skippedRolls && response.skippedRolls.length > 0) {
+            message += `<br><strong>Skipped Rolls (${response.skippedRolls.length}):</strong><br>`;
+            response.skippedRolls.forEach(roll => {
+            message += `${roll.barcode} - ${roll.reason}<br>`;
+            });
+            }
+
+            showAlert(message, 'success', 'Processing Complete');
+
+            // Show the download buttons
+            $('#downloadPKListBtn').show();
+            $('#downloadDispatchBtn').show();
+
+            // Update the MRN items table with scanned quantities if available
+            if (response.scannedQuantities && response.scannedQuantities.length > 0) {
+            response.scannedQuantities.forEach(item => {
+            const scannedQtyCell = $(`.scanned-qty[data-item-code="${item.ItemCode}"]`);
+            const statusCell = $(`.scanning-status[data-item-code="${item.ItemCode}"]`);
+
+            if (scannedQtyCell.length) {
+            scannedQtyCell.text(item.ScannedQty.toFixed(2));
+
+            let statusBadge = '';
+            if (item.Status === 'Exact') {
+            statusBadge = '<span class="badge bg-success badge-exact">Exact</span>';
+            } else if (item.Status === 'Under Scanned') {
+            statusBadge = '<span class="badge bg-warning badge-under">Under Scanned</span>';
+            } else if (item.Status === 'Over Scanned') {
+            statusBadge = '<span class="badge bg-info badge-over">Over Scanned</span>';
+            } else {
+            statusBadge = '<span class="badge bg-info">No Request</span>';
+            }
+
+            statusCell.html(statusBadge);
+            }
+            });
+            }
+            } else {
+            processingScan = false;
+            $('#processScanBtn').prop('disabled', false);
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            spinner.hide();
+            processBtn.show();
+            processingScan = false;
+            $('#processScanBtn').prop('disabled', false);
+
+            let errorMessage = 'Failed to process items: ';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+            errorMessage += xhr.responseJSON.message;
+            } else {
+            errorMessage += xhr.responseText;
+            }
+
+            showAlert(errorMessage, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Function to download PKList
+            function downloadPKList() {
+            if (!currentTransactionData) {
+            showAlert('No transaction data available. Please process items first.', 'warning', 'No Data');
+            return;
+            }
+
+            // Generate PKList content
+            generatePKListContent();
+
+            // Show the PKList modal
+            $('#pkListModal').modal('show');
+            }
+
+            // Function to download Dispatch Note
+            function downloadDispatchNote() {
+            if (!currentTransactionData) {
+            showAlert('No transaction data available. Please process items first.', 'warning', 'No Data');
+            return;
+            }
+
+            // Generate Dispatch Note content
+            generateDispatchNoteContent();
+
+            // Show the Dispatch Note modal
+            $('#dispatchModal').modal('show');
+            }
+
+            // Function to generate PKList content
+            function generatePKListContent() {
+            if (!currentTransactionData) return;
+
+            // Format transaction date
+            const transactionDate = new Date(currentTransactionData.transactionDate || Date.now()).toLocaleDateString();
+
+            // Get factory and warehouse names
+            const fromFactory = $('#FromFactoryCode option:selected').text();
+            const toWarehouse = $('#ToWarehouseCode option:selected').text();
+
+            // Generate HTML for PKList
+            let pkListHTML = `
+            <div class="pklist-container">
+            <!-- Header Section -->
+            <div class="pklist-header mb-4">
+            <div class="doc-letterhead">
+                <img src="/images/guston-icon.png" alt="Guston" />
+                <h3>Concord Group - Material Transaction</h3>
+                <div class="doc-logo-right">
+                    <img src="/images/guston-logo.png" alt="Guston Ltd" />
+                    <div class="doc-powered-by">Powered by Concord IT</div>
+                </div>
+            </div>
+            </div>
+
+            <!-- Transaction Details -->
+            <div class="row mb-4">
+            <div class="col-md-6">
+            <div class="mb-3">
+            <strong>From Factory:</strong> ${fromFactory}
+            </div>
+            <div class="mb-3">
+            <strong>To Warehouse:</strong> ${toWarehouse}
+            </div>
+            </div>
+            <div class="col-md-6">
+            <div class="mb-3">
+            <strong>Transaction Order ID:</strong> ${currentTransactionData.transactionOrderId || 'N/A'}
+            </div>
+            <div class="mb-3">
+            <strong>Transaction Date:</strong> ${transactionDate}
+            </div>
+            <div class="mb-3">
+            <strong>Vehicle Number:</strong>
+            <input type="text" class="form-control form-control-sm d-inline-block ms-2" style="width: 200px;" placeholder="Enter vehicle number">
+            </div>
+            </div>
+            </div>
+
+            <!-- Item Details Table -->
+            <div class="mb-4">
+            <h5>Item Details</h5>
+            <table class="table table-bordered pklist-table">
+            <thead>
+            <tr>
+            <th>Item Code</th>
+            <th>Item Name</th>
+            <th>Quality</th>
+            <th>Color</th>
+            <th>Requested Qty</th>
+            <th>Scanned Qty</th>
+            </tr>
+            </thead>
+            <tbody>
+            `;
+
+            // Add unique items to the table (avoid duplicates)
+            const uniqueItems = {};
+            if (currentTransactionData.scannedQuantities) {
+            currentTransactionData.scannedQuantities.forEach(item => {
+            if (!uniqueItems[item.ItemCode]) {
+            uniqueItems[item.ItemCode] = item;
+            }
+            });
+            }
+
+            Object.values(uniqueItems).forEach(item => {
+            pkListHTML += `
+            <tr>
+            <td>${item.ItemCode}</td>
+            <td>${item.ItemName || ''}</td>
+            <td>${item.Quality || ''}</td>
+            <td>${item.Color || ''}</td>
+            <td>${item.RequestedQty || 0}</td>
+            <td>${item.ScannedQty || 0}</td>
+            </tr>
+            `;
+            });
+
+            pkListHTML += `
+            </tbody>
+            </table>
+            </div>
+
+            <!-- Scan Fabric Roll Section -->
+            <div class="mb-4">
+            <h5>Scan Fabric Roll</h5>
+            <table class="table table-bordered pklist-table">
+            <thead>
+            <tr>
+            <th>Maker RefNo</th>
+            <th>PO</th>
+            <th>Lot</th>
+            <th>Qty</th>
+            <th>Sequence Number</th>
+            <th>Remarks</th>
+            </tr>
+            </thead>
+            <tbody>
+            `;
+
+            // Add rolls to the table
+            if (currentTransactionData.processedRolls) {
+            currentTransactionData.processedRolls.forEach(roll => {
+            pkListHTML += `
+            <tr>
+            <td>${roll.makerRefNo || ''}</td>
+            <td>${roll.poNumber || ''}</td>
+            <td>${roll.lotNo || ''}</td>
+            <td>${roll.qty || ''}</td>
+            <td>${roll.sequenceNumber || roll.barcode || ''}</td>
+            <td><input type="text" class="form-control form-control-sm" placeholder="Enter remarks"></td>
+            </tr>
+            `;
+            });
+            }
+
+            pkListHTML += `
+            </tbody>
+            </table>
+            </div>
+
+            <!-- Footer Section -->
+            <div class="row mt-5">
+            <div class="col-md-4 text-center">
+            <div class="border-top pt-2">
+            <strong>Prepared By:</strong>
+            <div class="mt-2">_________________________</div>
+            </div>
+            </div>
+            <div class="col-md-4 text-center">
+            <div class="border-top pt-2">
+            <strong>Checked By:</strong>
+            <div class="mt-2">_________________________</div>
+            </div>
+            </div>
+            <div class="col-md-4 text-center">
+            <div class="border-top pt-2">
+            <strong>Authorized By:</strong>
+            <div class="mt-2">_________________________</div>
+            </div>
+            </div>
+            </div>
+            </div>
+            `;
+
+            // Set the HTML content
+            $('#pkListContent').html(pkListHTML);
+            }
+
+            // Function to generate Dispatch Note content
+            function generateDispatchNoteContent(txOverride) {
+            const tx = txOverride || currentTransactionData;
+            if (!tx) return;
+
+            // Format transaction date
+            const transactionDate = new Date(tx.transactionDate || Date.now()).toLocaleDateString();
+            const currentDate = new Date().toLocaleDateString();
+
+            // Get factory and warehouse names
+            const fromFactory = tx.fromFactoryName || $('#FromFactoryCode option:selected').text();
+            const toWarehouse = tx.toName || $('#ToWarehouseCode option:selected').text();
+
+            // Group items by item code and count rolls
+            const itemGroups = {};
+            if (!tx.scannedQuantities && tx.processedRolls) {
+            // History re-print: no request data stored, so summarise from the issued rolls
+            tx.processedRolls.forEach(roll => {
+            const g = itemGroups[roll.itemCode] || (itemGroups[roll.itemCode] = { itemCode: roll.itemCode, itemName: roll.itemName, requestedQty: '-', scannedQty: 0, rollCount: 0 });
+            g.scannedQty = Math.round((g.scannedQty + (roll.qty || 0)) * 100) / 100;
+            g.rollCount++;
+            });
+            }
+            if (tx.scannedQuantities) {
+            tx.scannedQuantities.forEach(item => {
+            if (!itemGroups[item.ItemCode]) {
+            itemGroups[item.ItemCode] = {
+            itemCode: item.ItemCode,
+            itemName: item.ItemName,
+            requestedQty: item.RequestedQty || 0,
+            scannedQty: item.ScannedQty || 0,
+            rollCount: 0
+            };
+            }
+            itemGroups[item.ItemCode].rollCount += (item.Rolls ? item.Rolls.length : 0);
+            });
+            }
+
+            // Generate HTML for Dispatch Note
+            let dispatchHTML = `
+            <div class="dispatch-container">
+            <!-- Header Section -->
+            <div class="dispatch-header mb-4">
+            <div class="doc-letterhead">
+                <img src="/images/guston-icon.png" alt="Guston" />
+                <div>
+                    <h3>${fromFactory}</h3>
+                    <h4>Dispatch Note</h4>
+                </div>
+                <div class="doc-logo-right">
+                    <img src="/images/guston-logo.png" alt="Guston Ltd" />
+                    <div class="doc-powered-by">Powered by Concord IT</div>
+                </div>
+            </div>
+            </div>
+
+            <!-- Transaction Details -->
+            <div class="row mb-4">
+            <div class="col-md-6">
+            <div class="mb-3">
+            <strong>From Factory:</strong> ${fromFactory}
+            </div>
+            <div class="mb-3">
+            <strong>To Factory:</strong> ${toWarehouse}
+            </div>
+            </div>
+            <div class="col-md-6">
+            <div class="mb-3">
+            <strong>Dispatch No:</strong> ${tx.transactionOrderId || 'N/A'}
+            </div>
+            <div class="mb-3">
+            <strong>Transaction Date:</strong> ${transactionDate}
+            </div>
+            <div class="mb-3">
+            <strong>Current Date:</strong> ${currentDate}
+            </div>
+            <div class="mb-3">
+            <strong>Vehicle Number:</strong>
+            <input type="text" class="form-control form-control-sm d-inline-block ms-2" style="width: 200px;" placeholder="Enter vehicle number">
+            </div>
+            <div class="mb-3">
+            <strong>No. of Packages:</strong>
+            <input type="number" min="0" class="form-control form-control-sm d-inline-block ms-2" style="width: 200px;" placeholder="Enter no. of packages">
+            </div>
+            </div>
+            </div>
+
+            <!-- Item Details Table -->
+            <div class="mb-4">
+            <h5>Item Details</h5>
+            <table class="table table-bordered dispatch-table">
+            <thead>
+            <tr>
+            <th>Item Code</th>
+            <th>Item Name</th>
+            <th>Requested Qty</th>
+            <th>Scanned Qty</th>
+            <th>Scan Roll Count</th>
+            </tr>
+            </thead>
+            <tbody>
+            `;
+
+            // Add items to the table
+            Object.values(itemGroups).forEach(item => {
+            dispatchHTML += `
+            <tr>
+            <td>${item.itemCode}</td>
+            <td>${item.itemName}</td>
+            <td>${item.requestedQty}</td>
+            <td>${item.scannedQty}</td>
+            <td>${item.rollCount}</td>
+            </tr>
+            `;
+            });
+
+            dispatchHTML += `
+            </tbody>
+            </table>
+            </div>
+            `;
+
+            // Roll details (every roll issued in this transaction)
+            const dispatchRolls = tx.processedRolls || [];
+            let dispatchRollQty = 0;
+            dispatchHTML += `
+            <div class="mb-4">
+            <h5>Roll Details</h5>
+            <table class="table table-bordered dispatch-table">
+            <thead>
+            <tr>
+            <th>#</th>
+            <th>Item Code</th>
+            <th>PO</th>
+            <th>Lot</th>
+            <th>Roll / Sequence No</th>
+            <th>Qty</th>
+            </tr>
+            </thead>
+            <tbody>
+            `;
+            dispatchRolls.forEach((roll, i) => {
+            dispatchRollQty += roll.qty || 0;
+            dispatchHTML += `
+            <tr>
+            <td>${i + 1}</td>
+            <td>${roll.itemCode || ''}</td>
+            <td>${roll.poNumber || ''}</td>
+            <td>${roll.lotNo || ''}</td>
+            <td>${roll.sequenceNumber || roll.barcode || ''}</td>
+            <td>${(roll.qty || 0).toFixed(2)}</td>
+            </tr>
+            `;
+            });
+            dispatchHTML += `
+            </tbody>
+            <tfoot>
+            <tr class="fw-bold">
+            <td colspan="5" class="text-end">Total (${dispatchRolls.length} rolls):</td>
+            <td>${dispatchRollQty.toFixed(2)}</td>
+            </tr>
+            </tfoot>
+            </table>
+            </div>
+            `;
+
+            dispatchHTML += `
+            <!-- Footer Section -->
+            <div class="row mt-5">
+            <div class="col-md-3 text-center">
+            <div class="border-top pt-2">
+            <strong>Prepared By:</strong>
+            <div class="mt-2">_________________________</div>
+            </div>
+            </div>
+            <div class="col-md-3 text-center">
+            <div class="border-top pt-2">
+            <strong>Warehouse Manager Signature:</strong>
+            <div class="mt-2">_________________________</div>
+            </div>
+            </div>
+            <div class="col-md-3 text-center">
+            <div class="border-top pt-2">
+            <strong>Authorized Signature:</strong><br><small>(FM, GM)</small>
+            <div class="mt-2">_________________________</div>
+            </div>
+            </div>
+            <div class="col-md-3 text-center">
+            <div class="border-top pt-2">
+            <strong>Security Officer Signature:</strong>
+            <div class="mt-2">_________________________</div>
+            </div>
+            </div>
+            </div>
+            </div>
+            `;
+
+            // Set the HTML content
+            $('#dispatchContent').html(dispatchHTML);
+            }
+
+            // Function to print PKList (which will allow saving as PDF)
+            function printPKList() {
+            window.print();
+            }
+
+            // Function to print Dispatch Note (which will allow saving as PDF)
+            function printDispatchNote() {
+            window.print();
+            }
+
+            // Submit issuing form
+            function submitIssuing() {
+            const form = $('#issuingForm')[0];
+            const submitBtn = $('#submitButtonText');
+            const spinner = $('#submitButtonSpinner');
+
+            // Validate form
+            if (!form.checkValidity()) {
+            form.classList.add('was-validated');
+            return;
+            }
+
+            // Get form data
+            const formData = {
+            FromFactoryCode: $('#FromFactoryCode').val(),
+            TransactionOrderId: $('#TransactionOrderId').val(),
+            TransactionDate: $('#TransactionDate').val(),
+            Remarks: $('#Remarks').val(),
+            __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+            };
+
+            // Set transfer type specific fields
+            // Same Factory Transfer - set warehouse code, factory code will be "0"
+            formData.ToWarehouseCode = $('#ToWarehouseCode').val();
+            // Explicitly set ToFactoryCode to "0"
+            formData.ToFactoryCode = "0";
+
+            // Additional validation
+            if (!formData.FromFactoryCode) {
+            showAlert('Please select a From Factory', 'warning', 'Validation Error');
+            return;
+            }
+
+            if (!formData.ToWarehouseCode) {
+            showAlert('Please select a To Warehouse', 'warning', 'Validation Error');
+            return;
+            }
+
+            // Show loading state
+            submitBtn.hide();
+            spinner.show();
+
+            // Submit form via AJAX
+            $.ajax({
+            url: '/Issuing/Create',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(formData),
+            success: function(response) {
+            spinner.hide();
+            submitBtn.show();
+
+            if (response.success) {
+            showAlert(response.message, 'success', 'Success');
+
+            // Update the transaction ID with the one returned from the server
+            if (response.transactionId) {
+            $('#TransactionOrderId').val(response.transactionId);
+            }
+
+            resetForm();
+            loadIssuingData(); // Refresh table
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            spinner.hide();
+            submitBtn.show();
+
+            let errorMessage = 'Failed to submit: ';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+            errorMessage += xhr.responseJSON.message;
+            } else {
+            errorMessage += xhr.responseText;
+            }
+
+            showAlert(errorMessage, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Reset form
+            function resetForm() {
+            const form = $('#issuingForm')[0];
+            form.reset();
+            $('#issuingForm').removeClass('was-validated');
+
+            // Reset dropdowns
+            $('#ToWarehouseCode').empty().append('<option value="">-- Select Warehouse --</option>').prop('disabled', true);
+            // Reset the hidden ToFactoryCode field to "0"
+            $('#ToFactoryCode').val('0');
+            // form.reset() puts the login factory back - reload its warehouses
+            if ($('#FromFactoryCode').val()) {
+            $('#FromFactoryCode').trigger('change');
+            }
+
+            // Hide the download buttons
+            $('#downloadPKListBtn').hide();
+            $('#downloadDispatchBtn').hide();
+            currentTransactionData = null;
+
+            // Generate new transaction ID
+            $.ajax({
+            url: '/Issuing/GetNextTransactionId',
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            $('#TransactionOrderId').val(response.nextId);
+            }
+            },
+            error: function() {
+            // If error, keep current value
+            }
+            });
+
+            // Set current date
+            $('#TransactionDate').val(formatDateTimeLocal(new Date()));
+            }
+
+            // Empty the whole Fabric Issue screen (after Pause, or before Resume).
+            function clearIssueWork() {
+            resetForm();
+            selectedItems.clear();
+            scannedData = {};
+            locationIndex = 0;
+            mrnDetailsData = [];
+            allowOverScanning = false;
+            pendingRollScan = null;
+            currentMrnId = null;
+            window.scannedQuantitiesByItem = {};
+            $('#mrnItemsTable tbody').empty();
+            $('#scanningSections').empty();
+            $('#scanningCard').hide();
+            $('#selectAllItemsCheckbox').prop('checked', false);
+            }
+
+            // Rebuild the screen from a paused state (see PausedWork.init above).
+            async function restoreIssueWork(s) {
+            clearIssueWork();
+
+            $('#FromFactoryCode').val(s.fromFactory);
+            const wh = await $.get('/Issuing/GetWarehouses', { factoryCode: s.fromFactory });
+            if (!wh.success) throw new Error(wh.message || 'Could not load warehouses');
+            const whSelect = $('#ToWarehouseCode').empty().append('<option value="">-- Select Warehouse --</option>');
+            wh.warehouses.forEach(w => whSelect.append(`<option value="${w.wareHouseCode}">${w.wareHouseName}</option>`));
+            whSelect.prop('disabled', false).val(s.toWarehouse);
+
+            const mrn = await $.get('/Issuing/GetMRNDetails', { mrnId: s.mrnId });
+            if (!mrn.success) throw new Error(mrn.message || 'Could not load the MRN');
+            currentMrnId = s.mrnId;
+            mrnDetailsData = mrn.data;
+            populateMRNItemsTable(mrn.data);
+            allowOverScanning = !!s.allowOver;
+
+            s.items.forEach(code => {
+            const cb = $('.item-checkbox').filter(function() { return $(this).data('item-code') === code; });
+            if (cb.length) { cb.prop('checked', true); handleItemSelection(cb[0]); }
+            });
+
+            $('#scanningCard').show();
+            const locs = s.locations.length ? s.locations : [{ location: '', rolls: [] }];
+            locs.forEach(l => {
+            addLocationSection();
+            const sec = document.querySelector('#scanningSections .location-section:last-child');
+            const idx = sec.getAttribute('data-location-index');
+            scannedData[idx] = { location: l.location, rolls: l.rolls };
+            if (l.location && sec.querySelector('.location-barcode')) {
+            const inp = sec.querySelector('.location-barcode');
+            inp.value = l.location;
+            inp.disabled = true;
+            inp.classList.add('is-valid');
+            const badge = sec.querySelector('.location-status');
+            badge.className = 'badge bg-success location-status';
+            badge.textContent = 'Scanned';
+            }
+            l.rolls.forEach(r => updateScannedQuantity(r.itemCode, r.qty));
+            updateScannedRollsDisplay(idx, sec.querySelector('.scanned-rolls'));
+            });
+            }
+
+            // Handle factory change
+            function handleFactoryChange(factoryCode) {
+            if (factoryCode) {
+            // Set ToFactoryCode to empty string (will be set to "0" in JavaScript)
+            $('#ToFactoryCode').val('0');
+
+            // Load warehouses for selected factory
+            $.ajax({
+            url: `/Issuing/GetWarehouses?factoryCode=${factoryCode}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            const warehouseSelect = $('#ToWarehouseCode');
+            warehouseSelect.empty();
+            warehouseSelect.append('<option value="">-- Select Warehouse --</option>');
+
+            response.warehouses.forEach(warehouse => {
+            warehouseSelect.append(`<option value="${warehouse.wareHouseCode}">${warehouse.wareHouseName}</option>`);
+            });
+
+            warehouseSelect.prop('disabled', false);
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to load warehouses: ${xhr.responseText}`, 'danger', 'Error');
+            }
+            });
+            } else {
+            // Reset dropdowns
+            $('#ToWarehouseCode').empty().append('<option value="">-- Select Warehouse --</option>').prop('disabled', true);
+            $('#ToFactoryCode').val('0');
+            }
+            }
+
+            // Show alert notification
+            function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+
+            switch(type) {
+            case 'success':
+            iconClass = 'fas fa-check-circle';
+            title = title || 'Success!';
+            break;
+            case 'danger':
+            iconClass = 'fas fa-times-circle';
+            title = title || 'Error!';
+            break;
+            case 'warning':
+            iconClass = 'fas fa-exclamation-triangle';
+            title = title || 'Warning!';
+            break;
+            default:
+            iconClass = 'fas fa-info-circle';
+            title = title || 'Info';
+            }
+
+            // Create overlay if it doesn't exist
+            if ($('.alert-overlay').length === 0) {
+            $('body').append('<div class="alert-overlay"></div>');
+            }
+
+            const alertHtml = `
+            <div id="${alertId}" class="alert-notification alert-${type}">
+            <div class="alert-icon">
+            <i class="${iconClass}"></i>
+            </div>
+            <div class="alert-content">
+            <div class="alert-title">${title}</div>
+            <div class="alert-message">${message}</div>
+            </div>
+            <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+            </div>
+            `;
+
+            // Append to body
+            $('body').append(alertHtml);
+
+            // Show overlay
+            $('.alert-overlay').addClass('show');
+
+            // Show animation
+            setTimeout(() => {
+            $(`#${alertId}`).addClass('show');
+            }, 10);
+
+            // Auto-hide after appropriate time (only for success messages)
+            if (type === 'success') {
+            setTimeout(() => {
+            removeAlert(alertId);
+            }, 5000);
+            }
+            }
+
+            function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+            alertElement.removeClass('show');
+            $('.alert-overlay').removeClass('show');
+
+            setTimeout(() => {
+            alertElement.remove();
+            // Remove overlay if no more alerts
+            if ($('.alert-notification').length === 0) {
+            $('.alert-overlay').remove();
+            }
+            }, 300);
+            }
+            }
+
+            // Split Fabric Functions
+            function openSplitFabricModal(locationIndex) {
+            // Reset split fabric data
+            splitFabricData = [];
+            $('#splitFabricTable tbody').empty();
+            $('#splitResultsSection').hide();
+            $('#splitFabricModal').modal('show');
+
+            // Store the location index for later use
+            $('#splitFabricModal').attr('data-location-index', locationIndex);
+
+            // Focus on barcode input
+            setTimeout(() => {
+            $('#splitBarcode').focus();
+            }, 300);
+            }
+
+            // Add split fabric entry
+            function addSplitFabricEntry(barcode) {
+            // Check if barcode already exists
+            if (splitFabricData.some(item => item.barcode === barcode)) {
+            showAlert('This barcode has already been added', 'warning', 'Duplicate Barcode');
+            return;
+            }
+
+            // Get roll details
+            $.ajax({
+            url: `/Issuing/GetRollDetails?barcode=${barcode}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            const data = response.data;
+
+            // Add to data array
+            splitFabricData.push({
+            barcode: data.barcode,
+            itemCode: data.itemCode,
+            itemName: data.itemName,
+            quality: data.quality,
+            colour: data.colour,
+            qtyMTS: data.qtyMTS,
+            noCount: data.noCount || 0,
+            splitQty: 0,
+            lotNo: data.lotNo || '' // Include LotNo
+            });
+
+            // Update table
+            updateSplitFabricTable();
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            showAlert(`Failed to get roll details: ${xhr.responseText}`, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Update split fabric table
+            function updateSplitFabricTable() {
+            const tbody = $('#splitFabricTable tbody');
+            tbody.empty();
+
+            if (splitFabricData.length === 0) {
+            tbody.append('<tr><td colspan="9" class="text-center text-muted py-3">No fabric rolls added yet</td></tr>');
+            return;
+            }
+
+            splitFabricData.forEach((item, index) => {
+            tbody.append(`
+            <tr>
+            <td>${item.barcode}</td>
+            <td>${item.itemCode}</td>
+            <td>${item.itemName}</td>
+            <td>${item.quality}</td>
+            <td>${item.colour}</td>
+            <td>${item.qtyMTS}</td>
+            <td>${item.noCount}</td>
+            <td>
+            <input type="number" class="form-control form-control-sm split-qty-input"
+            data-index="${index}" value="${item.splitQty}"
+            min="0" max="${item.qtyMTS}" step="0.01">
+            </td>
+            <td class="text-end">
+            <button class="btn btn-sm btn-outline-danger" onclick="removeSplitFabricEntry(${index})">
+            <i class="fas fa-trash"></i>
+            </button>
+            </td>
+            </tr>
+            `);
+            });
+
+            // Add event listeners for split qty inputs
+            $('.split-qty-input').on('input', function() {
+            const index = $(this).data('index');
+            splitFabricData[index].splitQty = parseFloat($(this).val()) || 0;
+            });
+            }
+
+            // Remove split fabric entry
+            function removeSplitFabricEntry(index) {
+            splitFabricData.splice(index, 1);
+            updateSplitFabricTable();
+            }
+
+            // Focus on split barcode input
+            function focusSplitBarcode() {
+            $('#splitBarcode').focus();
+            }
+
+            // Process split fabric
+            function processSplitFabric() {
+            // Validate split quantities
+            let isValid = true;
+            splitFabricData.forEach(item => {
+            if (item.splitQty <= 0 || item.splitQty > item.qtyMTS) {
+            isValid = false;
+            }
+            });
+
+            if (!isValid) {
+            showAlert('Please enter valid split quantities (greater than 0 and less than or equal to QtyMTS)', 'warning', 'Invalid Split Quantities');
+            return;
+            }
+
+            const processBtn = $('#splitButtonText');
+            const spinner = $('#splitButtonSpinner');
+
+            // Show loading state
+            processBtn.hide();
+            spinner.show();
+
+            // Prepare data for server
+            const processData = {
+            entries: splitFabricData
+            };
+
+            // Send data to server
+            $.ajax({
+            url: '/Issuing/ProcessSplitFabric',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(processData),
+            headers: {
+            'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+            },
+            success: function(response) {
+            spinner.hide();
+            processBtn.show();
+
+            if (response.success) {
+            showAlert('Split fabric processed successfully', 'success', 'Success');
+
+            // Show split results
+            if (response.processedItems && response.processedItems.length > 0) {
+            displaySplitResults(response.processedItems);
+            }
+
+            // Generate and display barcodes for both parent and child rolls
+            if (response.barcodeData && response.barcodeData.length > 0) {
+            generateSplitFabricBarcodes(response.barcodeData);
+            // Show the print button
+            $('#printBarcodesBtn').show();
+            }
+
+            // Reset form after a delay
+            setTimeout(() => {
+            splitFabricData = [];
+            updateSplitFabricTable();
+            $('#splitBarcode').val('');
+            }, 2000);
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            spinner.hide();
+            processBtn.show();
+
+            let errorMessage = 'Failed to process split fabric: ';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+            errorMessage += xhr.responseJSON.message;
+            } else {
+            errorMessage += xhr.responseText;
+            }
+
+            showAlert(errorMessage, 'danger', 'Error');
+            }
+            });
+            }
+
+            // Display split results
+            function displaySplitResults(processedItems) {
+            const tbody = $('#splitResultsTable tbody');
+            tbody.empty();
+
+            processedItems.forEach(item => {
+            tbody.append(`
+            <tr>
+            <td>${item.parentBarcode}</td>
+            <td>${item.childBarcode}</td>
+            <td>${item.splitQty}</td>
+            <td>${item.remainingQty}</td>
+            </tr>
+            `);
+            });
+
+            // Add a button to view/print barcodes
+            const barcodeButton = `
+            <div class="mt-3 text-center">
+            <button type="button" class="btn btn-primary" onclick="showSplitFabricBarcodes()">
+            <i class="fas fa-barcode me-1"></i> View/Print Barcodes
+            </button>
+            </div>
+            `;
+
+            // Remove existing button if any
+            $('#splitResultsSection .barcode-button-container').remove();
+
+            // Add the button container
+            const buttonContainer = $('<div class="barcode-button-container"></div>').html(barcodeButton);
+            $('#splitResultsSection').append(buttonContainer);
+
+            $('#splitResultsSection').show();
+            }
+
+            // Generate and display split fabric barcodes
+            function generateSplitFabricBarcodes(barcodeData) {
+            // Clear previous barcodes
+            $('#splitFabricBarcodeContainer').empty();
+
+            // Generate barcode for each split fabric item
+            barcodeData.forEach((item, index) => {
+            const formattedDate = new Date(item.invoiceDate).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+            });
+
+            const barcodeElement = document.createElement('div');
+            barcodeElement.className = 'barcode-item';
+
+            const topElement = document.createElement('div');
+            topElement.className = 'fabric-top-section';
+            const itemNameValue = item.itemName || item.sequenceNumber;
+            topElement.innerHTML = `
+            <div class="fabric-item-header">
+            <span class="fabric-item-code">${item.itemCode || '-'}</span>
+            <span class="fabric-item-name" title="${itemNameValue}">${itemNameValue}</span>
+            </div>
+            `;
+
+            const contentElement = document.createElement('div');
+            contentElement.className = 'barcode-content';
+
+            const barcodeContainer = document.createElement('div');
+            barcodeContainer.className = 'barcode-container';
+
+            const barcodeCanvas = document.createElement('canvas');
+            barcodeCanvas.id = `split-barcode-${index}`;
+            barcodeContainer.appendChild(barcodeCanvas);
+
+            const footerRowElement = document.createElement('div');
+            footerRowElement.className = 'fabric-footer-row';
+            footerRowElement.innerHTML = `
+            <span class="fabric-factory-code">${item.factoryCode || '-'}</span>
+            <span class="sequence-number">${item.sequenceNumber}</span>
+            <span class="fabric-invoice-date">${formattedDate}</span>
+            `;
+
+            const detailsElement = document.createElement('div');
+            detailsElement.className = 'item-details';
+
+            let detailsHTML = `
+            <div class="detail-row-full"><div class="detail-label">Invoice:</div><div class="detail-value-full">${item.invoiceNumber || '-'}</div></div>
+            <div class="detail-row-full"><div class="detail-label">Buyer:</div><div class="detail-value-full">${item.buyerName || '-'}</div></div>
+            <div class="detail-row"><div class="detail-label">PO:</div><div class="detail-value">${item.poNumber || '-'}</div></div>
+            <div class="detail-row"><div class="detail-label">IMP:</div><div class="detail-value">${item.impNo || '-'}</div></div>
+            <div class="detail-row"><div class="detail-label">Quality:</div><div class="detail-value">${item.quality || '-'}</div></div>
+            <div class="detail-row"><div class="detail-label">Color:</div><div class="detail-value">${item.colour || '-'}</div></div>
+            <div class="detail-row"><div class="detail-label">Roll:</div><div class="detail-value">${item.rollNumber}</div></div>
+            <div class="detail-row"><div class="detail-label">Lot:</div><div class="detail-value">${item.lotNo || '-'}</div></div>
+            <div class="detail-row"><div class="detail-label">Qty:</div><div class="detail-value">${item.qtyMTS} MTS</div></div>
+            `;
+
+            if (item.cutWidth) {
+            detailsHTML += `<div class="detail-row"><div class="detail-label">Width:</div><div class="detail-value">${item.cutWidth}</div></div>`;
+            }
+
+            if (item.gsm) {
+            detailsHTML += `<div class="detail-row"><div class="detail-label">GSM:</div><div class="detail-value">${item.gsm}</div></div>`;
+            }
+
+            if (item.netWeightKG) {
+            detailsHTML += `<div class="detail-row"><div class="detail-label">Weight:</div><div class="detail-value">${item.netWeightKG} KG</div></div>`;
+            }
+
+            detailsHTML += `<div class="detail-row-full"><div class="detail-label">Supplier:</div><div class="detail-value-full">${item.supplierName || '-'}</div></div>`;
+
+            detailsElement.innerHTML = detailsHTML;
+
+            contentElement.appendChild(barcodeContainer);
+
+            barcodeElement.appendChild(topElement);
+            barcodeElement.appendChild(contentElement);
+            barcodeElement.appendChild(footerRowElement);
+            barcodeElement.appendChild(detailsElement);
+
+            $('#splitFabricBarcodeContainer').append(barcodeElement);
+
+            // Generate barcode using JsBarcode
+            JsBarcode(`#split-barcode-${index}`, item.sequenceNumber, {
+            format: "CODE128",
+            width: 1.5,
+            height: 50,
+            displayValue: false,
+            margin: 0
+            });
+            });
+
+            // Show the modal
+            $('#splitFabricBarcodeModal').modal('show');
+            }
+
+            // Print split fabric barcodes
+            function printSplitFabricBarcodes() {
+            window.print();
+            }
+
+            // Function to show the split fabric barcodes modal
+            function showSplitFabricBarcodes() {
+            $('#splitFabricBarcodeModal').modal('show');
+            }
+
+            // ===================== Split Accessories =====================
+
+            function openSplitAccessoryModal() {
+            splitAccessoryData = [];
+            splitAccLookup = null;
+            updateSplitAccessoryTable();
+            $('#splitAccResultsSection').hide();
+            $('#printAccBarcodesBtn').hide();
+            $('#splitAccRefNo, #splitAccItemCode, #splitAccItemName, #splitAccColor, #splitAccSize, #splitAccAvailQty, #splitAccSplitQty').val('');
+            $('#splitAccHistorySection').hide();
+            $('#splitAccHistoryToggleText').text('Split History');
+            $('#splitAccessoryModal').modal('show');
+            setTimeout(() => { $('#splitAccRefNo').focus(); }, 300);
+            }
+
+            // Looks up a scanned Ref No and fills Item Code / Item Name / Color / Size / Avail Qty
+            function lookupSplitAccRefNo(refNo) {
+            $.ajax({
+            url: `/Issuing/GetAccessoryRefDetails?rNumber=${encodeURIComponent(refNo)}`,
+            type: 'GET',
+            success: function(response) {
+            if (response.success) {
+            const d = response.data;
+            splitAccLookup = d;
+            $('#splitAccRefNo').val(d.rNumber);
+            $('#splitAccItemCode').val(d.itemCode);
+            $('#splitAccItemName').val(d.itemName);
+            $('#splitAccColor').val(d.colorName);
+            $('#splitAccSize').val(d.sizeCode);
+            $('#splitAccAvailQty').val(d.availQty);
+            $('#splitAccSplitQty').val('').focus();
+            } else {
+            splitAccLookup = null;
+            $('#splitAccItemCode, #splitAccItemName, #splitAccColor, #splitAccSize, #splitAccAvailQty').val('');
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function() {
+            splitAccLookup = null;
+            showAlert('Failed to look up Ref No', 'danger', 'Error');
+            }
+            });
+            }
+
+            // Adds the currently-filled row to the pending split table
+            function addSplitAccessoryEntry() {
+            const refNo = $('#splitAccRefNo').val().trim();
+            const splitQty = parseFloat($('#splitAccSplitQty').val()) || 0;
+
+            if (!splitAccLookup || splitAccLookup.rNumber !== refNo) {
+            showAlert('Scan a valid Ref No first', 'warning', 'Ref No Required');
+            return;
+            }
+            if (splitAccessoryData.some(item => item.rNumber === refNo)) {
+            showAlert('This Ref No has already been added', 'warning', 'Duplicate Ref No');
+            return;
+            }
+            if (splitQty <= 0 || splitQty > splitAccLookup.availQty) {
+            showAlert('Enter a Split Qty greater than 0 and up to the Avail Qty', 'warning', 'Invalid Split Qty');
+            return;
+            }
+
+            splitAccessoryData.push({
+            rNumber: splitAccLookup.rNumber,
+            itemCode: splitAccLookup.itemCode,
+            itemName: splitAccLookup.itemName,
+            colorName: splitAccLookup.colorName,
+            sizeCode: splitAccLookup.sizeCode,
+            availQty: splitAccLookup.availQty,
+            splitQty: splitQty
+            });
+
+            updateSplitAccessoryTable();
+
+            splitAccLookup = null;
+            $('#splitAccRefNo, #splitAccItemCode, #splitAccItemName, #splitAccColor, #splitAccSize, #splitAccAvailQty, #splitAccSplitQty').val('');
+            $('#splitAccRefNo').focus();
+            }
+
+            function updateSplitAccessoryTable() {
+            const tbody = $('#splitAccessoryTable tbody');
+            tbody.empty();
+
+            if (splitAccessoryData.length === 0) {
+            tbody.append('<tr id="splitAccEmptyRow"><td colspan="8" class="text-center text-muted py-3">No accessories added yet</td></tr>');
+            return;
+            }
+
+            splitAccessoryData.forEach((item, index) => {
+            tbody.append(`
+            <tr>
+            <td>${item.rNumber}</td>
+            <td>${item.itemCode || ''}</td>
+            <td>${item.itemName || ''}</td>
+            <td>${item.colorName || ''}</td>
+            <td>${item.sizeCode || ''}</td>
+            <td>${item.availQty}</td>
+            <td>${item.splitQty}</td>
+            <td class="text-end">
+            <button class="btn btn-sm btn-outline-danger" onclick="removeSplitAccessoryEntry(${index})">
+            <i class="fas fa-trash"></i>
+            </button>
+            </td>
+            </tr>
+            `);
+            });
+            }
+
+            function removeSplitAccessoryEntry(index) {
+            splitAccessoryData.splice(index, 1);
+            updateSplitAccessoryTable();
+            }
+
+            function processSplitAccessories() {
+            if (splitAccessoryData.length === 0) {
+            showAlert('Add at least one accessory to split', 'warning', 'Nothing to Process');
+            return;
+            }
+
+            const processBtn = $('#splitAccButtonText');
+            const spinner = $('#splitAccButtonSpinner');
+            processBtn.hide();
+            spinner.show();
+
+            const processData = {
+            entries: splitAccessoryData.map(item => ({ RNumber: item.rNumber, SplitQty: item.splitQty }))
+            };
+
+            $.ajax({
+            url: '/Issuing/ProcessSplitAccessories',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(processData),
+            headers: {
+            'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+            },
+            success: function(response) {
+            spinner.hide();
+            processBtn.show();
+
+            if (response.success) {
+            showAlert('Split accessories processed successfully', 'success', 'Success');
+
+            if (response.processedItems && response.processedItems.length > 0) {
+            displaySplitAccessoryResults(response.processedItems);
+            }
+
+            if (response.barcodeData && response.barcodeData.length > 0) {
+            generateSplitAccessoryBarcodes(response.barcodeData);
+            $('#printAccBarcodesBtn').show();
+            }
+
+            loadSplitAccessoryHistory();
+
+            setTimeout(() => {
+            splitAccessoryData = [];
+            updateSplitAccessoryTable();
+            }, 2000);
+            } else {
+            showAlert(response.message, 'danger', 'Error');
+            }
+            },
+            error: function(xhr) {
+            spinner.hide();
+            processBtn.show();
+            const msg = (xhr.responseJSON && xhr.responseJSON.message) || xhr.responseText || 'Failed to process split accessories';
+            showAlert(msg, 'danger', 'Error');
+            }
+            });
+            }
+
+            function displaySplitAccessoryResults(processedItems) {
+            const tbody = $('#splitAccResultsTable tbody');
+            tbody.empty();
+
+            processedItems.forEach(item => {
+            tbody.append(`
+            <tr>
+            <td>${item.parentRNumber}</td>
+            <td>${item.childRNumber}</td>
+            <td>${item.splitQty}</td>
+            <td>${item.remainingQty}</td>
+            </tr>
+            `);
+            });
+
+            $('#splitAccResultsSection').show();
+            }
+
+            function generateSplitAccessoryBarcodes(barcodeData) {
+            $('#splitAccessoryBarcodeContainer').empty();
+
+            barcodeData.forEach((item, index) => {
+            const formattedDate = item.invoiceDate
+            ? new Date(item.invoiceDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            : '-';
+
+            const barcodeElement = document.createElement('div');
+            barcodeElement.className = 'barcode-item';
+
+            const topElement = document.createElement('div');
+            topElement.className = 'barcode-top-section';
+            topElement.innerHTML = `
+            <div class="item-header">
+            <span class="item-code">${item.itemCode || '-'}</span>
+            <span class="item-name" title="${item.itemName || item.sequenceNumber}">${item.itemName || item.sequenceNumber}</span>
+            </div>
+            `;
+
+            const sectionElement = document.createElement('div');
+            sectionElement.className = 'barcode-section';
+
+            const barcodeContainer = document.createElement('div');
+            barcodeContainer.className = 'barcode-svg-container';
+
+            const barcodeCanvas = document.createElement('canvas');
+            barcodeCanvas.id = `split-acc-barcode-${index}`;
+            barcodeContainer.appendChild(barcodeCanvas);
+
+            const footerSectionElement = document.createElement('div');
+            footerSectionElement.className = 'barcode-footer-section';
+            footerSectionElement.innerHTML = `
+            <div class="invoice-info-row">
+            <span class="factory-code">${item.factoryCode || '-'}</span>
+            <span class="sequence-number">${item.sequenceNumber}</span>
+            <span class="invoice-date">${formattedDate}</span>
+            </div>
+            `;
+
+            const detailsElement = document.createElement('div');
+            detailsElement.className = 'item-details-grid';
+            detailsElement.innerHTML = `
+            <div class="detail-cell-full">
+            <span class="detail-cell-label">Invoice:</span>
+            <span class="detail-cell-value-full">${item.invoiceNumber || '-'}</span>
+            </div>
+            <div class="detail-cell-full">
+            <span class="detail-cell-label">IMP No:</span>
+            <span class="detail-cell-value-full">${item.impNo || '-'}</span>
+            </div>
+            <div class="detail-cell-full">
+            <span class="detail-cell-label">Buyer:</span>
+            <span class="detail-cell-value-full">${item.buyerName || '-'}</span>
+            </div>
+            <div class="detail-cell-full">
+            <span class="detail-cell-label">PO:</span>
+            <span class="detail-cell-value-full">${item.poNumber || '-'}</span>
+            </div>
+            <div class="detail-cell-third">
+            <span class="detail-cell-label">Colour:</span>
+            <span class="detail-cell-value">${item.colorName || '-'}</span>
+            </div>
+            <div class="detail-cell-third">
+            <span class="detail-cell-label">Size:</span>
+            <span class="detail-cell-value">${item.sizeName || '-'}</span>
+            </div>
+            <div class="detail-cell-third">
+            <span class="detail-cell-label">Batch:</span>
+            <span class="detail-cell-value-compact">${item.batchNo || '-'}</span>
+            </div>
+            <div class="detail-cell-third">
+            <span class="detail-cell-label">Cont:</span>
+            <span class="detail-cell-value">${item.containerNo || '-'}</span>
+            </div>
+            <div class="detail-cell-third">
+            <span class="detail-cell-label">Qty:</span>
+            <span class="detail-cell-value-compact">${item.qty} ${item.uom || ''}</span>
+            </div>
+            <div class="detail-cell-supplier">
+            <span class="detail-cell-label">Supplier:</span>
+            <span class="detail-cell-value-full">${item.supplierName || '-'}</span>
+            </div>
+            `;
+
+            sectionElement.appendChild(barcodeContainer);
+
+            barcodeElement.appendChild(topElement);
+            barcodeElement.appendChild(sectionElement);
+            barcodeElement.appendChild(footerSectionElement);
+            barcodeElement.appendChild(detailsElement);
+
+            $('#splitAccessoryBarcodeContainer').append(barcodeElement);
+
+            JsBarcode(`#split-acc-barcode-${index}`, item.sequenceNumber, {
+            format: "CODE128",
+            width: 1.5,
+            height: 50,
+            displayValue: false,
+            margin: 0
+            });
+            });
+
+            $('#splitAccessoryBarcodeModal').modal('show');
+            }
+
+            function printSplitAccessoryBarcodes() {
+            window.print();
+            }
+
+            function toggleSplitAccessoryHistory() {
+            const section = $('#splitAccHistorySection');
+            if (section.is(':visible')) {
+            section.hide();
+            $('#splitAccHistoryToggleText').text('Split History');
+            } else {
+            loadSplitAccessoryHistory();
+            section.show();
+            $('#splitAccHistoryToggleText').text('Hide History');
+            }
+            }
+
+            function loadSplitAccessoryHistory() {
+            $.ajax({
+            url: '/Issuing/GetAccessorySplitHistory',
+            type: 'GET',
+            success: function(response) {
+            const tbody = $('#splitAccHistoryTable tbody');
+            tbody.empty();
+            if (!response.success || !response.data || response.data.length === 0) {
+            tbody.append('<tr><td colspan="7" class="text-center text-muted py-3">No split history yet</td></tr>');
+            return;
+            }
+            response.data.forEach(h => {
+            tbody.append(`
+            <tr>
+            <td>${new Date(h.splitDate).toLocaleString()}</td>
+            <td>${h.parentRNumber}</td>
+            <td>${h.childRNumber}</td>
+            <td>${h.itemCode || ''}</td>
+            <td>${h.splitQty}</td>
+            <td>${h.remainingQty}</td>
+            <td>${h.splitBy || ''}</td>
+            </tr>
+            `);
+            });
+            }
+            });
+            }
+
+            // Remove a location section
+            function removeLocationSection(button) {
+            const section = button.closest('.location-section');
+            const locationIndex = section.getAttribute('data-location-index');
+
+            // Remove from scanned data
+            if (scannedData[locationIndex]) {
+            delete scannedData[locationIndex];
+            }
+
+            // Remove the section
+            section.remove();
+
+            // Update location numbers
+            updateLocationNumbers();
+            }
+
+            // Update location numbers after removal
+            function updateLocationNumbers() {
+            const sections = document.querySelectorAll('.location-section');
+            sections.forEach((section, index) => {
+            const header = section.querySelector('.card-header h6');
+            header.textContent = `Location ${index + 1}`;
+            section.setAttribute('data-location-index', index);
+
+            // Update data-location-index on inputs
+            const inputs = section.querySelectorAll('input[data-location-index]');
+            inputs.forEach(input => {
+            input.setAttribute('data-location-index', index);
+            });
+            });
+            }
+        </script>
+    }

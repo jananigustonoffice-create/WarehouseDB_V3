@@ -1,0 +1,2393 @@
+﻿@model IEnumerable<StoresManagementSystem.Models.InvoiceViewModel>
+@inject StoresManagementSystem.Services.IPermissionService Perms
+@{
+    ViewData["Title"] = "Invoice Management";
+    var currentFactoryCode = ViewBag.CurrentFactoryCode as string ?? "";
+    var currentFactoryName = ViewBag.CurrentFactoryName as string ?? "";
+
+    // Rights of the logged-in user's role on the INVOICE screen
+    var p = await Perms.GetFlagsAsync(User, "INVOICE");
+
+    // Logged-in username (shown in the UI and saved by the controller)
+    var currentUser = User?.Identity?.Name ?? "SYSTEM";
+}
+
+<div class="container-fluid px-4">
+    <!-- Header with Gradient Background -->
+    <div class="d-flex align-items-center justify-content-between mb-4 py-3 px-4 bg-gradient-primary rounded-3 shadow">
+        <div class="d-flex align-items-center">
+            <h1 class="h3 mb-0 text-white me-3">Invoice Management</h1>
+            <a href="/Home/Index" class="btn btn-light btn-sm rounded-circle" title="Go to Home">
+                <i class="fas fa-home"></i>
+            </a>
+            <span class="badge bg-light text-primary ms-3 py-2 px-3 rounded-pill">
+                <i class="fas fa-industry me-1"></i> @currentFactoryName
+            </span>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-light" onclick="refreshInvoices()" title="Reload the invoice list">
+                <i class="fas fa-sync-alt me-1" id="refreshInvoicesIcon"></i> Refresh
+            </button>
+            @if (p.CanAdd)
+            {
+                <button type="button" class="btn btn-light" onclick="showInvoiceForm()">
+                    <i class="fas fa-file-invoice me-1"></i> Add Invoice
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="card border-0 shadow-lg mb-4">
+        <div class="card-body">
+            <form id="invoiceSearchForm" class="row g-3">
+                <div class="col-md-10">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" id="invoiceSearch" class="form-control" placeholder="Search by Invoice Number...">
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Search</button>
+                </div>
+            </form>
+
+            <hr class="my-3">
+
+            <div class="row g-3">
+                <div class="col-md-10">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                        <input type="text" id="barcodeInvoiceSearch" class="form-control" placeholder="Search by Barcode / Sequence Number..." autocomplete="off">
+                    </div>
+                    <small class="text-muted">Scan or type a roll's barcode to jump straight to the invoice it belongs to.</small>
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-primary w-100" id="barcodeInvoiceSearchBtn">
+                        <i class="fas fa-search me-1"></i> Find Invoice
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Invoices Table -->
+    <div class="card border-0 shadow-lg">
+        <div class="card-header bg-white py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-list-alt me-2"></i>Recent Invoices (Last 20)
+                <small class="text-muted fw-normal ms-2">(@currentFactoryName only)</small>
+            </h6>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="invoiceTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Invoice Number</th>
+                            <th>Invoice Date</th>
+                            <th>Supplier</th>
+                            <th>Factory</th>
+                            <th>Buyer</th>
+                            <th>Total Quantity</th>
+                            <th>Audit (User)</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null)
+                        {
+                            foreach (var invoice in Model)
+                            {
+                                <tr data-id="@invoice.InvoiceID">
+                                    <td>
+                                        <a href="#" class="text-primary fw-bold text-decoration-none"
+                                           onclick="showInvoiceDetails(@invoice.InvoiceID); return false;">
+                                            @invoice.InvoiceNumber
+                                            <i class="fas fa-external-link-alt ms-1 small"></i>
+                                        </a>
+                                    </td>
+                                    <td>@invoice.InvoiceDate.ToString("dd-MM-yyyy")</td>
+                                    <td>@invoice.Supplier</td>
+                                    <td>@invoice.Factory</td>
+                                    <td>@invoice.Buyer</td>
+                                    <td>@invoice.TotalQuantity</td>
+                                    <td class="audit-cell">
+                                        <div class="small">
+                                            <div>
+                                                <i class="fas fa-save text-success me-1"></i>
+                                                <span class="text-muted">Saved by:</span>
+                                                <strong>@(string.IsNullOrWhiteSpace(invoice.CreatedBy) ? "-" : invoice.CreatedBy)</strong>
+                                            </div>
+                                            <div>
+                                                <i class="fas fa-pencil-alt text-primary me-1"></i>
+                                                <span class="text-muted">Edited by:</span>
+                                                <strong>@(string.IsNullOrWhiteSpace(invoice.ModifiedBy) ? "-" : invoice.ModifiedBy)</strong>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        @if (p.CanEdit)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="editInvoice(@invoice.InvoiceID)" title="Edit Invoice (all rolls)">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                        }
+                                        <button type="button" class="btn btn-sm btn-outline-success" onclick="exportInvoiceToExcel(@invoice.InvoiceID)" title="Download Excel">
+                                            <i class="fas fa-file-excel"></i>
+                                        </button>
+                                        @if (p.CanDelete)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteInvoice(@invoice.InvoiceID)" title="Delete Invoice">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invoice Details Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="invoiceDetailsModal" tabindex="-1" aria-labelledby="invoiceDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="invoiceDetailsModalLabel">
+                    <i class="fas fa-file-invoice me-2"></i>Invoice Details
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Actions kept at the top so they stay reachable without scrolling
+                     through hundreds/thousands of rolls to reach a bottom footer. -->
+                <div class="d-flex flex-wrap align-items-center gap-2 pb-3 mb-3 border-bottom sticky-top bg-white" style="top: -1.5rem; z-index: 5;">
+                    @if (p.CanAdd)
+                    {
+                        <button type="button" class="btn btn-success btn-sm" onclick="addRollsToInvoice()">
+                            <i class="fas fa-plus me-1"></i> Add Roll(s) to this Invoice
+                        </button>
+                    }
+                    <button type="button" class="btn btn-outline-success btn-sm" onclick="exportInvoiceToExcel(currentInvoiceId)">
+                        <i class="fas fa-file-excel me-1"></i> Download Excel
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="printAllInvoiceBarcodes()">
+                        <i class="fas fa-barcode me-1"></i> Print All Barcodes
+                    </button>
+                    <div class="d-flex align-items-center gap-1 ms-md-3">
+                        <label class="small text-muted mb-0 me-1">Print Range:</label>
+                        <input type="number" min="1" class="form-control form-control-sm" id="invoiceBarcodeRangeFrom" placeholder="From" style="width: 75px;">
+                        <span class="text-muted small">to</span>
+                        <input type="number" min="1" class="form-control form-control-sm" id="invoiceBarcodeRangeTo" placeholder="To" style="width: 75px;">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="printRangeInvoiceBarcodes()">
+                            <i class="fas fa-print me-1"></i> Print Range
+                        </button>
+                    </div>
+                </div>
+                <div id="invoiceDetailsContent"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invoice Form Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="invoiceModal" tabindex="-1" aria-labelledby="invoiceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow" style="max-height: 95vh; overflow-y: auto;">
+            <div class="modal-header bg-primary text-white sticky-top">
+                <h5 class="modal-title" id="invoiceModalLabel">Add Invoice & Item Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="combinedForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <!-- Invoice Details Section -->
+                    <div class="mb-4">
+                        <h6 class="mb-3 text-primary border-bottom pb-2"><i class="fas fa-file-invoice me-2"></i>Invoice Details</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="InvoiceNumber" class="form-label fw-bold">Invoice Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="InvoiceNumber" name="InvoiceNumber" placeholder="E.g. INV-001" required>
+                                <div class="invalid-feedback">Please provide an invoice number.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="InvoiceDate" class="form-label fw-bold">Invoice Date <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="InvoiceDate" name="InvoiceDate" required>
+                                <div class="invalid-feedback">Please provide an invoice date.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="SCode" class="form-label fw-bold">Supplier <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="SupplierSearch" list="supplierList"
+                                       placeholder="Type to search supplier..." autocomplete="off">
+                                <datalist id="supplierList">
+                                    @foreach (var supplier in ViewBag.Suppliers)
+                                    {
+                                        <option value="@supplier.SName"></option>
+                                    }
+                                </datalist>
+                                <!-- Real posted value; the search box above drives it -->
+                                <select class="d-none" id="SCode" name="SCode" tabindex="-1" required>
+                                    <option value="">-- Select Supplier --</option>
+                                    @foreach (var supplier in ViewBag.Suppliers)
+                                    {
+                                        <option value="@supplier.SCode" data-name="@supplier.SName">@supplier.SName</option>
+                                    }
+                                </select>
+                                <div class="invalid-feedback">Please select a supplier.</div>
+                            </div>
+
+                            <!-- FACTORY: locked to the logged-in user's factory -->
+                            <div class="col-md-6">
+                                <label for="FactoryDisplay" class="form-label fw-bold">Factory</label>
+                                <select class="form-select" id="FactoryDisplay" disabled>
+                                    @foreach (var factory in ViewBag.Factories)
+                                    {
+                                        <option value="@factory.FactoryCode" selected>@factory.FactoryName</option>
+                                    }
+                                </select>
+                                <!-- Real posted value -->
+                                <input type="hidden" id="FactoryCode" name="FactoryCode" value="@currentFactoryCode" />
+                                <small class="text-muted"><i class="fas fa-lock me-1"></i>Locked to your logged-in factory</small>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="BCode" class="form-label fw-bold">Buyer</label>
+                                <input type="text" class="form-control" id="BuyerSearch" list="buyerList"
+                                       placeholder="Type to search buyer..." autocomplete="off">
+                                <datalist id="buyerList">
+                                    @foreach (var buyer in ViewBag.Buyers)
+                                    {
+                                        <option value="@buyer.BName"></option>
+                                    }
+                                </datalist>
+                                <!-- Real posted value; the search box above drives it -->
+                                <select class="d-none" id="BCode" name="BCode" tabindex="-1">
+                                    <option value="">-- Select Buyer --</option>
+                                    @foreach (var buyer in ViewBag.Buyers)
+                                    {
+                                        <option value="@buyer.BCode" data-name="@buyer.BName">@buyer.BName</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="IMPNo" class="form-label fw-bold">IMP No</label>
+                                <input type="text" class="form-control" id="IMPNo" name="IMPNo">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="CUSDECNo" class="form-label fw-bold">CUSDEC No</label>
+                                <input type="text" class="form-control" id="CUSDECNo" name="CUSDECNo">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Item Type Tabs -->
+                    <div class="mb-4" id="itemTypeSection">
+                        <h6 class="mb-3 text-primary border-bottom pb-2"><i class="fas fa-cube me-2"></i>Item Type</h6>
+                        <ul class="nav nav-tabs" id="itemTypeTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="fabric-tab" data-bs-toggle="tab" data-bs-target="#fabric" type="button" role="tab" aria-controls="fabric" aria-selected="true" onclick="setItemType('Fabric')">Fabric</button>
+                            </li>
+                        </ul>
+                        <input type="hidden" id="ItemType" name="ItemType" value="Fabric">
+                        <input type="hidden" id="FabricItemCode" name="FabricItemCode" value="">
+                        <input type="hidden" id="FabricItemDescription" name="FabricItemDescription" value="">
+                        <div class="tab-content mt-3" id="itemTypeTabsContent">
+                            <div class="tab-pane fade show active" id="fabric" role="tabpanel" aria-labelledby="fabric-tab">
+                                <div class="row g-3">
+                                    <div class="col-md-3">
+                                        <label for="FabricPONumber" class="form-label fw-bold">Default PO Number</label>
+                                        <input type="text" class="form-control" id="FabricPONumber" name="FabricPONumber">
+                                        <small class="text-muted">Default for new rolls</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="FabricQuality" class="form-label fw-bold">Default Quality</label>
+                                        <input type="text" class="form-control" id="FabricQuality" name="FabricQuality">
+                                        <small class="text-muted">Default for new rolls</small>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold">Default Colour</label>
+                                        <div class="autosuggest-wrapper" id="colorAutosuggestWrapper">
+                                            <div class="autosuggest-input-group">
+                                                <i class="fas fa-palette autosuggest-icon"></i>
+                                                <input type="text" class="form-control autosuggest-input" id="FabricColourSearch"
+                                                       placeholder="Type to search colour..." autocomplete="off"
+                                                       oninput="filterColorSuggestions(this.value)"
+                                                       onfocus="filterColorSuggestions(this.value)"
+                                                       onkeydown="handleColorKeydown(event)">
+                                                <button type="button" class="btn btn-outline-secondary autosuggest-clear-btn d-none" onclick="clearColorSelection()" title="Clear">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                                <span class="autosuggest-badge d-none" id="selectedColorBadge"></span>
+                                            </div>
+                                            <div class="autosuggest-dropdown" id="colorSuggestionsDropdown"></div>
+                                        </div>
+                                        <input type="hidden" id="FabricColour" name="FabricColour" value="">
+                                        <small class="text-muted">Type colour name or code to search</small>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="FabricItemSearch" class="form-label fw-bold">Default Item <span class="text-danger">*</span></label>
+                                        <div class="autosuggest-wrapper" id="itemAutosuggestWrapper">
+                                            <div class="autosuggest-input-group">
+                                                <i class="fas fa-search autosuggest-icon"></i>
+                                                <input type="text" class="form-control autosuggest-input" id="FabricItemSearch"
+                                                       placeholder="Type to search item code..." autocomplete="off"
+                                                       oninput="filterItemSuggestions(this.value)"
+                                                       onfocus="filterItemSuggestions(this.value)"
+                                                       onkeydown="handleItemKeydown(event)">
+                                                <button type="button" class="btn btn-outline-secondary autosuggest-clear-btn d-none" onclick="clearItemSelection()" title="Clear">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                                <span class="autosuggest-badge d-none" id="selectedItemBadge"></span>
+                                            </div>
+                                            <div class="autosuggest-dropdown" id="itemSuggestionsDropdown"></div>
+                                            <div class="invalid-feedback" id="itemSearchFeedback">Please select an item.</div>
+                                        </div>
+                                        <small class="text-muted">Type item code or name to search</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="FabricItemName" class="form-label fw-bold">Item Name</label>
+                                        <input type="text" class="form-control" id="FabricItemName" name="FabricItemName" readonly>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="FabricItemUOM" class="form-label fw-bold">UOM</label>
+                                        <input type="text" class="form-control" id="FabricItemUOM" name="FabricItemUOM" readonly>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Roll Details Section -->
+                    <div id="rollDetailsSection">
+                        <h6 class="mb-3 text-primary border-bottom pb-2 d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-rollpaper me-2"></i>Roll Details</span>
+                        </h6>
+                        <div class="alert alert-info mb-3">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Each roll can have its own PO Number, Quality, Colour, and Item Code. Changes in the default values above will only affect new rolls.
+                        </div>
+                        <!-- Live total: kept right above the table so it's visible without scrolling down -->
+                        <div class="mb-2 text-end">
+                            <span class="badge bg-light text-dark border" id="rollQtyTotal">Total Qty: 0.00</span>
+                        </div>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm table-bordered" id="rollTable">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Roll Number</th>
+                                        <th>Lot No</th>
+                                        <th>PO Number</th>
+                                        <th>Quality</th>
+                                        <th>Colour</th>
+                                        <th>Item Code</th>
+                                        <th>Qty (MTS)</th>
+                                        <th>Cut Width</th>
+                                        <th>GSM</th>
+                                        <th>Net Weight (KG)</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <!-- Add Roll sits directly above the Save button -->
+                        <div class="text-end mb-2" id="addRollBar">
+                            <input type="number" min="1" max="500" step="1" value="1" class="form-control d-inline-block align-middle me-2" id="rollCountToAdd"
+                                   style="width: 100px;" placeholder="Rolls" title="Number of rolls to add"
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault();addRollRows();}">
+                            <button type="button" class="btn btn-primary" onclick="addRollRows()">
+                                <i class="fas fa-plus me-1"></i> Add Roll
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0 sticky-bottom bg-white pt-3">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary px-4" id="saveCombinedBtn" onclick="submitCombinedForm()">
+                    <span id="submitCombinedButtonText">Save Invoice & Item</span>
+                    <span id="submitCombinedButtonSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body p-4 text-center">
+                <div class="icon-shape icon-xl bg-light-danger text-danger rounded-circle mb-4 mx-auto">
+                    <i class="fas fa-exclamation fa-2x"></i>
+                </div>
+                <h5 class="mb-3">Confirm Deletion</h5>
+                <p class="mb-4" id="deleteModalMessage">Are you sure you want to delete this invoice? This action cannot be undone.</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger px-4" id="confirmDeleteBtn">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barcode Modal -->
+<div class="modal fade" data-bs-backdrop="static" data-bs-keyboard="false" id="barcodeModal" tabindex="-1" aria-labelledby="barcodeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="barcodeModalLabel">
+                    <i class="fas fa-barcode me-2"></i>Roll Barcodes
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3 text-end">
+                    <button type="button" class="btn btn-primary" id="printBarcodeBtn" onclick="printBarcodes()">
+                        <i class="fas fa-print me-1"></i> Print All Barcodes
+                    </button>
+                </div>
+                <div id="barcodeContainer" class="d-flex flex-wrap justify-content-center gap-4"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <style>
+        .bg-gradient-primary {
+            background: linear-gradient(87deg, #5e72e4 0, #825ee4 100%) !important;
+        }
+        .card-header { border-bottom: 1px solid #e3e6f0; }
+        .table th { font-weight: 600; text-transform: uppercase; font-size: 0.75rem; color: #6e707e; }
+        .sticky-top { position: sticky; top: 0; z-index: 100; }
+        .sticky-bottom { position: sticky; bottom: 0; z-index: 100; }
+
+        .invoice-header { background-color: #f8f9fc; border-radius: 0.35rem; padding: 1.2rem; margin-bottom: 1.2rem; }
+        .invoice-header h5 { color: #5e72e4; font-weight: 600; font-size: 1.6rem; }
+        .invoice-header p { font-size: 1.2rem; margin-bottom: 0.5rem; }
+        .invoice-header strong { color: #32325d; font-weight: 600; }
+
+        .invoice-item {
+            border-left: 4px solid #5e72e4; padding: 1.2rem; margin-bottom: 1rem;
+            background-color: #fff; border-radius: 0.35rem;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+        }
+        .invoice-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+        .invoice-item-title { font-weight: 600; color: #32325d; font-size: 1.5rem; }
+        .invoice-item-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.8rem; }
+        .detail-item { display: flex; align-items: center; margin-bottom: 0.3rem; }
+        .detail-label { font-weight: 600; margin-right: 0.8rem; color: #525f7f; min-width: 110px; font-size: 1.3rem; }
+        .detail-value { color: #32325d; font-size: 1.3rem; font-weight: 500; }
+
+        #rollTable input { min-width: 80px; }
+
+        /* AUTOSUGGEST DROPDOWN STYLES */
+        .autosuggest-wrapper { position: relative; }
+        .autosuggest-input-group { position: relative; display: flex; align-items: center; }
+        .autosuggest-icon {
+            position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+            color: #adb5bd; font-size: 14px; z-index: 5; pointer-events: none;
+        }
+        .autosuggest-input { padding-left: 38px !important; padding-right: 38px !important; }
+        .autosuggest-input.has-selection { padding-left: 12px !important; }
+        .autosuggest-input.has-selection ~ .autosuggest-icon { display: none; }
+        .autosuggest-clear-btn {
+            position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+            z-index: 5; padding: 4px 8px; border-radius: 4px; font-size: 12px;
+            border: none; background: transparent; color: #6c757d; cursor: pointer; transition: all 0.2s;
+        }
+        .autosuggest-clear-btn:hover { background: #f8f9fa; color: #e74a3b; }
+        .autosuggest-badge {
+            position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+            background: linear-gradient(135deg, #5e72e4 0%, #825ee4 100%);
+            color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;
+            z-index: 5; max-width: calc(100% - 40px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .autosuggest-badge.color-badge { background: linear-gradient(135deg, #f6c23e 0%, #e74a3b 100%); }
+        .autosuggest-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0;
+            background: #ffffff; border: 1px solid #e3e6f0; border-top: none;
+            border-radius: 0 0 8px 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            max-height: 280px; overflow-y: auto; z-index: 1060; display: none;
+        }
+        .autosuggest-dropdown.show { display: block; animation: dropdownSlide 0.2s ease; }
+        @@keyframes dropdownSlide {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .autosuggest-item {
+            padding: 10px 14px; cursor: pointer; display: flex; align-items: center;
+            gap: 12px; transition: background-color 0.15s; border-bottom: 1px solid #f1f2f6;
+        }
+        .autosuggest-item:last-child { border-bottom: none; }
+        .autosuggest-item:hover, .autosuggest-item.highlighted { background-color: #f0f3ff; }
+        .autosuggest-item.selected { background-color: #e8ecff; }
+        .autosuggest-item-code {
+            font-weight: 700; color: #5e72e4; font-size: 14px; min-width: 100px;
+            font-family: 'Courier New', monospace; letter-spacing: 0.5px;
+        }
+        .autosuggest-item-code.color-code { color: #e74a3b; min-width: 80px; }
+        .autosuggest-item-name {
+            color: #32325d; font-size: 13px; flex: 1;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .autosuggest-item-uom, .autosuggest-item-short {
+            font-size: 11px; color: #8898aa; background: #f1f2f6;
+            padding: 2px 8px; border-radius: 10px; font-weight: 500;
+        }
+        .autosuggest-no-result { padding: 20px; text-align: center; color: #8898aa; }
+        .autosuggest-no-result i { font-size: 24px; margin-bottom: 8px; display: block; }
+        .autosuggest-count {
+            padding: 6px 14px; background: #f8f9fc; font-size: 11px;
+            color: #8898aa; font-weight: 500; border-bottom: 1px solid #e3e6f0;
+        }
+        .autosuggest-input.is-invalid { border-color: #e74a3b; }
+        .autosuggest-input.is-valid { border-color: #1cc88a; }
+
+        .roll-color-input { min-width: 100px !important; }
+
+        /* ========== BARCODE STYLES ========== */
+        .barcode-item {
+            width: 60mm; height: 40mm; border: 1px solid #ccc; border-radius: 2px;
+            padding: 1mm; margin-bottom: 5mm; background-color: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: left;
+            break-inside: avoid; page-break-inside: avoid;
+            display: flex; flex-direction: column;
+            font-family: Arial, sans-serif; font-size: 8pt; line-height: 1.1;
+            box-sizing: border-box; overflow: hidden; position: relative;
+        }
+        .barcode-top-section {
+            display: flex; align-items: center; justify-content: center;
+            padding: 0.5mm 0; border-bottom: 0.5px solid #333;
+            height: 7mm; flex-shrink: 0; overflow: hidden; box-sizing: border-box;
+        }
+        .item-header {
+            display: flex; align-items: center; justify-content: center;
+            gap: 1mm; width: 100%; font-weight: 700; flex-wrap: nowrap;
+        }
+        .item-code {
+            background: #f0f0f0; padding: 0.15mm 0.9mm; border-radius: 1mm;
+            font-weight: 800; font-size: 6.5pt; color: #000; white-space: nowrap; flex-shrink: 0;
+        }
+        .item-name {
+            font-weight: 700; font-size: 6pt; color: #1a1a1a; flex: 1 1 auto; min-width: 0;
+            line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .barcode-section {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; height: 6.5mm; flex-shrink: 0; margin: 0.1mm 0;
+        }
+        .barcode-svg-container {
+            width: 54mm; height: 6mm; display: flex;
+            justify-content: center; align-items: center; overflow: hidden; flex-shrink: 0;
+        }
+        .barcode-svg-container svg { width: 100%; height: 100%; }
+        .barcode-footer-section {
+            display: flex; align-items: center; justify-content: center;
+            padding: 0.1mm 0 0.15mm 0; border-top: 0.5px solid #333; border-bottom: 0.5px solid #333;
+            height: 2.5mm; flex-shrink: 0;
+        }
+        .invoice-info-row {
+            display: flex; align-items: center; justify-content: space-between;
+            width: 100%; font-size: 7pt; font-weight: 600;
+        }
+        .factory-code { font-weight: 800; color: #000; font-size: 7.5pt; }
+        .sequence-number { font-weight: 800; color: #000; font-size: 7.5pt; }
+        .invoice-date { font-weight: 600; color: #333; font-size: 6.5pt; }
+        .item-details-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+            font-size: 6pt; flex: 1; min-height: 0; overflow: hidden;
+            padding-top: 0.15mm;
+        }
+        .detail-cell { display: flex; align-items: baseline; padding: 0.15mm 0.3mm; line-height: 1.3; overflow: hidden; white-space: nowrap; }
+        .detail-cell:nth-child(odd) { padding-right: 0.6mm; }
+        .detail-cell-full { grid-column: 1 / -1; white-space: normal; align-items: baseline; padding: 0.15mm 0.3mm; line-height: 1.3; }
+        .detail-cell-label { font-weight: normal; color: #000; min-width: 4.5mm; flex-shrink: 0; font-size: 5.5pt; }
+        .detail-cell-value { flex: 1; color: #000; overflow: hidden; text-overflow: ellipsis; font-size: 6pt; font-weight: 700; }
+        .detail-cell-value-full {
+            flex: 1; color: #000; font-size: 6pt; font-weight: 700; line-height: 1.25;
+            white-space: normal; word-break: break-word; overflow-wrap: break-word;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+            overflow: hidden; text-overflow: ellipsis; max-height: 2.6em;
+        }
+
+        @@media print {
+            html { width: 60mm !important; margin: 0 !important; padding: 0 !important; background: white !important; }
+            body { width: 60mm !important; margin: 0 !important; padding: 0 !important; background: white !important; overflow: visible !important; }
+            body > *:not(#print-only-barcode) { display: none !important; }
+            #print-only-barcode { display: flex !important; flex-direction: column !important; width: 60mm !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; }
+            .barcode-item {
+                width: 60mm !important; height: 40mm !important; margin: 0 !important;
+                padding: 1mm 1.2mm 0.8mm 1.2mm !important; border: none !important;
+                box-shadow: none !important; background-color: white !important;
+                display: flex !important; flex-direction: column !important;
+                font-family: Arial, Helvetica, sans-serif !important; font-size: 7pt !important;
+                line-height: 1.0 !important; flex-shrink: 0 !important; overflow: hidden !important;
+                box-sizing: border-box !important; break-inside: avoid !important;
+                page-break-inside: avoid !important; page-break-after: always !important;
+            }
+            .barcode-item:last-child { page-break-after: auto !important; }
+            .barcode-top-section {
+                display: flex !important; align-items: center !important; justify-content: center !important;
+                padding: 0.4mm 0 !important; border-bottom: 0.4mm solid #000 !important;
+                height: 6mm !important; flex-shrink: 0 !important; overflow: hidden !important; box-sizing: border-box !important;
+            }
+            .item-header {
+                display: flex !important; align-items: center !important; justify-content: center !important;
+                gap: 1mm !important; width: 100% !important; font-weight: 700 !important; flex-wrap: nowrap !important;
+            }
+            .item-code {
+                background: #f0f0f0 !important; padding: 0.1mm 0.9mm !important; border-radius: 1mm !important;
+                font-weight: 800 !important; font-size: 6.5pt !important; color: #000 !important; white-space: nowrap !important; flex-shrink: 0 !important;
+            }
+            .item-name {
+                font-weight: 700 !important; font-size: 6pt !important; color: #1a1a1a !important; flex: 1 1 auto !important; min-width: 0 !important;
+                line-height: 1.15 !important; white-space: nowrap !important;
+                overflow: hidden !important; text-overflow: ellipsis !important;
+            }
+            .barcode-section { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; height: 6.5mm !important; flex-shrink: 0 !important; margin: 0.1mm 0 !important; }
+            .barcode-svg-container { width: 54mm !important; height: 5.8mm !important; display: flex !important; justify-content: center !important; align-items: center !important; overflow: hidden !important; flex-shrink: 0 !important; }
+            .barcode-svg-container svg { width: 100% !important; height: 100% !important; }
+            .barcode-footer-section {
+                display: flex !important; align-items: center !important; justify-content: center !important;
+                padding: 0.08mm 0 0.1mm 0 !important; border-top: 0.4mm solid #000 !important; border-bottom: 0.4mm solid #000 !important;
+                height: 2.7mm !important; flex-shrink: 0 !important;
+            }
+            .invoice-info-row { display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; font-size: 6.5pt !important; font-weight: 600 !important; }
+            .factory-code { font-weight: 800 !important; color: #000 !important; font-size: 7pt !important; }
+            .sequence-number { font-weight: 800 !important; color: #000 !important; font-size: 7pt !important; }
+            .invoice-date { font-weight: 600 !important; color: #333 !important; font-size: 6pt !important; }
+            .item-details-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 0 !important; font-size: 6pt !important; flex: 1 !important; min-height: 0 !important; overflow: hidden !important; padding-top: 0.1mm !important; }
+            .detail-cell { display: flex !important; align-items: baseline !important; padding: 0.12mm 0.2mm !important; line-height: 1.3 !important; overflow: hidden !important; white-space: nowrap !important; }
+            .detail-cell:nth-child(odd) { padding-right: 0.45mm !important; }
+            .detail-cell-full { grid-column: 1 / -1 !important; white-space: normal !important; align-items: baseline !important; line-height: 1.3 !important; padding: 0.12mm 0.2mm !important; }
+            .detail-cell-label { font-weight: normal !important; color: #000 !important; min-width: 4mm !important; flex-shrink: 0 !important; font-size: 5pt !important; }
+            .detail-cell-value { flex: 1 !important; color: #000 !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 6pt !important; font-weight: 700 !important; }
+            .detail-cell-value-full {
+                flex: 1 !important; color: #000 !important; font-size: 6pt !important; font-weight: 700 !important; line-height: 1.2 !important;
+                white-space: normal !important; word-break: break-word !important; overflow-wrap: break-word !important;
+                display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important;
+                overflow: hidden !important; text-overflow: ellipsis !important; max-height: 2.5em !important;
+            }
+            @@page { size: 60mm 40mm; margin: 0mm; }
+        }
+
+        /* CENTERED NOTIFICATION STYLES */
+        .alert-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px); z-index: 1099; opacity: 0;
+            transition: opacity 0.3s ease; pointer-events: none;
+        }
+        .alert-overlay.show { opacity: 1; pointer-events: auto; }
+        .alert-notification {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8); z-index: 1100;
+            min-width: 400px; max-width: 80vw; border-radius: 0.75rem;
+            border-left: 5px solid; box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+            padding: 1.5rem; opacity: 0; transition: all 0.3s ease;
+            display: flex; align-items: center; background: white;
+        }
+        .alert-notification.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .alert-notification .alert-icon { font-size: 2.5rem; margin-right: 1.25rem; flex-shrink: 0; }
+        .alert-notification .alert-content { flex-grow: 1; }
+        .alert-notification .alert-title { font-weight: bold; margin-bottom: 0.4rem; font-size: 1.2rem; }
+        .alert-notification .alert-message { font-size: 0.95rem; line-height: 1.5; color: #525f7f; max-height: 120px; overflow-y: auto; word-break: break-word; }
+        .alert-notification .btn-close { margin-left: 1rem; flex-shrink: 0; align-self: flex-start; opacity: 0.5; }
+        .alert-notification .btn-close:hover { opacity: 1; }
+        .alert-notification.alert-success { border-left-color: #1cc88a; }
+        .alert-notification.alert-success .alert-icon { color: #1cc88a; }
+        .alert-notification.alert-success .alert-title { color: #155724; }
+        .alert-notification.alert-danger { border-left-color: #e74a3b; }
+        .alert-notification.alert-danger .alert-icon { color: #e74a3b; }
+        .alert-notification.alert-danger .alert-title { color: #721c24; }
+        .alert-notification.alert-warning { border-left-color: #f6c23e; }
+        .alert-notification.alert-warning .alert-icon { color: #f6c23e; }
+        .alert-notification.alert-warning .alert-title { color: #856404; }
+        .alert-notification.alert-info { border-left-color: #36b9cc; }
+        .alert-notification.alert-info .alert-icon { color: #36b9cc; }
+        .alert-notification.alert-info .alert-title { color: #0c5460; }
+    </style>
+}
+
+@section Scripts {
+    <script src="~/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script>
+        // ---- Logged-in user's factory (server side) ----
+        const CURRENT_FACTORY_CODE = '@currentFactoryCode';
+
+        // Rights of the current role on this screen
+        const PERM = {
+            canView: @(p.CanView.ToString().ToLower()),
+            canAdd: @(p.CanAdd.ToString().ToLower()),
+            canEdit: @(p.CanEdit.ToString().ToLower()),
+            canDelete: @(p.CanDelete.ToString().ToLower())
+        };
+
+        let currentInvoiceId = 0;
+        let currentItemId = 0;
+        let currentInvoiceData = null;
+        let rollCounter = 1;
+        let activeTab = 'Fabric';
+        let currentItemUOM = '';
+        let currentItemDescription = '';
+        let editAllMode = false;   // true while the "Edit Invoice" (all rolls) form is open
+
+        // Supplier search box <-> hidden SCode select
+        function setSupplier(code) {
+            $('#SCode').val(code || '');
+            const name = code ? ($('#SCode option:selected').data('name') || '') : '';
+            $('#SupplierSearch').val(name);
+        }
+        $(document).on('input change', '#SupplierSearch', function () {
+            const typed = this.value.trim().toLowerCase();
+            const match = $('#SCode option').filter(function () {
+                return this.value && String($(this).data('name') || '').toLowerCase() === typed;
+            }).first().val();
+            $('#SCode').val(match || '');
+            $(this).toggleClass('is-invalid', !!typed && !match);
+        });
+
+        // Buyer search box <-> hidden BCode select
+        function setBuyer(code) {
+            $('#BCode').val(code || '');
+            const name = code ? ($('#BCode option:selected').data('name') || '') : '';
+            $('#BuyerSearch').val(name);
+        }
+        $(document).on('input change', '#BuyerSearch', function () {
+            const typed = this.value.trim().toLowerCase();
+            const match = $('#BCode option').filter(function () {
+                return this.value && String($(this).data('name') || '').toLowerCase() === typed;
+            }).first().val();
+            $('#BCode').val(match || '');
+            $(this).toggleClass('is-invalid', !!typed && !match);
+        });
+
+        function refreshInvoices() {
+            $('#refreshInvoicesIcon').addClass('fa-spin');
+            window.location.reload();
+        }
+
+        // Back to the normal add / single-roll-edit form whenever the modal closes
+        $(document).on('hidden.bs.modal', '#invoiceModal', function () {
+            editAllMode = false;
+            $('#seqTh').remove();
+            $('#itemTypeSection, #addRollBar').show();
+        });
+
+        // Item Autosuggest state
+        let allItems = [];
+        let highlightedSuggestionIndex = -1;
+        let currentSuggestions = [];
+
+        // Color Autosuggest state
+        let allColors = [];
+        let highlightedColorIndex = -1;
+        let currentColorSuggestions = [];
+
+        $(document).ready(function () {
+            const today = new Date().toISOString().split('T')[0];
+            $('#InvoiceDate').val(today);
+
+            // Always keep the hidden factory in sync with the login factory
+            $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+
+        @foreach (var item in ViewBag.Items)
+        {
+            @:allItems.push({ code: '@item.ItemCode', name: '@item.ItemName', uom: '@item.UOM', description: '@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(item.Description ?? ""))', color: '@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(item.Color ?? ""))' });
+        }
+
+        @foreach (var color in ViewBag.Colors)
+        {
+            @:allColors.push({ id: @color.ColorId, code: '@color.ColorCode', name: '@color.ColorName', shortName: '@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(color.ShortName ?? ""))' });
+        }
+
+            $('#invoiceSearchForm').on('submit', function (e) {
+                e.preventDefault();
+                const searchTerm = $('#invoiceSearch').val().toLowerCase();
+                $('#invoiceTable tbody tr').each(function () {
+                    const invoiceNumber = $(this).find('td:first').text().toLowerCase();
+                    $(this).toggle(invoiceNumber.includes(searchTerm));
+                });
+            });
+
+            $('#barcodeInvoiceSearchBtn').on('click', function () {
+                findInvoiceByBarcode();
+            });
+            $('#barcodeInvoiceSearch').on('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    findInvoiceByBarcode();
+                }
+            });
+
+            $(document).on('click', function (e) {
+                if (!$(e.target).closest('#itemAutosuggestWrapper').length) closeItemSuggestions();
+                if (!$(e.target).closest('#colorAutosuggestWrapper').length) closeColorSuggestions();
+            });
+        });
+
+        // ============================================
+        // COLOR AUTOSUGGEST
+        // ============================================
+        // Default Colour as shown in the box: a picked colour reads "CODE - Name" (-> Name),
+        // anything else is the text the user typed. The hidden #FabricColour used to keep the
+        // last PICKED colour even after the box was retyped, so new rolls got a colour the
+        // user had typed over.
+        function getDefaultColour() {
+            const t = ($('#FabricColourSearch').val() || '').trim();
+            if (!t) return '';
+            const picked = allColors.find(c => (c.code + ' - ' + c.name).toLowerCase() === t.toLowerCase());
+            return picked ? picked.name : t;
+        }
+
+        function filterColorSuggestions(searchTerm) {
+            $('#FabricColour').val(getDefaultColour());
+            searchTerm = searchTerm.toLowerCase().trim();
+            const dropdown = $('#colorSuggestionsDropdown');
+            dropdown.empty();
+            highlightedColorIndex = -1;
+
+            if (searchTerm.length === 0) {
+                currentColorSuggestions = allColors.slice(0, 50);
+            } else {
+                currentColorSuggestions = allColors.filter(color =>
+                    color.code.toLowerCase().includes(searchTerm) ||
+                    color.name.toLowerCase().includes(searchTerm) ||
+                    color.shortName.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            if (currentColorSuggestions.length === 0) {
+                dropdown.html(`
+                    <div class="autosuggest-no-result">
+                        <i class="fas fa-palette"></i>
+                        No colors found for "<strong>${escapeHtml(searchTerm)}</strong>"
+                    </div>`);
+                dropdown.addClass('show');
+                return;
+            }
+
+            if (searchTerm.length > 0) {
+                dropdown.append(`<div class="autosuggest-count">${currentColorSuggestions.length} color(s) found</div>`);
+            } else {
+                dropdown.append(`<div class="autosuggest-count">Type to search from ${allColors.length} colors</div>`);
+            }
+
+            currentColorSuggestions.forEach((color, index) => {
+                const highlightedCode = searchTerm.length > 0 ? highlightMatch(color.code, searchTerm) : color.code;
+                const highlightedName = searchTerm.length > 0 ? highlightMatch(color.name, searchTerm) : color.name;
+                const shortName = color.shortName ? color.shortName : '';
+
+                dropdown.append(`
+                    <div class="autosuggest-item" data-index="${index}" onclick="selectColor(${index})">
+                        <span class="autosuggest-item-code color-code">${highlightedCode}</span>
+                        <span class="autosuggest-item-name">${highlightedName}</span>
+                        ${shortName ? `<span class="autosuggest-item-short">${shortName}</span>` : ''}
+                    </div>`);
+            });
+
+            dropdown.addClass('show');
+        }
+
+        function selectColor(index) {
+            const color = currentColorSuggestions[index];
+            if (!color) return;
+
+            $('#FabricColour').val(color.name);
+
+            const input = $('#FabricColourSearch');
+            input.val(color.code + ' - ' + color.name);
+            input.addClass('has-selection is-valid').removeClass('is-invalid');
+
+            $('#selectedColorBadge').text(color.code).addClass('color-badge').removeClass('d-none');
+            input.siblings('.autosuggest-clear-btn').removeClass('d-none');
+
+            closeColorSuggestions();
+        }
+
+        function clearColorSelection() {
+            const input = $('#FabricColourSearch');
+            input.val('').removeClass('has-selection is-valid');
+            $('#FabricColour').val('');
+            $('#selectedColorBadge').addClass('d-none');
+            input.siblings('.autosuggest-clear-btn').addClass('d-none');
+        }
+
+        function closeColorSuggestions() {
+            $('#colorSuggestionsDropdown').removeClass('show');
+            highlightedColorIndex = -1;
+        }
+
+        function handleColorKeydown(e) {
+            const dropdown = $('#colorSuggestionsDropdown');
+            if (!dropdown.hasClass('show')) return;
+
+            const items = dropdown.find('.autosuggest-item');
+            if (items.length === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                highlightedColorIndex = Math.min(highlightedColorIndex + 1, items.length - 1);
+                updateColorHighlight(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                highlightedColorIndex = Math.max(highlightedColorIndex - 1, 0);
+                updateColorHighlight(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (highlightedColorIndex >= 0) selectColor(highlightedColorIndex);
+            } else if (e.key === 'Escape') {
+                closeColorSuggestions();
+            }
+        }
+
+        function updateColorHighlight(items) {
+            items.removeClass('highlighted');
+            if (highlightedColorIndex >= 0 && highlightedColorIndex < items.length) {
+                items.eq(highlightedColorIndex).addClass('highlighted');
+                items.eq(highlightedColorIndex)[0].scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        // ============================================
+        // ITEM AUTOSUGGEST
+        // ============================================
+        function filterItemSuggestions(searchTerm) {
+            searchTerm = searchTerm.toLowerCase().trim();
+            const dropdown = $('#itemSuggestionsDropdown');
+            dropdown.empty();
+            highlightedSuggestionIndex = -1;
+
+            if (searchTerm.length === 0) {
+                currentSuggestions = allItems.slice(0, 50);
+            } else {
+                currentSuggestions = allItems.filter(item =>
+                    item.code.toLowerCase().includes(searchTerm) ||
+                    item.name.toLowerCase().includes(searchTerm) ||
+                    item.description.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            if (currentSuggestions.length === 0) {
+                dropdown.html(`
+                    <div class="autosuggest-no-result">
+                        <i class="fas fa-search"></i>
+                        No items found for "<strong>${escapeHtml(searchTerm)}</strong>"
+                    </div>`);
+                dropdown.addClass('show');
+                return;
+            }
+
+            if (searchTerm.length > 0) {
+                dropdown.append(`<div class="autosuggest-count">${currentSuggestions.length} item(s) found</div>`);
+            } else {
+                dropdown.append(`<div class="autosuggest-count">Type to search from ${allItems.length} items</div>`);
+            }
+
+            currentSuggestions.forEach((item, index) => {
+                const highlightedCode = searchTerm.length > 0 ? highlightMatch(item.code, searchTerm) : item.code;
+                const highlightedName = searchTerm.length > 0 ? highlightMatch(item.name, searchTerm) : item.name;
+
+                dropdown.append(`
+                    <div class="autosuggest-item" data-index="${index}" onclick="selectItem(${index})">
+                        <span class="autosuggest-item-code">${highlightedCode}</span>
+                        <span class="autosuggest-item-name">${highlightedName}</span>
+                        <span class="autosuggest-item-uom">${item.uom}</span>
+                    </div>`);
+            });
+
+            dropdown.addClass('show');
+        }
+
+        function highlightMatch(text, searchTerm) {
+            if (!searchTerm) return text;
+            const regex = new RegExp(`(${escapeRegex(searchTerm)})`, 'gi');
+            return text.replace(regex, '<mark style="background:#fff3cd;padding:0 1px;border-radius:2px;">$1</mark>');
+        }
+
+        function escapeRegex(str) {
+            return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function selectItem(index) {
+            const item = currentSuggestions[index];
+            if (!item) return;
+
+            $('#FabricItemCode').val(item.code);
+            $('#FabricItemName').val(item.name);
+            $('#FabricItemUOM').val(item.uom);
+            $('#FabricItemDescription').val(item.description);
+            currentItemDescription = item.description;
+
+            const input = $('#FabricItemSearch');
+            input.val(item.code + ' - ' + item.name);
+            input.addClass('has-selection is-valid').removeClass('is-invalid');
+
+            $('#selectedItemBadge').text(item.code).removeClass('d-none');
+            input.siblings('.autosuggest-clear-btn').removeClass('d-none');
+
+            closeItemSuggestions();
+            updateRollFieldsBasedOnUOMCustom(item.uom);
+        }
+
+        function clearItemSelection() {
+            const input = $('#FabricItemSearch');
+            input.val('').removeClass('has-selection is-valid');
+            input.addClass('is-invalid');
+
+            $('#FabricItemCode').val('');
+            $('#FabricItemName').val('');
+            $('#FabricItemUOM').val('');
+            $('#FabricItemDescription').val('');
+            currentItemDescription = '';
+            $('#selectedItemBadge').addClass('d-none');
+            input.siblings('.autosuggest-clear-btn').addClass('d-none');
+
+            currentItemUOM = '';
+            rollInputs('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"], input[name="QtyMTS"]').prop('disabled', false);
+        }
+
+        // Roll inputs the default Item/UOM rules apply to. In Edit Invoice only the
+        // newly added rolls are touched - saved rolls are never altered by it.
+        function rollInputs(selector) {
+            return editAllMode ? $('#rollTable .roll-row.new-roll').find(selector) : $(selector);
+        }
+
+        function closeItemSuggestions() {
+            $('#itemSuggestionsDropdown').removeClass('show');
+            highlightedSuggestionIndex = -1;
+        }
+
+        function handleItemKeydown(e) {
+            const dropdown = $('#itemSuggestionsDropdown');
+            if (!dropdown.hasClass('show')) return;
+
+            const items = dropdown.find('.autosuggest-item');
+            if (items.length === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                highlightedSuggestionIndex = Math.min(highlightedSuggestionIndex + 1, items.length - 1);
+                updateHighlight(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                highlightedSuggestionIndex = Math.max(highlightedSuggestionIndex - 1, 0);
+                updateHighlight(items);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (highlightedSuggestionIndex >= 0) selectItem(highlightedSuggestionIndex);
+            } else if (e.key === 'Escape') {
+                closeItemSuggestions();
+            }
+        }
+
+        function updateHighlight(items) {
+            items.removeClass('highlighted');
+            if (highlightedSuggestionIndex >= 0 && highlightedSuggestionIndex < items.length) {
+                items.eq(highlightedSuggestionIndex).addClass('highlighted');
+                items.eq(highlightedSuggestionIndex)[0].scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        function updateRollFieldsBasedOnUOMCustom(uom) {
+            currentItemUOM = uom;
+            if (uom === 'Meter') {
+                rollInputs('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"]').prop('disabled', true).val('');
+                rollInputs('input[name="QtyMTS"]').prop('disabled', false);
+            } else if (uom === 'KG') {
+                rollInputs('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"]').prop('disabled', false);
+                rollInputs('input[name="QtyMTS"]').prop('disabled', true);
+                rollInputs('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"]').off('input', calculateQtyFromKG).on('input', calculateQtyFromKG);
+            } else {
+                rollInputs('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"], input[name="QtyMTS"]').prop('disabled', false);
+            }
+            updateRollQtyTotal();
+        }
+
+        // ============================================
+        // INVOICE FORM
+        // ============================================
+        function showInvoiceForm() {
+            if (!PERM.canAdd) {
+                showAlert('You do not have permission to add on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+
+            currentInvoiceId = 0;
+            currentItemId = 0;
+            rollCounter = 1;
+            activeTab = 'Fabric';
+            currentItemUOM = '';
+            currentItemDescription = '';
+            editAllMode = false;
+
+            $('#invoiceModalLabel').text('Add Invoice & Item Details');
+            $('#submitCombinedButtonText').text('Save Invoice & Item');
+            $('#combinedForm')[0].reset();
+            $('#combinedForm').removeClass('was-validated');
+
+            const today = new Date().toISOString().split('T')[0];
+            $('#InvoiceDate').val(today);
+
+            // Factory always = login factory
+            $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+            $('#FactoryDisplay').val(CURRENT_FACTORY_CODE);
+
+            $('#rollTable tbody').html('');
+            updateRollQtyTotal();
+            $('#InvoiceID, #InvoiceItemID, #SequenceNumber').remove();
+            $('#itemTypeTabs button').removeClass('active');
+            $('#fabric-tab').addClass('active');
+            $('.tab-pane').removeClass('show active');
+            $('#fabric').addClass('show active');
+            $('#ItemType').val('Fabric');
+            $('#rollDetailsSection').show();
+
+            clearItemSelection();
+            $('#FabricItemSearch').removeClass('is-invalid');
+            clearColorSelection();
+
+            $('#invoiceModal').modal('show');
+        }
+
+        // Open the Add form pre-filled with THIS invoice's header (Invoice Number,
+        // Date, Supplier, Buyer, IMP/CUSDEC No) so new rolls get appended to it
+        // instead of the user having to retype the invoice number from scratch
+        // (which silently created a duplicate invoice before, and still risks a
+        // typo/mismatch that would).
+        function addRollsToInvoice() {
+            if (!PERM.canAdd) {
+                showAlert('You do not have permission to add on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+            if (!currentInvoiceId) return;
+
+            $.ajax({
+                url: `/Invoice/Get/${currentInvoiceId}`,
+                type: 'GET',
+                success: function (invoice) {
+                    currentItemId = 0;
+                    rollCounter = 1;
+                    activeTab = 'Fabric';
+                    currentItemUOM = '';
+                    currentItemDescription = '';
+
+                    $('#invoiceModalLabel').text('Add Roll(s) to Invoice ' + invoice.invoiceNumber);
+                    $('#submitCombinedButtonText').text('Add Roll(s)');
+                    $('#combinedForm')[0].reset();
+                    $('#combinedForm').removeClass('was-validated');
+
+                    $('#InvoiceNumber').val(invoice.invoiceNumber);
+                    $('#InvoiceDate').val(invoice.invoiceDate);
+                    setSupplier(invoice.sCode);
+                    setBuyer(invoice.bCode);
+                    $('#IMPNo').val(invoice.impNo || '');
+                    $('#CUSDECNo').val(invoice.cusdecNo || '');
+
+                    // Factory always = login factory
+                    $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+                    $('#FactoryDisplay').val(CURRENT_FACTORY_CODE);
+
+                    $('#rollTable tbody').html('');
+                    updateRollQtyTotal();
+
+                    // Keep the existing invoice id so items are appended to it -
+                    // but no InvoiceItemID/SequenceNumber, since we're adding NEW rolls.
+                    $('#InvoiceItemID, #SequenceNumber').remove();
+                    if ($('#InvoiceID').length === 0) {
+                        $('#combinedForm').append(`<input type="hidden" id="InvoiceID" name="InvoiceID" value="${invoice.invoiceID}">`);
+                    } else {
+                        $('#InvoiceID').val(invoice.invoiceID);
+                    }
+
+                    $('#itemTypeTabs button').removeClass('active');
+                    $('#fabric-tab').addClass('active');
+                    $('.tab-pane').removeClass('show active');
+                    $('#fabric').addClass('show active');
+                    $('#ItemType').val('Fabric');
+                    $('#rollDetailsSection').show();
+
+                    clearItemSelection();
+                    $('#FabricItemSearch').removeClass('is-invalid');
+                    clearColorSelection();
+
+                    $('#invoiceDetailsModal').modal('hide');
+                    setTimeout(() => { $('#invoiceModal').modal('show'); }, 300);
+                },
+                error: function (xhr) {
+                    showAlert(`Failed to load invoice: ${xhr.responseText}`, 'danger', 'Error');
+                }
+            });
+        }
+
+        // ============================================
+        // EDIT INVOICE - header + every roll editable in one form
+        // ============================================
+        function editInvoice(invoiceId) {
+            if (!PERM.canEdit) {
+                showAlert('You do not have permission to edit on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+            $.when(
+                $.ajax({ url: `/Invoice/Get/${invoiceId}`, type: 'GET' }),
+                $.ajax({ url: `/Invoice/GetInvoiceDetails/${invoiceId}`, type: 'GET' })
+            ).done(function (h, d) {
+                const inv = h[0], data = d[0];
+                currentInvoiceId = invoiceId;
+                currentItemId = 0;
+                activeTab = 'Fabric';
+                currentItemUOM = '';
+                editAllMode = true;
+
+                $('#invoiceModalLabel').text('Edit Invoice ' + inv.invoiceNumber);
+                $('#submitCombinedButtonText').text('Update Invoice');
+                $('#combinedForm')[0].reset();
+                $('#combinedForm').removeClass('was-validated');
+
+                $('#InvoiceNumber').val(inv.invoiceNumber);
+                $('#InvoiceDate').val(inv.invoiceDate);
+                setSupplier(inv.sCode);
+                setBuyer(inv.bCode);
+                $('#IMPNo').val(inv.impNo || '');
+                $('#CUSDECNo').val(inv.cusdecNo || '');
+                $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+                $('#FactoryDisplay').val(CURRENT_FACTORY_CODE);
+
+                $('#InvoiceItemID, #SequenceNumber').remove();
+                if ($('#InvoiceID').length === 0) {
+                    $('#combinedForm').append(`<input type="hidden" id="InvoiceID" name="InvoiceID" value="${inv.invoiceID}">`);
+                } else {
+                    $('#InvoiceID').val(inv.invoiceID);
+                }
+
+                // Item/default section and Add Roll are not used here: every roll is edited in the grid
+                // (Add Roll stays visible: new rolls get brand-new sequence numbers on save)
+                // The default PO / Quality / Colour / Item section stays visible: pick them
+                // here and they are applied to the rolls you add (saved rolls are untouched).
+                $('#itemTypeSection').show();
+                $('#addRollBar').show();
+                $('#rollDetailsSection').show();
+                clearItemSelection();
+                $('#FabricItemSearch').removeClass('is-invalid');
+                clearColorSelection();
+
+                // Sequence No column (edit mode only): existing rolls show their saved,
+                // read-only sequence number; added rolls show "New".
+                $('#seqTh').remove();
+                $('#rollTable thead tr').prepend('<th id="seqTh">Sequence No</th>');
+
+                const $body = $('#rollTable tbody').empty();
+                data.items.forEach(function (it, i) {
+                    const idx = i + 1;
+                    $body.append(`<tr class="roll-row" data-roll-index="${idx}" data-item-id="${it.invoiceItemID}" data-uom="${escapeHtml(it.uom || '')}">
+                        <td class="seq-cell fw-bold text-nowrap">${escapeHtml(it.sequenceNumber || '')}</td>
+                        <td><input type="text" class="form-control form-control-sm" name="RollNumber" value="${escapeHtml(it.rollNumber)}"></td>
+                        <td><input type="text" class="form-control form-control-sm" name="LotNo" value="${escapeHtml(it.lotNo)}"></td>
+                        <td><input type="text" class="form-control form-control-sm" name="PONumber" value="${escapeHtml(it.poNumber)}"></td>
+                        <td><input type="text" class="form-control form-control-sm" name="Quality" value="${escapeHtml(it.quality)}"></td>
+                        <td>
+                            <div class="roll-color-cell" style="position: relative;">
+                                <input type="text" class="form-control form-control-sm roll-color-input" name="Colour"
+                                       value="${escapeHtml(it.colour)}" data-roll-index="${idx}"
+                                       oninput="filterRollColorSuggestions(this)" onfocus="filterRollColorSuggestions(this)"
+                                       onkeydown="handleRollColorKeydown(event, this)">
+                                <div class="roll-color-dropdown" id="rollColorDropdown-${idx}" style="display: none;"></div>
+                            </div>
+                        </td>
+                        <td><input type="text" class="form-control form-control-sm" name="ItemCode" value="${escapeHtml(it.itemCode)}"></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="QtyMTS" value="${it.qtyMTS || ''}" required></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="CutWidth" value="${it.cutWidth || ''}"></td>
+                        <td><input type="number" class="form-control form-control-sm" name="GSM" value="${it.gsm || ''}"></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="NetWeightKG" value="${it.netWeightKG || ''}"></td>
+                        <td class="text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="editRollRow(this)" title="Edit this roll (sequence number stays the same)"><i class="fas fa-edit"></i></button>
+                            ${PERM.canDelete ? `<button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteRollRow(this)" title="Delete this roll"><i class="fas fa-trash"></i></button>` : ''}
+                        </td>
+                    </tr>`);
+                });
+                rollCounter = data.items.length;
+                deletedItemIds = [];
+                // Saved rolls start locked; the pencil unlocks one for editing
+                $body.find('tr.roll-row:not(.new-roll) input').prop('readonly', true);
+
+                // Same UOM rules as the single-roll edit, applied per roll
+                $('#rollTable tbody .roll-row').each(function () {
+                    const $r = $(this);
+                    const uom = $r.data('uom');
+                    if (uom === 'Meter') {
+                        $r.find('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"]').prop('disabled', true);
+                    } else if (uom === 'KG') {
+                        $r.find('input[name="QtyMTS"]').prop('disabled', true);
+                        $r.find('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"]').on('input', function () {
+                            const w = parseFloat($r.find('input[name="NetWeightKG"]').val()) || 0;
+                            const cw = parseFloat($r.find('input[name="CutWidth"]').val()) || 0;
+                            const g = parseFloat($r.find('input[name="GSM"]').val()) || 0;
+                            if (w > 0 && cw > 0 && g > 0) {
+                                $r.find('input[name="QtyMTS"]').val(((w * 1000) / (cw * g * 0.0254)).toFixed(2));
+                                updateRollQtyTotal();
+                            }
+                        });
+                    }
+                });
+                updateRollQtyTotal();
+
+                $('#invoiceDetailsModal').modal('hide');
+                setTimeout(() => { $('#invoiceModal').modal('show'); }, 300);
+            }).fail(function (xhr) {
+                showAlert(`Failed to load invoice: ${xhr.responseText}`, 'danger', 'Error');
+            });
+        }
+
+        let deletedItemIds = [];
+
+        // Unlock one saved roll for editing (its sequence number never changes)
+        function editRollRow(btn) {
+            const $r = $(btn).closest('tr');
+            $r.find('input').prop('readonly', false);
+            $r.find('input:not(:disabled)').first().trigger('focus');
+            $(btn).removeClass('btn-outline-primary').addClass('btn-primary');
+        }
+
+        // Remove a saved roll; it is deleted when Update Invoice is saved
+        function deleteRollRow(btn) {
+            const $r = $(btn).closest('tr');
+            if ($('#rollTable tbody .roll-row').length <= 1) {
+                showAlert('At least one roll is required. Delete the whole invoice instead.', 'warning', 'Warning');
+                return;
+            }
+            const seq = $r.find('.seq-cell').text().trim();
+            if (!confirm('Delete roll ' + seq + '? It is removed when you click Update Invoice.')) return;
+            const id = parseInt($r.data('item-id')) || 0;
+            if (id > 0) deletedItemIds.push(id);
+            $r.remove();
+            updateRollQtyTotal();
+        }
+
+        function submitEditInvoice() {
+            const form = $('#combinedForm')[0];
+            const submitBtn = $('#saveCombinedBtn');
+            const spinner = $('#submitCombinedButtonSpinner');
+            const buttonText = $('#submitCombinedButtonText');
+
+            let rollRowsValid = true;
+            $('.roll-row').each(function () {
+                const qtyInput = $(this).find('input[name="QtyMTS"]');
+                if (!qtyInput.val()) { qtyInput.addClass('is-invalid'); rollRowsValid = false; }
+                else { qtyInput.removeClass('is-invalid'); }
+            });
+            if (form.checkValidity() === false || !rollRowsValid) {
+                form.classList.add('was-validated');
+                showAlert(rollRowsValid ? 'Please fill in all required fields before saving.' : 'Please enter a Qty (MTS) for every roll before saving.', 'warning', 'Missing Information');
+                return;
+            }
+
+            const rollData = [];
+            $('.roll-row').each(function () {
+                const row = $(this);
+                rollData.push({
+                    InvoiceItemID: parseInt(row.data('item-id')) || 0,
+                    RollNumber: row.find('input[name="RollNumber"]').val(),
+                    LotNo: row.find('input[name="LotNo"]').val(),
+                    PONumber: row.find('input[name="PONumber"]').val(),
+                    Quality: row.find('input[name="Quality"]').val(),
+                    Colour: row.find('input[name="Colour"]').val(),
+                    ItemCode: row.find('input[name="ItemCode"]').val(),
+                    QtyMTS: parseFloat(row.find('input[name="QtyMTS"]').val()) || 0,
+                    CutWidth: parseFloat(row.find('input[name="CutWidth"]').val()) || 0,
+                    GSM: parseInt(row.find('input[name="GSM"]').val()) || 0,
+                    NetWeightKG: parseFloat(row.find('input[name="NetWeightKG"]').val()) || 0
+                });
+            });
+
+            buttonText.hide(); spinner.show(); submitBtn.prop('disabled', true);
+
+            const formData = new FormData();
+            formData.append('InvoiceID', $('#InvoiceID').val() || '');
+            formData.append('InvoiceNumber', $('#InvoiceNumber').val());
+            formData.append('InvoiceDate', $('#InvoiceDate').val());
+            formData.append('SCode', $('#SCode').val());
+            formData.append('FactoryCode', CURRENT_FACTORY_CODE);
+            formData.append('BCode', $('#BCode').val());
+            formData.append('IMPNo', $('#IMPNo').val());
+            formData.append('CUSDECNo', $('#CUSDECNo').val());
+            formData.append('RollData', JSON.stringify(rollData));
+            formData.append('DeletedItemIds', deletedItemIds.join(','));
+
+            $.ajax({
+                url: '/Invoice/UpdateInvoiceWithRolls', type: 'POST',
+                data: formData, processData: false, contentType: false,
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function (res) {
+                    spinner.hide(); buttonText.show(); submitBtn.prop('disabled', false);
+                    $('#invoiceModal').modal('hide');
+                    const added = (res && res.sequenceNumbers) ? res.sequenceNumbers : [];
+                    showAlert(added.length
+                        ? `Invoice updated. ${added.length} new roll(s) added: ${added.join(', ')}`
+                        : 'Invoice updated successfully!', 'success', 'Success');
+                    setTimeout(() => { window.location.reload(); }, 1500);
+                },
+                error: function (xhr) {
+                    spinner.hide(); buttonText.show(); submitBtn.prop('disabled', false);
+                    const msg = (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.error)) || xhr.responseText || 'An unknown error occurred';
+                    showAlert(msg, 'danger', 'Operation Failed');
+                }
+            });
+        }
+
+        function showInvoiceDetails(invoiceId) {
+            currentInvoiceId = invoiceId;
+            $.ajax({
+                url: `/Invoice/GetInvoiceDetails/${invoiceId}`,
+                type: 'GET',
+                success: function (response) {
+                    currentInvoiceData = response;
+                    renderInvoiceDetails(response);
+                    $('#invoiceDetailsModal').modal('show');
+                },
+                error: function (xhr) {
+                    showAlert(`Failed to load invoice details: ${xhr.responseText}`, 'danger', 'Error');
+                }
+            });
+        }
+
+        // Given a roll's barcode/sequence number, look up which invoice it
+        // belongs to and open it directly - the invoice list here only shows
+        // the last 20, so the match may not even be a visible row.
+        function findInvoiceByBarcode() {
+            const barcode = $('#barcodeInvoiceSearch').val().trim();
+            if (!barcode) {
+                showAlert('Enter a barcode / sequence number to search.', 'warning', 'Missing Information');
+                return;
+            }
+
+            const $btn = $('#barcodeInvoiceSearchBtn');
+            const originalHtml = $btn.html();
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
+
+            $.ajax({
+                url: '/Invoice/LookupBarcodeInvoice',
+                type: 'GET',
+                data: { barcode: barcode },
+                success: function (response) {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    if (!response.success) {
+                        showAlert(response.message || 'No invoice found for that barcode.', 'danger', 'Not Found');
+                        return;
+                    }
+
+                    const $row = $('#invoiceTable tbody tr[data-id="' + response.invoiceId + '"]');
+                    if ($row.length) {
+                        $('#invoiceTable tbody tr').show();
+                        $row[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        $row.addClass('table-warning');
+                        setTimeout(function () { $row.removeClass('table-warning'); }, 2500);
+                    }
+
+                    showAlert(`Found invoice ${response.invoiceNumber}` + (response.rollNumber ? ` (Roll ${response.rollNumber})` : ''), 'success', 'Found');
+                    showInvoiceDetails(response.invoiceId);
+                },
+                error: function () {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    showAlert('Error looking up that barcode.', 'danger', 'Error');
+                }
+            });
+        }
+
+        function renderInvoiceDetails(data) {
+            const savedBy = data.invoice.createdBy || '-';
+            const savedOn = data.invoice.createdOn ? new Date(data.invoice.createdOn).toLocaleString() : '';
+            const editedBy = data.invoice.modifiedBy || '-';
+            const editedOn = data.invoice.lastUpdated ? new Date(data.invoice.lastUpdated).toLocaleString() : '';
+
+            let html = `
+                <div class="invoice-header">
+                    <h5>Invoice: ${data.invoice.invoiceNumber}</h5>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <p><strong>Date:</strong> ${new Date(data.invoice.invoiceDate).toLocaleDateString()}</p>
+                            <p><strong>Supplier:</strong> ${data.invoice.supplier}</p>
+                            <p><strong>Factory:</strong> ${data.invoice.factory}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Buyer:</strong> ${data.invoice.buyer}</p>
+                            <p><strong>IMP No:</strong> ${data.invoice.impNo}</p>
+                            <p><strong>CUSDEC No:</strong> ${data.invoice.cusdecNo}</p>
+                        </div>
+                    </div>
+                    <div class="alert alert-light border py-2 small mb-0">
+                        <i class="fas fa-user-shield text-primary me-1"></i>
+                        Saved by: <strong>${savedBy}</strong> ${savedOn ? '(' + savedOn + ')' : ''}<br>
+                        Last edited by: <strong>${editedBy}</strong> ${editedOn ? '(' + editedOn + ')' : ''}
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-3 mt-3">
+                    <h6 class="mb-0">Items (${data.items.length})</h6>
+                    ${PERM.canDelete ? `
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteInvoice(${data.invoice.invoiceID})" title="Delete Invoice">
+                        <i class="fas fa-trash me-1"></i> Delete Invoice
+                    </button>` : ''}
+                </div>
+                <div class="items-container">`;
+
+            data.items.forEach((item, idx) => {
+                html += `
+                    <div class="invoice-item">
+                        <div class="invoice-item-header">
+                            <div class="invoice-item-title"><span class="badge bg-secondary me-2">#${idx + 1}</span>${item.itemCode} - ${item.itemName}</div>
+                            <div class="btn-group" role="group">
+                                ${PERM.canEdit ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="editItem(${item.invoiceItemID})" title="Edit"><i class="fas fa-edit"></i></button>` : ''}
+                                ${PERM.canDelete ? `<button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteItem(${item.invoiceItemID})" title="Delete Item"><i class="fas fa-trash"></i> Item</button>` : ''}
+                                <button type="button" class="btn btn-sm btn-outline-info" onclick="generateSingleBarcode(${item.invoiceItemID})" title="Generate Single Barcode"><i class="fas fa-barcode"></i></button>
+                            </div>
+                        </div>
+                        <div class="invoice-item-details">
+                            <div class="detail-item"><span class="detail-label">PO Number:</span><span class="detail-value">${item.poNumber}</span></div>
+                            <div class="detail-item"><span class="detail-label">Quality:</span><span class="detail-value">${item.quality}</span></div>
+                            <div class="detail-item"><span class="detail-label">Colour:</span><span class="detail-value">${item.colour}</span></div>
+                            <div class="detail-item"><span class="detail-label">Roll Number:</span><span class="detail-value">${item.rollNumber}</span></div>
+                            <div class="detail-item"><span class="detail-label">Lot No:</span><span class="detail-value">${item.lotNo}</span></div>
+                            <div class="detail-item"><span class="detail-label">Quantity:</span><span class="detail-value">${item.quantity} ${item.uom}</span></div>
+                            <div class="detail-item"><span class="detail-label">Width:</span><span class="detail-value">${item.cutWidth}</span></div>
+                            <div class="detail-item"><span class="detail-label">Weight:</span><span class="detail-value">${item.netWeightKG} KG</span></div>
+                            <div class="detail-item"><span class="detail-label">GSM:</span><span class="detail-value">${item.gsm}</span></div>
+                            <div class="detail-item"><span class="detail-label">Seq. No:</span><span class="detail-value">${item.sequenceNumber}</span></div>
+                        </div>
+                    </div>`;
+            });
+            html += '</div>';
+            $('#invoiceDetailsContent').html(html);
+        }
+
+        // ============================================
+        // PRINT ALL INVOICE BARCODES
+        // ============================================
+        function printAllInvoiceBarcodes() {
+            if (!currentInvoiceData || !currentInvoiceData.items || currentInvoiceData.items.length === 0) {
+                showAlert('No items found in this invoice to generate barcodes.', 'warning', 'No Items');
+                return;
+            }
+            renderInvoiceBarcodeModal(currentInvoiceData.items);
+        }
+
+        // Print only a From-To range of items (by their position #1..N shown against
+        // each item in the details list) instead of every barcode in the invoice.
+        function printRangeInvoiceBarcodes() {
+            if (!currentInvoiceData || !currentInvoiceData.items || currentInvoiceData.items.length === 0) {
+                showAlert('No items found in this invoice to generate barcodes.', 'warning', 'No Items');
+                return;
+            }
+
+            const total = currentInvoiceData.items.length;
+            const from = parseInt($('#invoiceBarcodeRangeFrom').val(), 10);
+            const to = parseInt($('#invoiceBarcodeRangeTo').val(), 10);
+
+            if (!from || !to) {
+                showAlert('Please enter both a From and To item number.', 'warning', 'Missing Range');
+                return;
+            }
+            if (from < 1 || to > total || from > to) {
+                showAlert(`Please enter a valid range between 1 and ${total}.`, 'warning', 'Invalid Range');
+                return;
+            }
+
+            const rangeItems = currentInvoiceData.items.slice(from - 1, to);
+            renderInvoiceBarcodeModal(rangeItems, from, to);
+        }
+
+        function renderInvoiceBarcodeModal(items, rangeFrom, rangeTo) {
+            $('#invoiceDetailsModal').modal('hide');
+
+            setTimeout(function () {
+                $('#barcodeContainer').empty();
+
+                const invoice = currentInvoiceData.invoice;
+
+                const formattedDate = invoice.invoiceDate
+                    ? new Date(invoice.invoiceDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                    : '';
+
+                const rangeLabel = rangeFrom ? ` &mdash; Items #${rangeFrom} to #${rangeTo}` : '';
+                $('#barcodeModalLabel').html(`<i class="fas fa-barcode me-2"></i>Barcodes - ${invoice.invoiceNumber}${rangeLabel} (${items.length} items)`);
+                $('#printBarcodeBtn').html('<i class="fas fa-print me-1"></i> Print Barcodes');
+
+                items.forEach(function (item, index) {
+                    const svgId = 'barcode-all-' + item.invoiceItemID + '-' + index;
+                    const itemDescription = item.itemDescription || item.description || '';
+
+                    appendBarcodeCardSVG(
+                        svgId, invoice.invoiceNumber, item.sequenceNumber,
+                        item.itemCode, item.itemName, itemDescription,
+                        invoice.supplier, invoice.buyer,
+                        invoice.factoryCode || invoice.factory,
+                        formattedDate, item.poNumber, item.quality, item.colour,
+                        item.rollNumber, item.lotNo, item.qtyMTS || item.quantity,
+                        item.cutWidth, item.gsm, item.netWeightKG,
+                        invoice.impNo || invoice.impNumber
+                    );
+
+                    try {
+                        JsBarcode('#' + svgId, item.sequenceNumber, {
+                            format: "CODE128", width: 1.5, height: 30,
+                            displayValue: false, margin: 0, fontSize: 8,
+                            background: "transparent", lineColor: "#000000", flat: true
+                        });
+                    } catch (e) {
+                        console.error('Barcode generation error for item:', item.invoiceItemID, e);
+                    }
+                });
+
+                $('#barcodeModal').modal('show');
+            }, 300);
+        }
+
+        function setItemType(type) {
+            activeTab = type;
+            $('#ItemType').val(type);
+            $('#rollDetailsSection').toggle(type === 'Fabric');
+        }
+
+        // Live UOM-wise total across the roll rows of the item currently being entered
+        function updateRollQtyTotal() {
+            let total = 0;
+            $('#rollTable tbody .roll-row').each(function () {
+                total += parseFloat($(this).find('input[name="QtyMTS"]').val()) || 0;
+            });
+            $('#rollQtyTotal').text('Total Qty: ' + total.toFixed(2) + (currentItemUOM ? ' ' + currentItemUOM : ''));
+        }
+
+        function calculateQtyFromKG() {
+            if (currentItemUOM !== 'KG') return;
+            // Edit Invoice: only recalculate newly added rolls (saved rolls keep their own handler)
+            (editAllMode ? $('.roll-row.new-roll') : $('.roll-row')).each(function () {
+                const row = $(this);
+                const netWeightKG = parseFloat(row.find('input[name="NetWeightKG"]').val()) || 0;
+                const cutWidth = parseFloat(row.find('input[name="CutWidth"]').val()) || 0;
+                const gsm = parseFloat(row.find('input[name="GSM"]').val()) || 0;
+                if (netWeightKG > 0 && cutWidth > 0 && gsm > 0) {
+                    const qtyMTS = (netWeightKG * 1000) / (cutWidth * gsm * 0.0254);
+                    row.find('input[name="QtyMTS"]').val(qtyMTS.toFixed(2));
+                }
+            });
+            updateRollQtyTotal();
+        }
+
+        // ============================================
+        // ROLL ROWS
+        // ============================================
+        // Adds the number of roll rows typed in the roll count box (default 1)
+        function addRollRows() {
+            const n = parseInt($('#rollCountToAdd').val(), 10);
+            const count = (isNaN(n) || n < 1) ? 1 : Math.min(n, 500);
+            for (let i = 0; i < count; i++) addRollRow();
+            $('#rollCountToAdd').val(1);
+        }
+
+        function addRollRow() {
+            rollCounter++;
+            const poNumber = $('#FabricPONumber').val() || '';
+            const quality = $('#FabricQuality').val() || '';
+            const colour = getDefaultColour();
+            let itemCode = $('#FabricItemCode').val() || '';
+
+            // Edit Invoice: new rolls start from the previous roll's values and show "New"
+            // (their sequence number is created when the invoice is saved).
+            let poNumberVal = poNumber, qualityVal = quality, colourVal = colour;
+            let seqCell = '';
+            if (editAllMode) {
+                const $last = $('#rollTable tbody .roll-row').last();
+                if ($last.length) {
+                    if (!itemCode) itemCode = $last.find('input[name="ItemCode"]').val() || '';
+                    if (!poNumberVal) poNumberVal = $last.find('input[name="PONumber"]').val() || '';
+                    if (!qualityVal) qualityVal = $last.find('input[name="Quality"]').val() || '';
+                    if (!colourVal) colourVal = $last.find('input[name="Colour"]').val() || '';
+                }
+                seqCell = '<td class="seq-cell"><span class="badge bg-success">New</span></td>';
+            }
+
+            const newRow = `<tr class="roll-row${editAllMode ? ' new-roll' : ''}" data-roll-index="${rollCounter}">${seqCell}
+                <td><input type="text" class="form-control form-control-sm" name="RollNumber" placeholder="Roll Number"></td>
+                <td><input type="text" class="form-control form-control-sm" name="LotNo" placeholder="Lot No"></td>
+                <td><input type="text" class="form-control form-control-sm" name="PONumber" placeholder="PO Number" value="${escapeHtml(poNumberVal)}"></td>
+                <td><input type="text" class="form-control form-control-sm" name="Quality" placeholder="Quality" value="${escapeHtml(qualityVal)}"></td>
+                <td>
+                    <div class="roll-color-cell" style="position: relative;">
+                        <input type="text" class="form-control form-control-sm roll-color-input" name="Colour" placeholder="Colour"
+                               value="${escapeHtml(colourVal)}"
+                               data-roll-index="${rollCounter}"
+                               oninput="filterRollColorSuggestions(this)"
+                               onfocus="filterRollColorSuggestions(this)"
+                               onkeydown="handleRollColorKeydown(event, this)">
+                        <div class="roll-color-dropdown" id="rollColorDropdown-${rollCounter}" style="display: none;"></div>
+                    </div>
+                </td>
+                <td><input type="text" class="form-control form-control-sm" name="ItemCode" placeholder="Item Code" value="${escapeHtml(itemCode)}"></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm" name="QtyMTS" placeholder="Qty (MTS)" required></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm" name="CutWidth" placeholder="Cut Width"></td>
+                <td><input type="number" class="form-control form-control-sm" name="GSM" placeholder="GSM"></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm" name="NetWeightKG" placeholder="Net Weight"></td>
+                <td><button type="button" class="btn btn-sm btn-danger" onclick="removeRollRow(this)" title="Remove"><i class="fas fa-times"></i></button></td>
+            </tr>`;
+            $('#rollTable tbody').append(newRow);
+
+            if (currentItemUOM === 'Meter') {
+                $('input[name="CutWidth"]:last, input[name="GSM"]:last, input[name="NetWeightKG"]:last').prop('disabled', true);
+            } else if (currentItemUOM === 'KG') {
+                $('input[name="CutWidth"]:last, input[name="GSM"]:last, input[name="NetWeightKG"]:last').on('input', calculateQtyFromKG);
+                $('input[name="QtyMTS"]:last').prop('disabled', true);
+            }
+
+            updateRollQtyTotal();
+        }
+
+        let currentRollColorSuggestions = [];
+        let highlightedRollColorIndex = -1;
+
+        function filterRollColorSuggestions(inputElement) {
+            if (inputElement.readOnly) return;   // locked saved roll (Edit Invoice)
+            const searchTerm = inputElement.value.toLowerCase().trim();
+            const rollIndex = $(inputElement).data('roll-index');
+            const dropdown = $(`#rollColorDropdown-${rollIndex}`);
+            dropdown.empty();
+            highlightedRollColorIndex = -1;
+
+            if (searchTerm.length === 0) {
+                currentRollColorSuggestions = allColors.slice(0, 30);
+            } else {
+                currentRollColorSuggestions = allColors.filter(color =>
+                    color.code.toLowerCase().includes(searchTerm) ||
+                    color.name.toLowerCase().includes(searchTerm) ||
+                    color.shortName.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            if (currentRollColorSuggestions.length === 0) {
+                dropdown.html(`<div class="autosuggest-no-result" style="padding: 10px; text-align: center; color: #8898aa; font-size: 12px;">No colors found</div>`);
+                dropdown.show();
+                return;
+            }
+
+            currentRollColorSuggestions.forEach((color, index) => {
+                const highlightedName = searchTerm.length > 0 ? highlightMatch(color.name, searchTerm) : color.name;
+                dropdown.append(`
+                    <div class="autosuggest-item" style="padding: 8px 10px; font-size: 12px;" data-index="${index}"
+                         onclick="selectRollColor(${rollIndex}, ${index})">
+                        <span class="autosuggest-item-code color-code" style="min-width: 60px; font-size: 12px;">${color.code}</span>
+                        <span class="autosuggest-item-name" style="font-size: 12px;">${highlightedName}</span>
+                    </div>`);
+            });
+
+            dropdown.css({
+                'position': 'absolute',
+                'top': '100%',
+                'left': '0',
+                'right': '0',
+                'background': '#fff',
+                'border': '1px solid #e3e6f0',
+                'border-top': 'none',
+                'border-radius': '0 0 6px 6px',
+                'box-shadow': '0 4px 12px rgba(0,0,0,0.15)',
+                'max-height': '200px',
+                'overflow-y': 'auto',
+                'z-index': '1050',
+                'min-width': '150px'
+            });
+            dropdown.show();
+        }
+
+        function selectRollColor(rollIndex, colorIndex) {
+            const color = currentRollColorSuggestions[colorIndex];
+            if (!color) return;
+
+            const input = $(`.roll-color-input[data-roll-index="${rollIndex}"]`);
+            input.val(color.name);
+            $(`#rollColorDropdown-${rollIndex}`).hide();
+        }
+
+        function handleRollColorKeydown(event, inputElement) {
+            const rollIndex = $(inputElement).data('roll-index');
+            const dropdown = $(`#rollColorDropdown-${rollIndex}`);
+            if (!dropdown.is(':visible')) return;
+
+            const items = dropdown.find('.autosuggest-item');
+            if (items.length === 0) return;
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                highlightedRollColorIndex = Math.min(highlightedRollColorIndex + 1, items.length - 1);
+                items.removeClass('highlighted');
+                items.eq(highlightedRollColorIndex).addClass('highlighted');
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                highlightedRollColorIndex = Math.max(highlightedRollColorIndex - 1, 0);
+                items.removeClass('highlighted');
+                items.eq(highlightedRollColorIndex).addClass('highlighted');
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (highlightedRollColorIndex >= 0) selectRollColor(rollIndex, highlightedRollColorIndex);
+            } else if (event.key === 'Escape') {
+                dropdown.hide();
+            }
+        }
+
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('.roll-color-cell').length) {
+                $('.roll-color-dropdown').hide();
+            }
+        });
+
+        function removeRollRow(button) {
+            if ($('#rollTable tbody tr').length > 1) {
+                $(button).closest('tr').remove();
+                updateRollQtyTotal();
+            } else {
+                showAlert('At least one roll is required.', 'warning', 'Warning');
+            }
+        }
+
+        // Typing a Qty (MTS) directly (not via the KG calculation) also updates the total
+        $(document).on('input', '#rollTable input[name="QtyMTS"]', updateRollQtyTotal);
+
+        function editItem(itemId) {
+            if (!PERM.canEdit) {
+                showAlert('You do not have permission to edit on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+
+            currentItemId = itemId;
+            $.ajax({
+                url: `/Invoice/GetItem/${itemId}`,
+                type: 'GET',
+                success: function (item) {
+                    $('#invoiceModalLabel').text('Edit Item Details');
+                    $('#submitCombinedButtonText').text('Update Item');
+                    $('#InvoiceNumber').val(item.invoiceNumber);
+                    $('#InvoiceDate').val(item.invoiceDate);
+                    $('#SCode').val(item.sCode);
+
+                    // Factory always = login factory
+                    $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+                    $('#FactoryDisplay').val(CURRENT_FACTORY_CODE);
+
+                    setBuyer(item.bCode);
+                    $('#IMPNo').val(item.impNo);
+                    $('#CUSDECNo').val(item.cusdecNo);
+
+                    let itemType = item.itemType || 'Fabric';
+                    $('#itemTypeTabs button').removeClass('active');
+                    $(`#${itemType.toLowerCase()}-tab`).addClass('active');
+                    $('.tab-pane').removeClass('show active');
+                    $(`#${itemType.toLowerCase()}`).addClass('show active');
+                    $('#ItemType').val(itemType);
+                    activeTab = itemType;
+                    $('#rollDetailsSection').toggle(itemType === 'Fabric');
+
+                    $(`#${itemType}PONumber`).val(item.poNumber);
+                    $(`#${itemType}Quality`).val(item.quality);
+
+                    if (item.colour) {
+                        $('#FabricColour').val(item.colour);
+                        const colorSearchInput = $('#FabricColourSearch');
+                        const foundColor = allColors.find(c => c.name.toLowerCase() === item.colour.toLowerCase());
+                        if (foundColor) {
+                            colorSearchInput.val(foundColor.code + ' - ' + foundColor.name);
+                            $('#selectedColorBadge').text(foundColor.code).addClass('color-badge').removeClass('d-none');
+                        } else {
+                            colorSearchInput.val(item.colour);
+                        }
+                        colorSearchInput.addClass('has-selection is-valid').removeClass('is-invalid');
+                        colorSearchInput.siblings('.autosuggest-clear-btn').removeClass('d-none');
+                    } else {
+                        clearColorSelection();
+                    }
+
+                    $('#FabricItemCode').val(item.itemCode);
+                    $('#FabricItemName').val(item.itemName);
+                    currentItemUOM = item.itemUOM || '';
+                    currentItemDescription = item.itemDescription || '';
+                    $('#FabricItemDescription').val(currentItemDescription);
+                    $(`#${itemType}ItemUOM`).val(currentItemUOM);
+
+                    const searchInput = $('#FabricItemSearch');
+                    searchInput.val(item.itemCode + ' - ' + item.itemName);
+                    searchInput.addClass('has-selection is-valid').removeClass('is-invalid');
+                    $('#selectedItemBadge').text(item.itemCode).removeClass('d-none');
+                    searchInput.siblings('.autosuggest-clear-btn').removeClass('d-none');
+
+                    $('#rollTable tbody').html(`<tr class="roll-row" data-roll-index="1">
+                        <td><input type="text" class="form-control form-control-sm" name="RollNumber" value="${item.rollNumber || ''}" placeholder="Roll Number"></td>
+                        <td><input type="text" class="form-control form-control-sm" name="LotNo" value="${item.lotNo || ''}" placeholder="Lot No"></td>
+                        <td><input type="text" class="form-control form-control-sm" name="PONumber" value="${item.poNumber || ''}" placeholder="PO Number"></td>
+                        <td><input type="text" class="form-control form-control-sm" name="Quality" value="${item.quality || ''}" placeholder="Quality"></td>
+                        <td>
+                            <div class="roll-color-cell" style="position: relative;">
+                                <input type="text" class="form-control form-control-sm roll-color-input" name="Colour" placeholder="Colour"
+                                       value="${escapeHtml(item.colour || '')}"
+                                       data-roll-index="1"
+                                       oninput="filterRollColorSuggestions(this)"
+                                       onfocus="filterRollColorSuggestions(this)"
+                                       onkeydown="handleRollColorKeydown(event, this)">
+                                <div class="roll-color-dropdown" id="rollColorDropdown-1" style="display: none;"></div>
+                            </div>
+                        </td>
+                        <td><input type="text" class="form-control form-control-sm" name="ItemCode" value="${item.itemCode || ''}" placeholder="Item Code"></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="QtyMTS" value="${item.qtyMTS || ''}" placeholder="Qty (MTS)" required></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="CutWidth" value="${item.cutWidth || ''}" placeholder="Cut Width"></td>
+                        <td><input type="number" class="form-control form-control-sm" name="GSM" value="${item.gsm || ''}" placeholder="GSM"></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="NetWeightKG" value="${item.netWeightKG || ''}" placeholder="Net Weight"></td>
+                        <td><button type="button" class="btn btn-sm btn-danger" onclick="removeRollRow(this)" title="Remove"><i class="fas fa-times"></i></button></td>
+                    </tr>`);
+
+                    if (currentItemUOM === 'Meter') {
+                        $('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"]').prop('disabled', true);
+                    } else if (currentItemUOM === 'KG') {
+                        $('input[name="CutWidth"], input[name="GSM"], input[name="NetWeightKG"]').on('input', calculateQtyFromKG);
+                        $('input[name="QtyMTS"]').prop('disabled', true);
+                    }
+
+                    updateRollQtyTotal();
+
+                    if ($('#InvoiceItemID').length === 0) {
+                        $('#combinedForm').append(`<input type="hidden" id="InvoiceItemID" name="InvoiceItemID" value="${itemId}"><input type="hidden" id="SequenceNumber" name="SequenceNumber" value="${item.sequenceNumber || ''}">`);
+                    } else {
+                        $('#InvoiceItemID').val(itemId);
+                        $('#SequenceNumber').val(item.sequenceNumber || '');
+                    }
+                    if ($('#InvoiceID').length === 0) {
+                        $('#combinedForm').append(`<input type="hidden" id="InvoiceID" name="InvoiceID" value="${item.invoiceID}">`);
+                    } else {
+                        $('#InvoiceID').val(item.invoiceID);
+                    }
+                    $('#combinedForm').removeClass('was-validated');
+                    $('#invoiceModal').modal('show');
+                },
+                error: function (xhr) {
+                    showAlert(`Failed to load item data: ${xhr.responseText}`, 'danger', 'Load Failed');
+                }
+            });
+        }
+
+        function deleteItem(itemId) {
+            if (!PERM.canDelete) {
+                showAlert('You do not have permission to delete on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+
+            currentItemId = itemId; currentInvoiceId = 0;
+            $('#deleteModalMessage').text('Are you sure you want to delete this item? This action cannot be undone.');
+            $('#deleteModal').modal('show');
+        }
+
+        // Downloads that one invoice's details as an Excel file
+        function exportInvoiceToExcel(invoiceId) {
+            window.location.href = '/Invoice/ExportInvoiceToExcel/' + invoiceId;
+        }
+
+        function deleteInvoice(invoiceId) {
+            if (!PERM.canDelete) {
+                showAlert('You do not have permission to delete on this screen.', 'warning', 'Not allowed');
+                return;
+            }
+
+            currentInvoiceId = invoiceId; currentItemId = 0;
+            $('#deleteModalMessage').text('Are you sure you want to delete this invoice and all its items? This action cannot be undone.');
+            $('#deleteModal').modal('show');
+        }
+
+        $('#confirmDeleteBtn').on('click', function () {
+            if (currentItemId > 0) {
+                $.ajax({
+                    url: '/Invoice/DeleteItem', type: 'POST',
+                    data: { id: currentItemId },
+                    headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                    success: function () {
+                        $('#deleteModal').modal('hide');
+                        showAlert('Item deleted successfully', 'success', 'Success');
+                        setTimeout(() => {
+                            if (currentInvoiceData && currentInvoiceData.invoice) showInvoiceDetails(currentInvoiceData.invoice.invoiceID);
+                            else window.location.reload();
+                        }, 1500);
+                    },
+                    error: function (xhr) { $('#deleteModal').modal('hide'); showAlert(`Failed to delete item: ${xhr.responseText}`, 'danger', 'Error'); }
+                });
+            } else if (currentInvoiceId > 0) {
+                $.ajax({
+                    url: '/Invoice/Delete', type: 'POST',
+                    data: { id: currentInvoiceId },
+                    headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                    success: function () {
+                        $('#deleteModal').modal('hide');
+                        showAlert('Invoice deleted successfully', 'success', 'Success');
+                        setTimeout(() => { window.location.reload(); }, 1500);
+                    },
+                    error: function (xhr) { $('#deleteModal').modal('hide'); showAlert(`Failed to delete invoice: ${xhr.responseText}`, 'danger', 'Error'); }
+                });
+            }
+            currentInvoiceId = 0; currentItemId = 0;
+        });
+
+        function submitCombinedForm() {
+            if (editAllMode) { submitEditInvoice(); return; }
+            const form = $('#combinedForm')[0];
+            const submitBtn = $('#saveCombinedBtn');
+            const spinner = $('#submitCombinedButtonSpinner');
+            const buttonText = $('#submitCombinedButtonText');
+
+            // Factory always from login
+            $('#FactoryCode').val(CURRENT_FACTORY_CODE);
+
+            if (!CURRENT_FACTORY_CODE) {
+                showAlert('Your session has expired. Please login again.', 'danger', 'Session Expired');
+                return;
+            }
+
+            if (!$('#FabricItemCode').val()) {
+                $('#FabricItemSearch').addClass('is-invalid');
+            } else {
+                $('#FabricItemSearch').removeClass('is-invalid');
+            }
+
+            let rollRowsValid = true;
+            if (activeTab === 'Fabric') {
+                $('.roll-row').each(function () {
+                    const qtyInput = $(this).find('input[name="QtyMTS"]');
+                    if (!qtyInput.val()) { qtyInput.addClass('is-invalid'); rollRowsValid = false; }
+                    else { qtyInput.removeClass('is-invalid'); }
+                });
+            }
+
+            if (!$('#FabricItemCode').val() || form.checkValidity() === false || !rollRowsValid) {
+                form.classList.add('was-validated');
+                const firstInvalid = form.querySelector(':invalid');
+                if (firstInvalid) firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                // Don't fail silently - a red border alone is easy to miss.
+                if (!$('#FabricItemCode').val()) {
+                    showAlert('Please select an Item for the roll(s) before saving.', 'warning', 'Item Required');
+                } else if (!rollRowsValid) {
+                    showAlert('Please enter a Qty (MTS) for every roll before saving.', 'warning', 'Missing Quantity');
+                } else {
+                    showAlert('Please fill in all required fields before saving.', 'warning', 'Missing Information');
+                }
+                return;
+            }
+
+            buttonText.hide(); spinner.show(); submitBtn.prop('disabled', true);
+
+            const rollData = [];
+            if (activeTab === 'Fabric') {
+                $('.roll-row').each(function () {
+                    const row = $(this);
+                    rollData.push({
+                        RollNumber: row.find('input[name="RollNumber"]').val(),
+                        LotNo: row.find('input[name="LotNo"]').val(),
+                        PONumber: row.find('input[name="PONumber"]').val(),
+                        Quality: row.find('input[name="Quality"]').val(),
+                        Colour: row.find('input[name="Colour"]').val(),
+                        ItemCode: row.find('input[name="ItemCode"]').val(),
+                        QtyMTS: parseFloat(row.find('input[name="QtyMTS"]').val()) || 0,
+                        CutWidth: parseFloat(row.find('input[name="CutWidth"]').val()) || 0,
+                        GSM: parseInt(row.find('input[name="GSM"]').val()) || 0,
+                        NetWeightKG: parseFloat(row.find('input[name="NetWeightKG"]').val()) || 0
+                    });
+                });
+            } else {
+                rollData.push({
+                    RollNumber: "1", LotNo: "",
+                    PONumber: $(`#${activeTab}PONumber`).val() || '',
+                    Quality: $(`#${activeTab}Quality`).val() || '',
+                    Colour: getDefaultColour(),
+                    ItemCode: $('#FabricItemCode').val() || '',
+                    QtyMTS: 1, CutWidth: 0, GSM: 0, NetWeightKG: 0
+                });
+            }
+
+            const formData = new FormData();
+            formData.append('InvoiceID', $('#InvoiceID').val() || '');
+            formData.append('InvoiceItemID', $('#InvoiceItemID').val() || '');
+            formData.append('SequenceNumber', $('#SequenceNumber').val() || '');
+            formData.append('InvoiceNumber', $('#InvoiceNumber').val());
+            formData.append('InvoiceDate', $('#InvoiceDate').val());
+            formData.append('SCode', $('#SCode').val());
+            formData.append('FactoryCode', CURRENT_FACTORY_CODE);   // login factory
+            formData.append('BCode', $('#BCode').val());
+            formData.append('IMPNo', $('#IMPNo').val());
+            formData.append('CUSDECNo', $('#CUSDECNo').val());
+            formData.append('StoresArea', 'Main');
+            formData.append('UOM', '');
+            formData.append('ItemType', activeTab);
+            formData.append('FabricPONumber', $('#FabricPONumber').val() || '');
+            formData.append('FabricQuality', $('#FabricQuality').val() || '');
+            formData.append('FabricColour', getDefaultColour());
+            formData.append('FabricItemCode', $('#FabricItemCode').val() || '');
+            formData.append('RollData', JSON.stringify(rollData));
+
+            $.ajax({
+                url: '/Invoice/SaveCombined', type: 'POST',
+                data: formData, processData: false, contentType: false,
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function (response) {
+                    spinner.hide(); buttonText.show(); submitBtn.prop('disabled', false);
+                    $('#invoiceModal').modal('hide');
+                    showAlert('Invoice saved successfully!', 'success', 'Success');
+                    if (response.sequenceNumbers && response.sequenceNumbers.length > 0) {
+                        generateBarcodesAfterSave(response.sequenceNumbers);
+                    }
+                    setTimeout(() => { window.location.reload(); }, 15000);
+                },
+                error: function (xhr) {
+                    spinner.hide(); buttonText.show(); submitBtn.prop('disabled', false);
+                    let errorMsg = 'An unknown error occurred';
+                    if (xhr.responseJSON) {
+                        if (xhr.responseJSON.message) {
+                            errorMsg = xhr.responseJSON.message;
+                            if (xhr.responseJSON.errors) errorMsg += ': ' + xhr.responseJSON.errors.join(', ');
+                        } else { errorMsg = JSON.stringify(xhr.responseJSON); }
+                    } else if (xhr.responseText) { errorMsg = xhr.responseText; }
+                    showAlert(errorMsg, 'danger', 'Operation Failed');
+                }
+            });
+        }
+
+        // ============================================
+        // BARCODES
+        // ============================================
+        function generateSingleBarcode(itemId) {
+            $.ajax({
+                url: `/Invoice/GetItem/${itemId}`, type: 'GET',
+                success: function (item) {
+                    $.ajax({
+                        url: `/Invoice/GetInvoiceDetails/${item.invoiceID}`, type: 'GET',
+                        success: function (invoiceData) { renderSingleBarcode(item, invoiceData.invoice); },
+                        error: function () {
+                            renderSingleBarcode(item, {
+                                supplier: item.supplierName || item.supplier || item.sCode,
+                                buyer: item.buyerName || item.buyer || item.bCode || ''
+                            });
+                        }
+                    });
+                },
+                error: function (xhr) { showAlert(`Failed to load item data: ${xhr.responseText}`, 'danger', 'Load Failed'); }
+            });
+        }
+
+        function renderSingleBarcode(item, invoiceInfo) {
+            $('#barcodeContainer').empty();
+            const supplierName = invoiceInfo.supplier || item.sCode;
+            const buyerName = invoiceInfo.buyer || item.bCode || '';
+            const formattedDate = item.invoiceDate ? new Date(item.invoiceDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+            const itemDescription = item.itemDescription || '';
+
+            $('#barcodeModalLabel').html(`<i class="fas fa-barcode me-2"></i>Barcode - ${item.itemCode} (${item.sequenceNumber})`);
+            $('#printBarcodeBtn').html('<i class="fas fa-print me-1"></i> Print Barcode');
+
+            appendBarcodeCardSVG(
+                'barcode-single-' + item.invoiceItemID,
+                item.invoiceNumber, item.sequenceNumber,
+                item.itemCode, item.itemName, itemDescription,
+                supplierName, buyerName,
+                item.factoryCode || invoiceInfo.factoryCode || invoiceInfo.factory,
+                formattedDate, item.poNumber, item.quality, item.colour,
+                item.rollNumber, item.lotNo, item.qtyMTS || item.quantity,
+                item.cutWidth, item.gsm, item.netWeightKG,
+                item.impNo || invoiceInfo.impNo
+            );
+
+            try {
+                JsBarcode('#barcode-single-' + item.invoiceItemID, item.sequenceNumber, {
+                    format: "CODE128", width: 1.5, height: 30,
+                    displayValue: false, margin: 0, fontSize: 8,
+                    background: "transparent", lineColor: "#000000", flat: true
+                });
+            } catch (e) { console.error('Barcode generation error:', e); }
+
+            $('#barcodeModal').modal('show');
+        }
+
+        function generateBarcodesAfterSave(sequenceNumbers) {
+            $('#barcodeContainer').empty();
+            const invoiceNumber = $('#InvoiceNumber').val();
+            const factoryCode = CURRENT_FACTORY_CODE;
+            const supplierName = $('#SCode option:selected').text() || '';
+            const buyerName = $('#BCode option:selected').text() || '';
+            const itemCode = $('#FabricItemCode').val();
+            const itemName = $('#FabricItemName').val();
+            const itemDescription = $('#FabricItemDescription').val() || '';
+            const impNo = $('#IMPNo').val() || '';
+            const formattedDate = $('#InvoiceDate').val()
+                ? new Date($('#InvoiceDate').val()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                : '';
+
+            $('#barcodeModalLabel').html(`<i class="fas fa-barcode me-2"></i>New Barcodes - ${invoiceNumber} (${sequenceNumbers.length} items)`);
+            $('#printBarcodeBtn').html('<i class="fas fa-print me-1"></i> Print All Barcodes');
+
+            $('.roll-row').each(function (index) {
+                const row = $(this);
+                const seq = sequenceNumbers[index] || '';
+                const svgId = 'barcode-new-' + index;
+                const rollItemCode = row.find('input[name="ItemCode"]').val() || itemCode;
+                let rollDescription = itemDescription;
+
+                if (rollItemCode !== itemCode) {
+                    const foundItem = allItems.find(i => i.code === rollItemCode);
+                    if (foundItem) rollDescription = foundItem.description || '';
+                }
+
+                appendBarcodeCardSVG(
+                    svgId, invoiceNumber, seq, rollItemCode, itemName, rollDescription,
+                    supplierName, buyerName, factoryCode, formattedDate,
+                    row.find('input[name="PONumber"]').val(),
+                    row.find('input[name="Quality"]').val(),
+                    row.find('input[name="Colour"]').val(),
+                    row.find('input[name="RollNumber"]').val(),
+                    row.find('input[name="LotNo"]').val(),
+                    row.find('input[name="QtyMTS"]').val(),
+                    row.find('input[name="CutWidth"]').val(),
+                    row.find('input[name="GSM"]').val(),
+                    row.find('input[name="NetWeightKG"]').val(),
+                    impNo
+                );
+
+                try {
+                    if (seq) {
+                        JsBarcode('#' + svgId, seq, {
+                            format: "CODE128", width: 1.5, height: 30,
+                            displayValue: false, margin: 0, fontSize: 8,
+                            background: "transparent", lineColor: "#000000", flat: true
+                        });
+                    }
+                } catch (e) { console.error('Barcode generation error:', e); }
+            });
+
+            $('#barcodeModal').modal('show');
+        }
+
+        function appendBarcodeCardSVG(svgId, invoiceNumber, sequenceNumber, itemCode, itemName, itemDescription, supplierName, buyerName, factoryCode, formattedDate, poNumber, quality, colour, rollNumber, lotNo, qtyMTS, cutWidth, gsm, netWeightKG, impNo) {
+            let detailsHTML = '';
+            detailsHTML += `<div class="detail-cell detail-cell-full"><span class="detail-cell-label">Invoice:</span><span class="detail-cell-value detail-cell-value-full">${invoiceNumber || '-'}</span></div>`;
+            detailsHTML += `<div class="detail-cell detail-cell-full"><span class="detail-cell-label">Buyer:</span><span class="detail-cell-value detail-cell-value-full">${buyerName || '-'}</span></div>`;
+            detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">PO:</span><span class="detail-cell-value">${poNumber || '-'}</span></div>`;
+            detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">IMP:</span><span class="detail-cell-value">${impNo || '-'}</span></div>`;
+            detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">Qual:</span><span class="detail-cell-value">${quality || '-'}</span></div>`;
+            detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">Color:</span><span class="detail-cell-value">${colour || '-'}</span></div>`;
+            detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">Roll:</span><span class="detail-cell-value">${rollNumber || '-'}</span></div>`;
+            detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">Qty:</span><span class="detail-cell-value">${qtyMTS || '0'} MTS</span></div>`;
+            detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">Lot:</span><span class="detail-cell-value">${lotNo || '-'}</span></div>`;
+            if (cutWidth && cutWidth > 0) {
+                detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">Wid:</span><span class="detail-cell-value">${cutWidth}"</span></div>`;
+            } else if (netWeightKG && netWeightKG > 0) {
+                detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">Wt:</span><span class="detail-cell-value">${netWeightKG}KG</span></div>`;
+            } else {
+                detailsHTML += `<div class="detail-cell"><span class="detail-cell-label">GSM:</span><span class="detail-cell-value">${gsm || '-'}</span></div>`;
+            }
+            detailsHTML += `<div class="detail-cell detail-cell-full"><span class="detail-cell-label">Sup:</span><span class="detail-cell-value detail-cell-value-full">${supplierName || '-'}</span></div>`;
+
+            const itemNameValue = itemDescription ? itemDescription : (itemName || sequenceNumber);
+
+            const html = `
+                <div class="barcode-item">
+                    <div class="barcode-top-section">
+                        <div class="item-header">
+                            <span class="item-code">${itemCode || '-'}</span>
+                            <span class="item-name" title="${itemNameValue}">${itemNameValue}</span>
+                        </div>
+                    </div>
+                    <div class="barcode-section">
+                        <div class="barcode-svg-container"><svg id="${svgId}"></svg></div>
+                    </div>
+                    <div class="barcode-footer-section">
+                        <div class="invoice-info-row">
+                            <span class="factory-code">${factoryCode || '-'}</span>
+                            <span class="sequence-number">${sequenceNumber}</span>
+                            <span class="invoice-date">${formattedDate || '-'}</span>
+                        </div>
+                    </div>
+                    <div class="item-details-grid">${detailsHTML}</div>
+                </div>`;
+
+            $('#barcodeContainer').append(html);
+        }
+
+        function printBarcodes() {
+            const printContainer = document.createElement('div');
+            printContainer.id = 'print-only-barcode';
+            document.querySelectorAll('#barcodeContainer .barcode-item').forEach(item => {
+                printContainer.appendChild(item.cloneNode(true));
+            });
+            document.body.appendChild(printContainer);
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => { printContainer.remove(); }, 500);
+            }, 100);
+        }
+
+        // ============================================
+        // NOTIFICATIONS
+        // ============================================
+        function showAlert(message, type, title = '') {
+            const alertId = 'alert-' + Date.now();
+            let iconClass;
+            switch (type) {
+                case 'success': iconClass = 'fas fa-check-circle'; title = title || 'Success!'; break;
+                case 'danger': iconClass = 'fas fa-times-circle'; title = title || 'Error!'; break;
+                case 'warning': iconClass = 'fas fa-exclamation-triangle'; title = title || 'Warning!'; break;
+                default: iconClass = 'fas fa-info-circle'; title = title || 'Info';
+            }
+
+            if ($('.alert-overlay').length === 0) $('body').append('<div class="alert-overlay"></div>');
+
+            $('body').append(`
+                <div id="${alertId}" class="alert-notification alert-${type}">
+                    <div class="alert-icon"><i class="${iconClass}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        <div class="alert-message">${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" onclick="removeAlert('${alertId}')" aria-label="Close"></button>
+                </div>`);
+
+            $('.alert-overlay').addClass('show');
+            setTimeout(() => { $(`#${alertId}`).addClass('show'); }, 10);
+            if (type === 'success') setTimeout(() => { removeAlert(alertId); }, 4000);
+        }
+
+        function removeAlert(alertId) {
+            const alertElement = $(`#${alertId}`);
+            if (alertElement.length) {
+                alertElement.removeClass('show');
+                $('.alert-overlay').removeClass('show');
+                setTimeout(() => {
+                    alertElement.remove();
+                    if ($('.alert-notification').length === 0) $('.alert-overlay').remove();
+                }, 300);
+            }
+        }
+
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape' && $('.alert-notification.show').length) {
+                $('.alert-notification.show').each(function () { removeAlert(this.id); });
+            }
+        });
+    </script>
+}
